@@ -9,6 +9,8 @@ import { rankListings } from "./rank";
 import { dealScore, type Weights } from "./score";
 
 const cents = (max: number) => fc.integer({ min: 0, max }).map((c) => c / 100);
+// 0 about half the time, so exact ties and zero edge cases come up often.
+const zeroOr = (arb: fc.Arbitrary<number>) => fc.oneof(fc.constant(0), arb);
 
 // Mostly realistic values, plus edge values that make score ties and the
 // norm() boundaries (4.0/5.0 rating, 1,000/10,000 reviews) likely.
@@ -55,10 +57,10 @@ const toListing = (inputs: RankInputs, i: number): Listing => ({
 const inputsListArb = fc.array(inputsArb, { maxLength: 12 });
 const listingsArb = inputsListArb.map((all) => all.map(toListing));
 
-// Slider range from DESIGN §4.2 (0–100). Each weight is 0 about half the time,
-// so all-zero (DESIGN §6) and single-factor weights come up in most runs; a
-// uniform draw would hit all-zero about once in a million.
-const weight = fc.oneof(fc.constant(0), fc.integer({ min: 0, max: 100 }));
+// Slider range from DESIGN §4.2 (0–100). zeroOr makes all-zero (DESIGN §6)
+// and single-factor weights come up in most runs; a uniform draw would hit
+// all-zero about once in a million.
+const weight = zeroOr(fc.integer({ min: 0, max: 100 }));
 const weightsArb: fc.Arbitrary<Weights> = fc.record({
   price: weight,
   quality: weight,
@@ -69,13 +71,12 @@ const unitArb = fc.double({ min: 0, max: 1, noNaN: true });
 
 // A is at least as good as B on every raw input: price no higher, rating and
 // review count no lower, with null counting as the lowest value.
-const upBy = (max: number) => fc.oneof(fc.constant(0), cents(max));
 const dominatingPairArb = fc
   .record({
     b: inputsArb,
-    priceCut: upBy(50_000),
-    ratingUp: upBy(500),
-    reviewsUp: fc.oneof(fc.constant(0), fc.integer({ min: 0, max: 1_000_000 })),
+    priceCut: zeroOr(cents(50_000)),
+    ratingUp: zeroOr(cents(500)),
+    reviewsUp: zeroOr(fc.integer({ min: 0, max: 1_000_000 })),
     ratingIfBNull: ratingArb,
     reviewsIfBNull: reviewCountArb,
   })
