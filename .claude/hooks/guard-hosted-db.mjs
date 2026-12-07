@@ -16,7 +16,7 @@ import { join } from "node:path";
 // "prisma" (also prisma@6, npm exec prisma --) followed, after any flags such
 // as --schema, by a subcommand that writes to a database.
 const GUARDED =
-  /\bprisma(@\S*)?\b[^;&|\n]*?\s(migrate\s+(deploy|dev|reset|resolve)|db\s+(push|execute|seed)|studio)\b|vercel-build\.mjs/;
+  /\bprisma(@\S*)?\b[^;&|\n]*?\s(migrate(\s+-\S+(\s+[^-\s]\S*)?)*\s+(deploy|dev|reset|resolve)|db(\s+-\S+(\s+[^-\s]\S*)?)*\s+(push|execute|seed)|studio)\b|vercel-build\.mjs/;
 // Loading variables from a file hides the URL from the hook.
 const SOURCED_ENV = /(^|[\s;&|(])(source|\.)\s+\S*env\S*|\bdotenv\b|--env-file/;
 const DOTENV_FILES = [".env", "prisma/.env"];
