@@ -4,7 +4,7 @@ Session date: 2026-12-06. Branch: `chore/hw5-skill-mcp`. Server: `@playwright/mc
 
 **Goal:** check the US-8 sign-in flow in a real browser at the PRD's 390 px mobile width: the guest redirect from `/wishlist`, the email form and its validation, "Check your email", the magic link returning the user to where they were, and the used/expired-link state. Unit tests (`sign-in-view.test.ts`, `proxy-rules.test.ts`) cover the logic; they can't show what renders.
 
-The prompt in Claude Code was simply "continue HW5", with step #6 of `docs/hw5/README.md` as the task. Every step below is a Playwright MCP tool call; the generated Playwright code is what the server reported back.
+The prompt in Claude Code was simply "continue HW5", with step #6 of `docs/hw5-Weisi/README.md` as the task. Every step below is a Playwright MCP tool call; the generated Playwright code is what the server reported back.
 
 ## Walkthrough
 
@@ -19,7 +19,7 @@ The prompt in Claude Code was simply "continue HW5", with step #6 of `docs/hw5/R
 | 6   | `browser_click(Sign out)`, `browser_navigate(same link)`                          | "This link no longer works", email pre-filled, **Send a new link**, "Other sign-in options". Matches US-8 AC "An expired or used link shows an error with 'Send a new link'".                                                                                                                                                                                                                                         | `06-link-no-longer-works.png`                     |
 | 7   | `browser_evaluate`                                                                | At 390 px: `scrollWidth` = 390 (no horizontal overflow) and no link, button or input shorter than 44 px.                                                                                                                                                                                                                                                                                                              | –                                                 |
 
-Screenshots are in `docs/hw5/screenshots/`.
+Screenshots are in `docs/hw5-Weisi/screenshots/`.
 
 ## What the MCP found that tests didn't
 

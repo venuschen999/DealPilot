@@ -50,7 +50,7 @@ Session date: 2026-12-06. Skill: `.claude/skills/tdd-issue/SKILL.md` v1 (now sav
 
 ## Session log
 
-Condensed from the Claude Code transcript (`~/.claude/projects/-Users-macv-DealPilot/29b0c17f-….jsonl`). Long tool output is clipped with "…"; nothing else is edited.
+Condensed from the Claude Code transcript (`~/.claude/projects/-Users-macv-DealPilot/29b0c17f-….jsonl`). Long tool output is clipped with "…"; nothing else is edited. This folder was later renamed from `docs/hw5/` to `docs/hw5-Weisi/`; paths inside the transcript are as they were at the time.
 
 ### 👤 User
 

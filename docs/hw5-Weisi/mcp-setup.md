@@ -41,7 +41,7 @@ The Playwright MCP server lets Claude Code drive a real Chromium browser against
 ## Permissions
 
 - The browser tools run under the normal permission prompts. Navigation stays on `localhost:3000`; the project's deny rules (no `curl`/`wget`, no `.env` reads) still apply to Claude's own tools.
-- The server writes snapshots and console logs to `.playwright-mcp/`, which is gitignored. Screenshots for the demo are saved under `docs/hw5/screenshots/` on purpose.
+- The server writes snapshots and console logs to `.playwright-mcp/`, which is gitignored. Screenshots for the demo are saved under `docs/hw5-Weisi/screenshots/` on purpose.
 
 ## Troubleshooting
 

@@ -13,7 +13,7 @@ Session date: 2026-12-06. Skill: `.claude/skills/tdd-issue/SKILL.md` v2 (`a331e8
 | Step | What happened | Skill v2 |
 | --- | --- | --- |
 | Explore | Read #13. It says "Blocked by #8", and Claude stopped to check #8 before anything else | ✅ Rule 1.2 (blockers) fired first |
-| Explore | The user interrupted that check to ask whether HW5 was done. Claude answered from `docs/hw5/README.md`. On "continue please" it resumed at the exact step: #8 was closed and merged (PR #4) | ✅ The skill's step order made resuming easy |
+| Explore | The user interrupted that check to ask whether HW5 was done. Claude answered from `docs/hw5/README.md` (now `docs/hw5-Weisi/README.md`). On "continue please" it resumed at the exact step: #8 was closed and merged (PR #4) | ✅ The skill's step order made resuming easy |
 | Explore | #13 was assigned to the current user, so the v2 assignee check had nothing to do | ✅ Rule 1.3 skipped, correctly |
 | Explore | One compound command included `cat .env.example`, which the `Read(.env.*)` deny rule blocked. The **whole command was denied**, and Claude reran it in smaller pieces | ❌ Friction: v2 says nothing about secrets files during Explore |
 | Explore | No new dependency was needed, and the final report said so | ✅ Rule 1.4 (checked up front) |
@@ -71,7 +71,7 @@ Five changes were used, and none caused a problem. Four (4–7) didn't come up b
 
 ## Session log
 
-Condensed from the Claude Code transcript (`~/.claude/projects/-Users-macv-DealPilot/73b076d1-….jsonl`) with the same renderer as run 1. Long tool output is clipped with "…"; nothing else is edited. The log ends where run 2 ends, before this file was written.
+Condensed from the Claude Code transcript (`~/.claude/projects/-Users-macv-DealPilot/73b076d1-….jsonl`) with the same renderer as run 1. Long tool output is clipped with "…"; nothing else is edited. This folder was later renamed from `docs/hw5/` to `docs/hw5-Weisi/`; paths inside the transcript are as they were at the time. The log ends where run 2 ends, before this file was written.
 
 ### 👤 User
 
