@@ -52,9 +52,8 @@ const toListing = (inputs: RankInputs, i: number): Listing => ({
   ...inputs,
 });
 
-const listingsArb = fc
-  .array(inputsArb, { maxLength: 12 })
-  .map((all) => all.map(toListing));
+const inputsListArb = fc.array(inputsArb, { maxLength: 12 });
+const listingsArb = inputsListArb.map((all) => all.map(toListing));
 
 // Slider range from DESIGN §4.2 (0–100). Each weight is 0 about half the time,
 // so all-zero (DESIGN §6) and single-factor weights come up in most runs; a
@@ -67,6 +66,31 @@ const weightsArb: fc.Arbitrary<Weights> = fc.record({
 });
 
 const unitArb = fc.double({ min: 0, max: 1, noNaN: true });
+
+// A is at least as good as B on every raw input: price no higher, rating and
+// review count no lower, with null counting as the lowest value.
+const upBy = (max: number) => fc.oneof(fc.constant(0), cents(max));
+const dominatingPairArb = fc
+  .record({
+    b: inputsArb,
+    priceCut: upBy(50_000),
+    ratingUp: upBy(500),
+    reviewsUp: fc.oneof(fc.constant(0), fc.integer({ min: 0, max: 1_000_000 })),
+    ratingIfBNull: ratingArb,
+    reviewsIfBNull: reviewCountArb,
+  })
+  .map(
+    ({ b, priceCut, ratingUp, reviewsUp, ratingIfBNull, reviewsIfBNull }) => {
+      const a: RankInputs = {
+        price: Math.max(0, b.price - priceCut),
+        rating:
+          b.rating === null ? ratingIfBNull : Math.min(5, b.rating + ratingUp),
+        reviewCount:
+          b.reviewCount === null ? reviewsIfBNull : b.reviewCount + reviewsUp,
+      };
+      return { a, b };
+    },
+  );
 
 const isScore = (n: number) => Number.isInteger(n) && n >= 0 && n <= 100;
 
@@ -104,6 +128,44 @@ describe("ranking properties", () => {
               (e) => `${e.id}:${e.dealScore}`,
             );
           expect(summary(scaled)).toEqual(summary(weights));
+        },
+      ),
+    );
+  });
+
+  it("US-3 AC1: a listing that dominates another never ranks below it, except in a complete tie", () => {
+    fc.assert(
+      fc.property(
+        inputsListArb,
+        dominatingPairArb,
+        fc.nat(),
+        fc.boolean(),
+        weightsArb,
+        (others, { a, b }, at, aFirst, weights) => {
+          const pair = aFirst ? [a, b] : [b, a];
+          const inputs: RankInputs[] = [...others];
+          inputs.splice(at % (inputs.length + 1), 0, ...pair);
+          const listings = inputs.map(toListing);
+          const aId = listings[inputs.indexOf(a)].id;
+          const bId = listings[inputs.indexOf(b)].id;
+
+          const { ranked } = rankListings(listings, { weights });
+          const entry = (id: string) => ranked.find((e) => e.id === id);
+          const ea = entry(aId);
+          const eb = entry(bId);
+          if (!ea || !eb) throw new Error("A and B must both be ranked");
+
+          expect(ea.dealScore).toBeGreaterThanOrEqual(eb.dealScore);
+          // Only a complete tie (score, price, reviews) may keep B ahead of A,
+          // because ties keep input order.
+          if (ea.rank > eb.rank) {
+            const key = (e: typeof ea) => [
+              e.dealScore,
+              e.price,
+              e.reviewCount ?? 0,
+            ];
+            expect(key(ea)).toEqual(key(eb));
+          }
         },
       ),
     );
