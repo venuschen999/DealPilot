@@ -170,4 +170,20 @@ describe("ranking properties", () => {
       ),
     );
   });
+
+  it("US-3 AC1: ranking is deterministic and leaves its input unchanged", () => {
+    fc.assert(
+      fc.property(
+        listingsArb,
+        weightsArb,
+        fc.option(cents(50_000), { nil: undefined }),
+        (listings, weights, budget) => {
+          const before = structuredClone(listings);
+          const first = rankListings(listings, { weights, budget });
+          expect(rankListings(listings, { weights, budget })).toEqual(first);
+          expect(listings).toEqual(before);
+        },
+      ),
+    );
+  });
 });
