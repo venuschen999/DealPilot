@@ -59,7 +59,8 @@ jobs:
           --health-retries 30
     env:
       DATABASE_URL: postgresql://dealpilot:dealpilot@localhost:5432/dealpilot_test
-      # Auth.js refuses to start without a secret; this one is random per run.
+      # Auth.js refuses to start without a secret. Unique per run but not secret:
+      # it only protects sessions in this throwaway job.
       AUTH_SECRET: ci-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v7

@@ -6,7 +6,7 @@ Specs live in `docs/`: [PRD](docs/PRD.md), [architecture](docs/architecture.md),
 
 ## Local setup
 
-Requirements: Node 20+, Docker Desktop.
+Requirements: Node 24 (see `.nvmrc`; CI uses it), Docker Desktop.
 
 1. Install dependencies: `npm install`
 2. Start PostgreSQL: `npm run db:up` (Docker container `db` on port 5432)
@@ -55,7 +55,7 @@ Sign-in and sign-up are one step: the first sign-in creates the account. There a
 | Command | Purpose |
 | --- | --- |
 | `npm run dev` | Dev server |
-| `npm run lint` / `npm run typecheck` / `npm test` | Checks run before every commit |
+| `npm run lint` / `npm run format:check` / `npm run typecheck` / `npm test` | Checks run before every commit |
 | `npm run format:check` | Prettier check (code and config) |
 | `npm run test:coverage` | Coverage (70% overall, 90% for `src/lib/ranking`) |
 | `npm run db:up` | Start local PostgreSQL |

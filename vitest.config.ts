@@ -12,6 +12,7 @@ export default defineConfig({
       // Global gate (PRD: >= 70%) plus a separate gate for the ranking engine
       // (CLAUDE.md: >= 90%). Vitest checks glob thresholds independently of the
       // global ones, so a well-covered codebase can't hide a weak ranking module.
+      // If src/lib/ranking moves, update this glob: a glob matching no files passes.
       thresholds: {
         lines: 70,
         functions: 70,

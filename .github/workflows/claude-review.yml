@@ -31,8 +31,8 @@ jobs:
     permissions:
       contents: read
       pull-requests: write
-      # Required by the action to fetch a GitHub OIDC token.
-      id-token: write
+      # No id-token: with github_token set, the action skips the OIDC / GitHub App
+      # token exchange (src/github/token.ts, setupGitHubToken).
     steps:
       - name: Check for Anthropic API key
         id: key
@@ -43,7 +43,7 @@ jobs:
             echo "present=true" >> "$GITHUB_OUTPUT"
           else
             echo "present=false" >> "$GITHUB_OUTPUT"
-            echo "::notice title=Claude review skipped::ANTHROPIC_API_KEY is not configured for this repository, so no AI review ran."
+            echo "::notice title=Claude review skipped::ANTHROPIC_API_KEY is not available to this run (not configured, or a PR from a fork), so no AI review ran."
           fi
 
       - uses: actions/checkout@v7
@@ -56,8 +56,8 @@ jobs:
         if: steps.key.outputs.present == 'true'
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
-          # Workflow token, scoped to the permissions above and expiring with the job,
-          # so the Claude GitHub App is not required.
+          # Workflow token, scoped to the job permissions and expiring with the job,
+          # so neither the Claude GitHub App nor id-token: write is required.
           github_token: ${{ github.token }}
           prompt: |
             REPO: ${{ github.repository }}
