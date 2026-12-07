@@ -150,3 +150,11 @@ a08cfd6 fix(claude): guard flags between migrate and its subcommand; never reset
 - GitHub Actions: `ci.yml` runs on PRs **to `main`** only, so this stacked PR (base `feat/10-ci`) gets no CI run until it is retargeted to `main` after PR #28 merges. The workflow was not widened in this issue.
 - Vercel preview: **none** (no Vercel project). Production: **none**. URLs will be added here once they exist.
 - Not verified: Vercel env scoping, preview/production builds on Vercel, Deployment Protection, Deployment Checks on Hobby, Neon, branch protection.
+
+## 11. Sync with `main` after PR #28 merged (2026-12-07 UTC)
+
+- PR #28 merged by CollinsCao at 2026-12-07T05:09:28Z as merge commit `99f64ee` (parents `1e6ea72`, `a28dd56`), so `feat/10-ci` @ `a28dd56` is an ancestor of `main` and no rebase or force-push was needed.
+- `git merge-base HEAD origin/main` → `a28dd56`. `git merge --no-edit origin/main` → "Merge made by the 'ort' strategy", no conflicts, merge commit `e6d8e2d`. Normal push.
+- `gh pr edit 29 --base main` → base `main`. `git diff --name-only origin/main...HEAD` and the PR's file list: the same 13 Issue #11 files, no Issue #10 changes.
+- Retargeting fired no CI: the sync push happened while the base was `feat/10-ci`, and changing the base is not an `opened`/`synchronize`/`reopened` event. `gh pr checks 29` → "no checks reported". The next push (this commit) triggers CI.
+- Vercel: `gh api repos/venuschen999/DealPilot/deployments` → 0; no commit statuses on `e6d8e2d`. Vercel is still not connected to the repository.
