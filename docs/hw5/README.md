@@ -14,7 +14,7 @@ Rubric: custom skill quality and iteration 25 pts · MCP integration and demo 17
 | 5   | MCP server config (Playwright, project scope, version pinned)                                                           | `.mcp.json`                          | Done (`6db8d57`); must be approved in each clone                                                           |
 | 6   | MCP demo: drive `/sign-in` at 390 px (email, check-email, expired-link states) and guest redirect from `/wishlist`      | `docs/hw5/mcp-demo.md` + screenshots | Done (4 findings; see demo)                                                                                |
 | 7   | MCP setup docs (how to reproduce)                                                                                       | `docs/hw5/mcp-setup.md`              | Done                                                                                                       |
-| 8   | Retrospective, 1–2 pages                                                                                                | `docs/hw5/retrospective.md`          | To do (write last, quote real runs)                                                                        |
+| 8   | Retrospective, 1–2 pages                                                                                                | Submitted separately (not in repo)   | Done: answers the 3 assignment questions with evidence from both runs and the demo                         |
 
 ## Notes
 
