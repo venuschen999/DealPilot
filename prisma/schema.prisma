@@ -15,18 +15,21 @@ enum Role {
 }
 
 model User {
-  id             String    @id @default(cuid())
-  email          String    @unique
+  id             String          @id @default(cuid())
+  email          String          @unique
   // Auth.js adapter fields
   emailVerified  DateTime?
   name           String?
   image          String?
-  role           Role      @default(SHOPPER)
+  role           Role            @default(SHOPPER)
   defaultWeights Json? // { price, quality, popularity }
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
   accounts       Account[]
   sessions       Session[]
+  wishlist       WishlistItem[]
+  searches       SearchHistory[]
+  flags          MatchFlag[]
 }
 
 // Standard Auth.js Prisma adapter models below.
@@ -101,6 +104,7 @@ enum Resolution {
 model WishlistItem {
   id          String   @id @default(cuid())
   userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   platform    Platform
   url         String
   title       String
@@ -116,6 +120,7 @@ model WishlistItem {
 model SearchHistory {
   id         String   @id @default(cuid())
   userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   query      String
   attributes Json
   createdAt  DateTime @default(now())
@@ -151,6 +156,7 @@ model ApiUsage {
 model MatchFlag {
   id         String      @id @default(cuid())
   userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
   listingUrl String
   listing    Json // listing snapshot as shown to the shopper
   query      String
