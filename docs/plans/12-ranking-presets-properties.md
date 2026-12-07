@@ -77,11 +77,19 @@ Run `npm run test:coverage` and check that `src/lib/ranking` is still ≥ 90 % o
 - Saving weights for signed-in users (US-4 AC3).
 - Stryker mutation testing (`npm run test:mutation`).
 
+## Findings during implementation
+
+- **Real bug found by the scale-invariance property.** `dealScore` could round an exact .5 down because of floating-point error. Weights 78/2/0 gave 59, but 546/14/0 (the same percentages) gave 58.49999999999999 → 58. The 100-run test missed it; a local 20,000-run probe found it. With the user's approval: a `[red]` unit test with this exact example in `score.test.ts`, then a `[green]` fix that rounds the raw score to 9 decimals before `Math.round`.
+- **Weak generator caught by a mutation check.** Removing the all-zero-weights guard first went undetected, because a uniform 0–100 draw almost never makes all three weights 0. Each weight is now 0 about half the time (`zeroOr`).
+- **Test bug, not code bug.** The first dominance run failed because generated listings kept old ids, so two listings shared an id. Fixed by generating raw inputs (`inputsListArb`).
+- **`npm audit` was already failing on `main`.** One critical (`cross-spawn`, via eslint) and one low (`minimatch`). Auditing `main`'s lockfile shows the same two; fast-check adds none. Left for a separate `chore(deps)` fix, so this branch doesn't rewrite unrelated parts of the lockfile.
+- **Mutation checks** were run locally and never committed. Each commit message names the mutations its property catches.
+
 ## Done checklist
 
-- [ ] Plan committed
-- [ ] AC1 presets: red → green → refactor
-- [ ] fast-check added; `npm audit` shows no high or critical issues
-- [ ] AC2: five property tests, each checked against a deliberately broken implementation
-- [ ] AC3: `src/lib/ranking` coverage ≥ 90 %
-- [ ] `npm run lint && npm run typecheck && npm test` pass
+- [x] Plan committed
+- [x] AC1 presets: red → green → refactor
+- [x] fast-check added and adds no vulnerabilities. `npm audit` still reports the high/critical issue already on `main` (see Findings)
+- [x] AC2: five property tests, each checked against a deliberately broken implementation, plus a red → green fix for the rounding bug they found
+- [x] AC3: `src/lib/ranking` coverage 100 % on every metric
+- [x] `npm run lint && npm run typecheck && npm test` pass (14 files, 253 tests)
