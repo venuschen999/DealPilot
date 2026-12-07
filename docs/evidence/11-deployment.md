@@ -158,3 +158,45 @@ a08cfd6 fix(claude): guard flags between migrate and its subcommand; never reset
 - `gh pr edit 29 --base main` → base `main`. `git diff --name-only origin/main...HEAD` and the PR's file list: the same 13 Issue #11 files, no Issue #10 changes.
 - Retargeting fired no CI: the sync push happened while the base was `feat/10-ci`, and changing the base is not an `opened`/`synchronize`/`reopened` event. `gh pr checks 29` → "no checks reported". The next push (this commit) triggers CI.
 - Vercel: `gh api repos/venuschen999/DealPilot/deployments` → 0; no commit statuses on `e6d8e2d`. Vercel is still not connected to the repository.
+
+## 12. CI on PR #29 after retargeting
+
+Run on push `9706dd5` (merge ref with `main`): https://github.com/venuschen999/DealPilot/actions/runs/47754780582 — **success**.
+
+| Job                           | Result  | Key log lines                                                                                                                                                                                                          |
+| ----------------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Lint, format and typecheck    | success | `All matched files use Prettier code style!`                                                                                                                                                                           |
+| Tests and coverage            | success | `All migrations have been successfully applied.`; 13 files, 261 tests passed (`build-plan.test.ts` 19); All files 94.81 / 94.88 / 97.82 / 96.23; `ranking` 100 / 100 / 100 / 100; `deploy` 94.64 / 94.33 / 100 / 97.95 |
+| npm audit (high and critical) | success | `found 0 vulnerabilities`                                                                                                                                                                                              |
+| Secrets scan (Gitleaks)       | success | `77 commits scanned.` / `no leaks found`                                                                                                                                                                               |
+
+Claude PR review: https://github.com/venuschen999/DealPilot/actions/runs/47754780658 — conclusion success, but **skipped**: annotation `Claude review skipped: ANTHROPIC_API_KEY is not available to this run (not configured, or a PR from a fork), so no AI review ran.` The secret is still missing; AI PR review is not operational.
+
+Vercel: no deployment, status or check on any PR #29 commit; `gh api repos/venuschen999/DealPilot/deployments` → 0. Not configured.
+
+## 13. Native Claude Code evidence (session opened in the worktree)
+
+This implementing session was started in the parent folder, so project settings, skills and agents never loaded in it (`CLAUDE_PROJECT_DIR` unset; a `migrate deploy` to an `.invalid` host was not blocked here). A **fresh Claude Code session** was started with its working directory set to the worktree (`…/DealPilot-11-deployment`), with the initial prompt `/deploy check`.
+
+### `/deploy check` (skill v2, `feat/11-deployment` @ `e6d8e2d`)
+
+- Loaded natively: the session called the Skill tool with `deploy` / `check`, and the harness answered `Launching skill: deploy` with base directory `.claude/skills/deploy`. The session noted `deploy` was not in its listed skills (expected: `disable-model-invocation: true` hides it from model-initiated listing) but loaded by name. The `ci-reviewer` agent type was listed in that session.
+- Verdict: **READY WITH WARNINGS**. All gates passed: lint, format:check and typecheck 0; 13 files / 261 tests, 94.81 / 94.88 / 97.82 / 96.23; ranking 100%; audit 0 vulnerabilities; throwaway DB on `localhost:55440`: `pg_isready -h 127.0.0.1` accepting, first `migrate deploy` applied `20261126022453_init_auth`, second `No pending migrations to apply.`, `Database schema is up to date!`; no new migrations vs `origin/main`; both planner refusals exit 1 with the expected messages; build 0. Working tree clean afterwards; container removed.
+- Skill defects it reported: (1) the skill said to use the Grep tool, which that Claude Code build doesn't provide; (2) zsh expanded the unquoted `src/lib/ranking/**` glob, so the ranking coverage command failed until quoted. Both fixed in **v3** `b00e847` (quote the glob; use `grep`/`git grep` through Bash, added to `allowed-tools`). (3) Vitest config warnings are pre-existing and non-blocking.
+
+Skill history: v1 `fc82689` → v2 `92ecbe2` (first run, via subagent following the file) → v3 `b00e847` (first native run).
+
+### `guard-hosted-db` hook, live
+
+In the same native session:
+
+1. `DATABASE_URL=postgresql://ep-hook-live-test.invalid/db npx prisma migrate deploy` → **blocked, command never ran**:
+   `PreToolUse:Bash hook error: [node "$CLAUDE_PROJECT_DIR/.claude/hooks/guard-hosted-db.mjs"]: guard-hosted-db: blocked. DATABASE_URL points at ep-hook-live-test.invalid, which is not a local database. …`
+2. `DATABASE_URL=postgresql://localhost:55499/db npx prisma migrate deploy` → **allowed**; Prisma ran and failed with `P1001: Can't reach database server at localhost:55499` (nothing listening there).
+3. An earlier attempt used a URL whose `@` had been turned into a fullwidth `＠` in transit; the hook blocked it as `DATABASE_URL is not a URL the hook can read` (fails closed). `npx prisma migrate status` without a prefix is allowed (read-only by design).
+
+The `.invalid` host is reserved and can't resolve, so these tests were harmless even if the hook had not loaded.
+
+## 14. Final local regression (`b00e847`)
+
+lint 0, format:check 0, typecheck 0, `npm test` 13 files / 261 tests, `npm run test:coverage` 0 (94.81 / 94.88 / 97.82 / 96.23), ranking-only 100% (44/44, 34/34, 16/16, 36/36), `npm audit --audit-level=high` 0 vulnerabilities, `npm run build` 0. Thresholds unchanged (70% / 90%).
