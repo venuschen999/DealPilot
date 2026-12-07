@@ -2,18 +2,9 @@
 
 import type { Weights } from "./score";
 
-export type PresetId =
-  "balanced" | "lowest-price" | "best-quality" | "most-popular";
-
-export type WeightPreset = {
-  readonly id: PresetId;
-  readonly label: string;
-  readonly weights: Readonly<Weights>;
-};
-
 // DESIGN §4.2 button order. Default (30/45/25) is a starting point, not a
 // button, so it stays as DEFAULT_WEIGHTS in score.ts.
-export const WEIGHT_PRESETS: readonly WeightPreset[] = [
+export const WEIGHT_PRESETS = [
   {
     id: "balanced",
     label: "Balanced",
@@ -34,7 +25,15 @@ export const WEIGHT_PRESETS: readonly WeightPreset[] = [
     label: "Most popular",
     weights: { price: 15, quality: 25, popularity: 60 },
   },
-];
+] as const satisfies readonly {
+  id: string;
+  label: string;
+  weights: Weights;
+}[];
+
+// Derived from the list so the id type can't drift from the presets.
+export type PresetId = (typeof WEIGHT_PRESETS)[number]["id"];
+export type WeightPreset = (typeof WEIGHT_PRESETS)[number];
 
 // DESIGN §6: a preset shows as pressed only when every weight matches exactly.
 export function activePresetId(weights: Weights): PresetId | null {
