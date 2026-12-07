@@ -68,7 +68,7 @@ Last updated: 2026-12-07 UTC, on `feat/11-deployment` (Issue #11, PR #29 targeti
 | 8   | Production deploy on merge | Blocked  | Production path (`migrate deploy` then build, `main` only) verified against a local database; no production deployment exists yet                                    | #11   |
 | —   | Hosted PostgreSQL          | Blocked  | Neon setup documented in README; not provisioned (needs Vercel/Neon account of the owner)                                                                            | #11   |
 
-"Complete" for stages 1–3 and 5 means the workflow is committed and verified locally; the GitHub Actions run link for the PR is recorded in `docs/evidence/10-ci.md`. Branch protection (required checks) needs a repository admin.
+"Complete" for stages 1–3 and 5 means the workflow is committed and passed on GitHub Actions (PR #28: `docs/evidence/10-ci.md`; PR #29 run 47754780582: `docs/evidence/11-deployment.md` §12). Branch protection (required checks) needs a repository admin.
 
 ## 5. Pair Process (25)
 
