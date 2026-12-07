@@ -9,7 +9,21 @@ export default defineConfig({
     coverage: {
       provider: "v8",
       include: ["src/lib/**"],
-      thresholds: { lines: 70, functions: 70, branches: 70, statements: 70 },
+      // Global gate (PRD: >= 70%) plus a separate gate for the ranking engine
+      // (CLAUDE.md: >= 90%). Vitest checks glob thresholds independently of the
+      // global ones, so a well-covered codebase can't hide a weak ranking module.
+      thresholds: {
+        lines: 70,
+        functions: 70,
+        branches: 70,
+        statements: 70,
+        "src/lib/ranking/**": {
+          lines: 90,
+          functions: 90,
+          branches: 90,
+          statements: 90,
+        },
+      },
     },
   },
 });
