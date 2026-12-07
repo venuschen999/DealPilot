@@ -86,4 +86,26 @@ describe("ranking properties", () => {
       }),
     );
   });
+
+  it("US-3 AC1: scaling all weights by the same factor leaves scores and order unchanged", () => {
+    fc.assert(
+      fc.property(
+        listingsArb,
+        weightsArb,
+        fc.integer({ min: 1, max: 10 }),
+        (listings, weights, k) => {
+          const scaled = {
+            price: k * weights.price,
+            quality: k * weights.quality,
+            popularity: k * weights.popularity,
+          };
+          const summary = (w: Weights) =>
+            rankListings(listings, { weights: w }).ranked.map(
+              (e) => `${e.id}:${e.dealScore}`,
+            );
+          expect(summary(scaled)).toEqual(summary(weights));
+        },
+      ),
+    );
+  });
 });
