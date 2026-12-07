@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { normalizeDbHost, planVercelBuild } from "./build-plan";
+import { normalizeDbHost, planVercelBuild } from "./build-plan.mjs";
 
 // Placeholder URLs only: these hosts and passwords do not exist.
 const PROD_POOLED =
