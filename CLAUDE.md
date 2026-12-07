@@ -11,11 +11,14 @@ AI-powered shopping assistant: a shopper searches by product name or photo, Deal
 - `npm run dev`: start the dev server on http://localhost:3000
 - `npm run build`: production build
 - `npm run lint` / `npm run format`: ESLint / Prettier (write)
+- `npm run format:check`: Prettier check on code and config (`ts,tsx,js,mjs,cjs,json,css,yml,yaml`); CI runs it
 - `npm run typecheck`: `next typegen && tsc --noEmit` (typegen first: route globals like `LayoutProps` are generated into `.next/types`)
 - `npm test`: Vitest unit + integration, run once
 - `npm run test:watch`: Vitest in watch mode
 - Single file: `npx vitest run src/lib/ranking/score.test.ts`; single test: `npx vitest run -t "US-3 AC1"`
-- `npm run test:coverage`: Vitest with coverage (CI fails below 70%)
+- `npm run test:coverage`: Vitest with coverage (CI fails below 70% overall or below 90% for `src/lib/ranking`; both thresholds live in `vitest.config.ts`)
+- `npm audit --audit-level=high`: dependency scan (CI fails on high or critical)
+- `git config core.hooksPath .githooks`: once per clone, enables the Gitleaks pre-commit secrets scan
 
 Added together with the feature that needs them (not in `package.json` yet):
 - `npm run test:e2e`: Playwright
@@ -24,7 +27,15 @@ Added together with the feature that needs them (not in `package.json` yet):
 - `npx prisma studio`: browse the local database
 - `docker compose up -d db`: start local PostgreSQL (connection string in `.env`, template in `.env.example`)
 
-Before declaring a task done, run: `npm run lint && npm run typecheck && npm test`.
+Before declaring a task done, run: `npm run lint && npm run format:check && npm run typecheck && npm test`.
+
+## CI (GitHub Actions)
+- `.github/workflows/ci.yml` on every PR to `main` and push to `main`: lint + format + typecheck; tests with coverage against a job-local `postgres:16` (`dealpilot_test`, `prisma migrate deploy` first); `npm audit --audit-level=high`; Gitleaks over full history.
+- `.github/workflows/claude-review.yml`: Claude Code reviews each PR against this file; skipped (with a notice) until the `ANTHROPIC_API_KEY` repo secret exists.
+- A red CI job is fixed, never bypassed: no `continue-on-error`, `|| true`, lowered thresholds or audit suppressions.
+- Integration tests read `DATABASE_URL` from the environment; in CI it is the throwaway service database, never a hosted one.
+- Workflows use least-privilege `permissions`, `pull_request` (never `pull_request_target`) and no secrets in `ci.yml`.
+- Deploys (Vercel preview/production) are #11; Playwright E2E in CI is #25.
 
 ## Tech stack
 - Next.js 16 (App Router) + React 19, TypeScript strict mode, React Server Components by default. APIs differ from older Next.js: read the guide in `node_modules/next/dist/docs/` before writing Next.js code (see `AGENTS.md`, which `next dev` regenerates). `next.config.ts` enables `cacheComponents` and `partialPrefetching`.
@@ -133,4 +144,5 @@ docs/               PRD, architecture, design, plans/
 <!-- Maintainer notes (stripped from Claude's context):
 v1: generated with /init on the Next.js scaffold (commands + stack only).
 v2: added PRD/architecture @imports, architecture decisions, TDD rules, do's/don'ts, OWASP, context management.
+v3 (#10): CI section, format:check, ranking 90% gate enforced in vitest.config.ts, npm audit and Gitleaks commands, "never bypass a red gate" rule.
 Update this file when Claude repeats a mistake or a review catches something it should have known. -->
