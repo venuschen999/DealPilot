@@ -12,8 +12,8 @@ Rubric: custom skill quality and iteration 25 pts · MCP integration and demo 17
 | 3   | v1 → v2 iteration: keep v1 as `.claude/skills/tdd-issue/v1.md`, write v2 from what went wrong in run 1, explain changes | `docs/hw5/skill-iteration.md`        | To do                                            |
 | 4   | Skill v2 run on real task 2 + session log                                                                               | `docs/hw5/skill-run-2.md`            | To do                                            |
 | 5   | MCP server config (Playwright, project scope, version pinned)                                                           | `.mcp.json`                          | Done (`6db8d57`); must be approved in each clone |
-| 6   | MCP demo: drive `/sign-in` at 390 px (email, check-email, expired-link states) and guest redirect from `/wishlist`      | `docs/hw5/mcp-demo.md` + screenshots | To do                                            |
-| 7   | MCP setup docs (how to reproduce)                                                                                       | `docs/hw5/mcp-setup.md`              | To do                                            |
+| 6   | MCP demo: drive `/sign-in` at 390 px (email, check-email, expired-link states) and guest redirect from `/wishlist`      | `docs/hw5/mcp-demo.md` + screenshots | Done (4 findings; see demo)                      |
+| 7   | MCP setup docs (how to reproduce)                                                                                       | `docs/hw5/mcp-setup.md`              | Done                                             |
 | 8   | Retrospective, 1–2 pages                                                                                                | `docs/hw5/retrospective.md`          | To do (write last, quote real runs)              |
 
 ## Notes

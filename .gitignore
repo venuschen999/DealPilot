@@ -20,3 +20,6 @@ next-env.d.ts
 .vercel
 *.pem
 npm-debug.log*
+
+# Playwright MCP output (snapshots, console logs)
+.playwright-mcp/
