@@ -153,4 +153,25 @@ describe("#13 AC2: User.defaultWeights and cascade on user delete", () => {
       isRequired: false,
     });
   });
+
+  it.each([
+    ["WishlistItem", "wishlist"],
+    ["SearchHistory", "searches"],
+    ["MatchFlag", "flags"],
+  ])(
+    "#13 AC2: deleting a User deletes their %s rows",
+    (modelName, userListField) => {
+      expect(field(modelName, "user")).toMatchObject({
+        type: "User",
+        isRequired: true,
+        relationFromFields: ["userId"],
+        relationToFields: ["id"],
+        relationOnDelete: "Cascade",
+      });
+      expect(field("User", userListField)).toMatchObject({
+        type: modelName,
+        isList: true,
+      });
+    },
+  );
 });
