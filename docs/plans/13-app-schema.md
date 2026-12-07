@@ -64,8 +64,17 @@ Acceptance criteria:
 
 ## Done checklist
 
-- [ ] `npm run lint && npm run typecheck && npm test` pass
-- [ ] `npx prisma migrate status` up to date; `init_auth` unchanged
-- [ ] Indexes from architecture.md present in `migration.sql`
-- [ ] Findings section added
-- [ ] Report: commits, AC → test map, bugs, open items
+- [x] `npm run lint && npm run typecheck && npm test` pass
+- [x] `npx prisma migrate status` up to date; `init_auth` unchanged
+- [x] Indexes from architecture.md present in `migration.sql`
+- [x] Findings section added
+- [x] Report: commits, AC → test map, bugs, open items
+
+## Findings during implementation
+
+- **No bugs found in existing code.** Every red failed only because the models or relations were missing.
+- **AC2 was half done before this issue:** `User.defaultWeights` came with `init_auth` (#8). Its test passed on the first run, so it was committed untagged after 3 mutations were caught (made required, retyped to `String?`, renamed).
+- **Live database check beyond the unit tests:** a scratchpad probe against the dev database confirmed the `(userId, url)` unique constraint rejects a duplicate (`P2002`), and that deleting a user leaves 0 WishlistItem, SearchHistory and MatchFlag rows. DMMF only shows that the schema _declares_ the cascade; the probe shows PostgreSQL enforces it. A repeatable version needs a test database in CI, which belongs with the first route handler that writes to these tables.
+- **Indexes are not covered by tests:** DMMF doesn't expose `@@index`. All four (`SearchHistory(userId, createdAt)`, `SearchCache(expiresAt)`, `MatchFlag(status, createdAt)`, `MatchFlag(listingUrl)`) were checked by reading `app_tables/migration.sql`.
+- **Open for the admin flags issue:** `ListingOverride` allows duplicate `queryHash = NULL` rows per URL (PostgreSQL treats NULLs as distinct), so the resolve handler must upsert. There is a comment about this in `schema.prisma`.
+- **Unrelated:** `.playwright-mcp/`, left over from the HW5 MCP demo, is untracked in the working tree and not in `.gitignore`. It is not committed here.
