@@ -3,7 +3,7 @@ name: deploy
 description: Check that a DealPilot branch is ready to deploy to Vercel (env names, quality gates, migration safety on a throwaway database), verify a preview deployment, and record evidence. Never deploys to production. Use for "/deploy check", "/deploy preview <url>" or "/deploy evidence <issue#>".
 argument-hint: "check | preview <url> | evidence <issue#>"
 disable-model-invocation: true
-allowed-tools: Read, Glob, Grep, Write, Edit, Bash(npm run lint), Bash(npm run format:check), Bash(npm run typecheck), Bash(npm test), Bash(npm run test:coverage), Bash(npm audit:*), Bash(npm run build), Bash(npx prisma validate:*), Bash(npx prisma migrate status:*), Bash(npx --no-install prisma migrate deploy:*), Bash(docker run:*), Bash(docker exec:*), Bash(docker stop:*), Bash(node scripts/vercel-build.mjs:*), Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git rev-parse:*), Bash(gh pr view:*), Bash(gh pr checks:*), Bash(gh run view:*), Bash(date -u:*)
+allowed-tools: Read, Glob, Grep, Write, Edit, Bash(npm run lint), Bash(npm run format:check), Bash(npm run typecheck), Bash(npm test), Bash(npm run test:coverage), Bash(npm audit:*), Bash(npm run build), Bash(npx prisma validate:*), Bash(npx prisma migrate status:*), Bash(npx --no-install prisma migrate deploy:*), Bash(docker run -d --rm --name deploy-check-db:*), Bash(docker exec:*), Bash(docker stop:*), Bash(node scripts/vercel-build.mjs:*), Bash(git status:*), Bash(git diff:*), Bash(git log:*), Bash(git rev-parse:*), Bash(gh pr view:*), Bash(gh pr checks:*), Bash(gh run view:*), Bash(date -u:*)
 ---
 
 # /deploy

@@ -41,8 +41,8 @@ Before declaring a task done, run: `npm run lint && npm run format:check && npm 
 - One mechanism: the Vercel GitHub integration. PRs get previews; merges to `main` deploy production. Never add a second deploy path (Actions + Vercel CLI) or run `vercel --prod`.
 - `vercel.json` → `scripts/vercel-build.mjs` → rules in `src/lib/deploy/build-plan.mts` (pure, unit-tested, `.mts` so Node loads it without a build step). Production builds only from `main`; previews refuse a database on `DEALPILOT_PRODUCTION_DB_HOST`. Change the rules there, with tests, not in the dashboard.
 - Runtime uses `DATABASE_URL` (Neon pooled); `prisma migrate deploy` uses `DATABASE_URL_UNPOOLED` (direct), passed only to that child process. No `directUrl` in `schema.prisma`.
-- Migrations must be backwards compatible (expand, then contract): the old deployment serves while the new one migrates. No down migrations; fix forward.
-- Never run Prisma migrate/db commands against a hosted database from a Claude session; the `guard-hosted-db` PreToolUse hook blocks them. Use `/deploy check` (throwaway Docker database).
+- Migrations must be backwards compatible (expand, then contract): the old deployment serves while the new one migrates. No down migrations; fix forward. Previews share one empty Neon `preview` branch (never a copy of production data); reset it after editing or abandoning an unmerged migration.
+- Never run Prisma migrate/db/studio commands against a hosted database from a Claude session. The `guard-hosted-db` PreToolUse hook is a best-effort guard (text matching, not a boundary); if it blocks, stop and ask the human. Use `/deploy check` (throwaway Docker database).
 - Do not set `AUTH_URL` on Vercel (Auth.js trusts the Vercel host). Google OAuth is production-only; previews hide the button.
 - Env var names and scopes live in the README "Environment variables" table; add a row in the same PR as any new `process.env` read.
 

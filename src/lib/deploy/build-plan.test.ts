@@ -76,7 +76,7 @@ describe("planVercelBuild: production", () => {
     );
   });
 
-  it("#11 AC2: refuses a production build with no git ref (CLI upload)", () => {
+  it("#11 AC2: refuses a production build with no git ref", () => {
     expectError(
       planVercelBuild({ ...production, VERCEL_GIT_COMMIT_REF: undefined }),
       /only from main/,

@@ -36,7 +36,7 @@ Previews never touch the production database; production is gated by verificatio
 - Every PR branch push gets a preview deployment and a Vercel status check/comment on the PR.
 - `vercel.json` sets `$schema` and `buildCommand: "node scripts/vercel-build.mjs"`.
 - `package.json` `engines.node: "24.x"` so Vercel matches `.nvmrc` and CI (Vercel's default is now 26.x).
-- `scripts/vercel-build.mjs` decides what to run from `VERCEL_ENV`, using a pure, unit-tested planner in `src/lib/deploy/build-plan.ts`:
+- `scripts/vercel-build.mjs` decides what to run from `VERCEL_ENV`, using a pure, unit-tested planner in `src/lib/deploy/build-plan.mts`:
   - `production`: refuse unless the commit ref is `main`; require `DATABASE_URL` and `DATABASE_URL_UNPOOLED`; run `prisma migrate deploy` over the direct connection; then `next build`.
   - `preview`: require its own `DATABASE_URL_UNPOOLED` and `DEALPILOT_PRODUCTION_DB_HOST`; refuse if the preview database host equals the production host; then migrate the preview database and build.
   - anything else (`vercel dev`, local): `next build` only, no migration.
@@ -57,7 +57,7 @@ Hosted provider: **Neon** (free plan) through the Vercel Marketplace integration
 | Environment | Database | Connection at runtime | Connection for migrations |
 | --- | --- | --- | --- |
 | Production | Neon default branch (`main`) | `DATABASE_URL` (pooled, `-pooler` host) | `DATABASE_URL_UNPOOLED` (direct) |
-| Preview | Neon branch per preview (`preview/<git-branch>`) from the integration, or one shared `preview` branch scoped to Preview only | same names, Preview-scoped values | same |
+| Preview | One empty Neon branch `preview`, values scoped to Preview only (per-preview branching from `main` would copy production data; see review 1, finding 2) | same names, Preview-scoped values | same |
 | Local | Docker `postgres:16` | `DATABASE_URL` | `DATABASE_URL` |
 | CI | job-local `postgres:16` | `DATABASE_URL` | `DATABASE_URL` |
 
@@ -71,7 +71,7 @@ Hosted provider: **Neon** (free plan) through the Vercel Marketplace integration
 | --- | --- | --- | --- |
 | `DATABASE_URL` | Required now | all | Runtime connection (pooled on Vercel) |
 | `DATABASE_URL_UNPOOLED` | Required now on Vercel | Production, Preview | Direct connection for `prisma migrate deploy` |
-| `DEALPILOT_PRODUCTION_DB_HOST` | Required now on Vercel | Preview (and Production, harmless) | Host name of the production database, not a secret; the preview build refuses to migrate a database on this host |
+| `DEALPILOT_PRODUCTION_DB_HOST` | Required now on Vercel | Production and Preview, same value (production also checks it) | Host name of the production database, not a secret; the preview build refuses to migrate a database on this host |
 | `AUTH_SECRET` | Required now | all, different value per environment | Auth.js cookie and token encryption |
 | `AUTH_RESEND_KEY`, `EMAIL_FROM` | Required for email sign-in on any deployment (`NODE_ENV=production`) | Production; Preview optional | Magic-link delivery |
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Optional | Production only | Google sign-in; Google OAuth has no wildcard redirect URIs, so previews hide the button |
@@ -80,8 +80,8 @@ Hosted provider: **Neon** (free plan) through the Vercel Marketplace integration
 
 ## Security considerations
 
-- No values in the repo: `.env.example` has placeholders only; `.gitignore` already ignores `.env*` and `.vercel`. Gitleaks runs in CI and pre-commit.
-- Preview isolation enforced twice: Vercel environment scoping and the build-time host check.
+- No values in the repo: the README `.env` template has placeholders only (`.env.example` could not be created: the project denies `Edit(.env*)` for Claude); `.gitignore` already ignores `.env*` and `.vercel`. Gitleaks runs in CI and pre-commit.
+- Preview isolation: Vercel environment scoping is the boundary; the build-time host check is defense in depth (it runs from the PR's own tree, so a PR could change it). Fork protection stays on.
 - Previews are behind Vercel Authentication (Standard Protection, on by default for new projects).
 - The build script prints database hosts only, never URLs, users or passwords.
 - Production deploys only through a merge to `main`; `vercel --prod` stays denied in `.claude/settings.json`.
@@ -121,7 +121,7 @@ Hosted provider: **Neon** (free plan) through the Vercel Marketplace integration
 ## Remaining external dependencies (human)
 
 1. Repo owner (`venuschen999`) creates the Vercel project from this GitHub repo (Hobby), production branch `main`.
-2. Add Neon through the Vercel Marketplace; enable preview branching or create a Preview-only database; confirm `DATABASE_URL` / `DATABASE_URL_UNPOOLED` scopes.
+2. Add Neon through the Vercel Marketplace; create an empty `preview` branch scoped to Preview only (no per-preview branching from production data); confirm `DATABASE_URL` / `DATABASE_URL_UNPOOLED` scopes.
 3. Set `AUTH_SECRET` (per environment), `DEALPILOT_PRODUCTION_DB_HOST`, and for production email `AUTH_RESEND_KEY` / `EMAIL_FROM`; optional Google with redirect URI `https://<production-domain>/api/auth/callback/google`.
 4. Branch protection on `main` requiring the CI jobs; Deployment Checks in Vercel if available.
 5. Merge PR #28, retarget this PR to `main`, review, merge; then verify the first production deployment.

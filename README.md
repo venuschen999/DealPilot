@@ -92,10 +92,12 @@ DealPilot deploys with the **Vercel GitHub integration** only (no deploy workflo
 
 `vercel.json` runs [`scripts/vercel-build.mjs`](scripts/vercel-build.mjs), which follows the unit-tested rules in [`src/lib/deploy/build-plan.mts`](src/lib/deploy/build-plan.mts):
 
-- **Production** builds only from `main` (any other ref, including a CLI upload, fails), and migrates over `DATABASE_URL_UNPOOLED`.
+- **Production** builds only for the git ref `main` (any other ref, or none, fails) and migrates over `DATABASE_URL_UNPOOLED`. A `vercel --prod` run from a local `main` checkout would still report `main`, so never deploy from the CLI (Claude sessions are denied it).
 - **Preview** builds refuse to run if either database URL is on the production host (`DEALPILOT_PRODUCTION_DB_HOST`), and fail closed if that marker is missing. They migrate only their own preview database.
 - **Local / `vercel dev`**: `next build` only, no migration.
 - The script prints hosts, never URLs or passwords.
+- The script runs from the PR's own tree, so a PR could change it: it is defense in depth. The real isolation is Vercel's environment-variable scoping (Preview never receives Production values) plus Vercel's Git fork protection.
+- The host check assumes Neon, where the pooled and direct URLs of one database share an endpoint (`ep-…` vs `ep-…-pooler`). A provider whose pooler is on another host fails the "different databases" check by design; update the planner and tests if the provider changes.
 
 Node is pinned to `24.x` in `package.json` `engines` (matches `.nvmrc` and CI).
 
@@ -130,11 +132,13 @@ EMAIL_FROM="DealPilot <no-reply@example.com>"
 
 1. **Vercel project**: vercel.com → Add New → Project → import `venuschen999/DealPilot` (Hobby). Framework Next.js; leave build settings to `vercel.json`. Production branch: `main` (Settings → Environments → Production → Branch Tracking).
 2. **Neon**: Project → Storage (Marketplace) → Neon → connect to the project. It creates `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct).
-   - Preview isolation: enable Neon's preview branching (a `preview/<git-branch>` database branch per preview), **or** create a separate Neon branch `preview` and set both URLs for the **Preview** scope only. Either way, Preview values must not be the Production values.
+   - Preview isolation (recommended): in Neon create an **empty** branch `preview` (schema only, or a new branch with no data, not a copy of `main`) and set its pooled and direct URLs as `DATABASE_URL` / `DATABASE_URL_UNPOOLED` for the **Preview** scope only.
+   - Do **not** enable Neon's automatic per-preview branching from the production branch: Neon branches are copy-on-write clones of their parent, so every preview would contain production users' emails and live `Session` rows (Auth.js session tokens stay valid there). Use it only with an empty or sanitized parent branch.
+   - The shared `preview` database collects migrations from every PR. If a PR's migration is edited or abandoned before merge, reset the `preview` branch (Neon → Branches → Reset from parent, or recreate it empty) so later previews match `prisma/migrations/` again; `migrate deploy` never re-applies an edited migration.
    - Check the scopes: Production values only in Production, Preview values only in Preview.
 3. Add `DEALPILOT_PRODUCTION_DB_HOST` (Production + Preview), `AUTH_SECRET` (each scope), and for production email `AUTH_RESEND_KEY` / `EMAIL_FROM`.
 4. **Gate production on CI**: GitHub → Settings → Branches → protect `main`, require the four `CI` jobs and a review. In Vercel, Settings → Build and Deployment → Deployment Checks → add the same GitHub checks, if offered on your plan.
-5. Keep **Deployment Protection** (Vercel Authentication on previews) on. Share a preview with a Shareable Link, not by turning protection off.
+5. Keep **Deployment Protection** (Vercel Authentication on previews) on, and keep Git fork protection on (Settings → Git: fork PRs need authorization before they build with environment variables). Share a preview with a Shareable Link, not by turning protection off.
 
 ### Migrations
 
@@ -158,4 +162,4 @@ EMAIL_FROM="DealPilot <no-reply@example.com>"
 
 Deployment URLs: not yet created; recorded in `docs/evidence/11-deployment.md` once the Vercel project exists.
 
-Claude Code support: `/deploy check` (readiness on a throwaway database), `/deploy preview <url>` (smoke checks) and `/deploy evidence <issue#>` in [`.claude/skills/deploy/`](.claude/skills/deploy/SKILL.md). The `guard-hosted-db` PreToolUse hook (`.claude/hooks/`) blocks Prisma migration commands that point at a non-local database.
+Claude Code support: `/deploy check` (readiness on a throwaway database), `/deploy preview <url>` (smoke checks) and `/deploy evidence <issue#>` in [`.claude/skills/deploy/`](.claude/skills/deploy/SKILL.md). The `guard-hosted-db` PreToolUse hook (`.claude/hooks/`) is a best-effort guardrail: it blocks Prisma commands that write to a database (`migrate deploy/dev/reset/resolve`, `db push/execute/seed`, `studio`) and the build script when any database URL it can find (inline, `--url`, environment, `.env`, `prisma/.env`) is not local, or when it can't tell (shell variables, sourced env files). It parses command text, so it is not a security boundary. It loads only in a Claude Code session opened in this repository folder.
