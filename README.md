@@ -10,7 +10,7 @@ Requirements: Node 24 (see `.nvmrc`; CI uses it), Docker Desktop.
 
 1. Install dependencies: `npm install`
 2. Start PostgreSQL: `npm run db:up` (Docker container `db` on port 5432)
-3. Create `.env` in the project root:
+3. Create `.env` in the project root (variable reference: [Environment variables](#environment-variables)):
 
    ```bash
    DATABASE_URL="postgresql://dealpilot:dealpilot@localhost:5432/dealpilot"
@@ -79,3 +79,83 @@ Enable the secrets pre-commit hook once per clone (uses a local `gitleaks` or Do
 ```bash
 git config core.hooksPath .githooks
 ```
+
+## Deployment (Vercel + Neon PostgreSQL)
+
+DealPilot deploys with the **Vercel GitHub integration** only (no deploy workflow in GitHub Actions, no Vercel token in GitHub). Strategy and reasoning: [`docs/plans/11-deployment.md`](docs/plans/11-deployment.md).
+
+| Event | Result |
+| --- | --- |
+| Push to a PR branch | Vercel **preview** deployment on the preview database; Vercel posts the URL on the PR |
+| Merge to `main` | Vercel **production** deployment: `prisma migrate deploy` on the production database, then `next build` |
+| Build fails (gate, migration, missing variable) | Deployment marked failed; the previous production deployment keeps serving; the PR shows a failing Vercel check with a link to the build log |
+
+`vercel.json` runs [`scripts/vercel-build.mjs`](scripts/vercel-build.mjs), which follows the unit-tested rules in [`src/lib/deploy/build-plan.mts`](src/lib/deploy/build-plan.mts):
+
+- **Production** builds only from `main` (any other ref, including a CLI upload, fails), and migrates over `DATABASE_URL_UNPOOLED`.
+- **Preview** builds refuse to run if either database URL is on the production host (`DEALPILOT_PRODUCTION_DB_HOST`), and fail closed if that marker is missing. They migrate only their own preview database.
+- **Local / `vercel dev`**: `next build` only, no migration.
+- The script prints hosts, never URLs or passwords.
+
+Node is pinned to `24.x` in `package.json` `engines` (matches `.nvmrc` and CI).
+
+### Environment variables
+
+Names only; values live in Vercel → Project → Settings → Environment Variables (or your local `.env`), never in git. Use a different `AUTH_SECRET` per environment.
+
+| Name | Needed | Vercel scope | Purpose |
+| --- | --- | --- | --- |
+| `DATABASE_URL` | Required | Production, Preview (separate values) | Runtime connection; on Vercel the Neon **pooled** URL (`-pooler` host) |
+| `DATABASE_URL_UNPOOLED` | Required on Vercel | Production, Preview (separate values) | Direct connection used only by `prisma migrate deploy` during the build |
+| `DEALPILOT_PRODUCTION_DB_HOST` | Required on Vercel | Production and Preview (same value) | Production database host name (not a secret, e.g. `ep-xxxx.us-east-2.aws.neon.tech`); previews refuse to build against it |
+| `AUTH_SECRET` | Required | all (different values) | Auth.js encryption (`openssl rand -base64 32`) |
+| `AUTH_RESEND_KEY`, `EMAIL_FROM` | Required for email sign-in on any deployment | Production; Preview optional | Magic-link email (deployments run with `NODE_ENV=production`, so links are emailed, not logged) |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Optional | Production only | Google sign-in. Redirect URI `https://<production-domain>/api/auth/callback/google`. Google allows no wildcard redirect URIs, so previews hide the Google button |
+| `AUTH_URL` | **Do not set** on Vercel | — | Auth.js trusts the Vercel host automatically (`VERCEL` is set); `AUTH_URL` would send every preview's callbacks to one host |
+| Anthropic and shopping API keys | Future (#14, #15) | Production, Preview | Not read by the code yet; named in those issues |
+
+Local `.env` template:
+
+```bash
+DATABASE_URL="postgresql://dealpilot:dealpilot@localhost:5432/dealpilot"
+AUTH_SECRET="<openssl rand -base64 32>"
+# Optional locally
+AUTH_GOOGLE_ID=""
+AUTH_GOOGLE_SECRET=""
+AUTH_RESEND_KEY=""
+EMAIL_FROM="DealPilot <no-reply@example.com>"
+```
+
+### One-time setup (repository owner, free tiers)
+
+1. **Vercel project**: vercel.com → Add New → Project → import `venuschen999/DealPilot` (Hobby). Framework Next.js; leave build settings to `vercel.json`. Production branch: `main` (Settings → Environments → Production → Branch Tracking).
+2. **Neon**: Project → Storage (Marketplace) → Neon → connect to the project. It creates `DATABASE_URL` (pooled) and `DATABASE_URL_UNPOOLED` (direct).
+   - Preview isolation: enable Neon's preview branching (a `preview/<git-branch>` database branch per preview), **or** create a separate Neon branch `preview` and set both URLs for the **Preview** scope only. Either way, Preview values must not be the Production values.
+   - Check the scopes: Production values only in Production, Preview values only in Preview.
+3. Add `DEALPILOT_PRODUCTION_DB_HOST` (Production + Preview), `AUTH_SECRET` (each scope), and for production email `AUTH_RESEND_KEY` / `EMAIL_FROM`.
+4. **Gate production on CI**: GitHub → Settings → Branches → protect `main`, require the four `CI` jobs and a review. In Vercel, Settings → Build and Deployment → Deployment Checks → add the same GitHub checks, if offered on your plan.
+5. Keep **Deployment Protection** (Vercel Authentication on previews) on. Share a preview with a Shareable Link, not by turning protection off.
+
+### Migrations
+
+- Create migrations locally: `npx prisma migrate dev --name <name>` (local Docker database only). Commit the folder under `prisma/migrations/`; never edit an applied one.
+- Hosted databases change only through `prisma migrate deploy` in the Vercel build. Never run `migrate dev`, `db push` or `migrate reset` against Neon.
+- The old deployment keeps serving while the new one builds and migrates, so a migration must work with the code before and after it (expand, then contract: add columns nullable or with defaults; drop in a later PR).
+- Branch protection is what keeps unreviewed migrations off production: the migration runs in the build, before Vercel's Deployment Checks finish.
+
+### Rollback and troubleshooting
+
+| Situation | What to do |
+| --- | --- |
+| Bad code in production | Vercel → Deployments → previous production deployment → Instant Rollback (does **not** roll back the database) |
+| `prisma migrate deploy` failed | Deployment fails; production keeps the previous version. Read the error in the build log (and `_prisma_migrations.logs`). Fix with a new migration, or mark it `npx prisma migrate resolve --rolled-back <name>` (human, direct URL) and redeploy. Until resolved, later deploys fail too |
+| Schema change must be undone | Prisma has no automatic down migrations: write a new forward migration. Data loss: restore with Neon point-in-time restore |
+| `Refusing to build: ... production database` on a preview | Preview-scoped `DATABASE_URL`/`DATABASE_URL_UNPOOLED` are missing or copied from Production. Fix the scopes in Vercel |
+| `Refusing to build: ... only from main` | A production build from another branch (or CLI). Merge a reviewed PR instead |
+| `P1001 Can't reach database server` | Wrong host, Neon compute suspended past its limits, or the URL lacks `sslmode=require` |
+| `prepared statement "s0" already exists` | A Prisma CLI command used the pooled URL; migrations must use `DATABASE_URL_UNPOOLED` |
+| Magic link email fails on a preview | `AUTH_RESEND_KEY`/`EMAIL_FROM` not set for Preview (expected unless configured) |
+
+Deployment URLs: not yet created; recorded in `docs/evidence/11-deployment.md` once the Vercel project exists.
+
+Claude Code support: `/deploy check` (readiness on a throwaway database), `/deploy preview <url>` (smoke checks) and `/deploy evidence <issue#>` in [`.claude/skills/deploy/`](.claude/skills/deploy/SKILL.md). The `guard-hosted-db` PreToolUse hook (`.claude/hooks/`) blocks Prisma migration commands that point at a non-local database.

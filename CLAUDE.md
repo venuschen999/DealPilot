@@ -35,7 +35,16 @@ Before declaring a task done, run: `npm run lint && npm run format:check && npm 
 - A red CI job is fixed, never bypassed: no `continue-on-error`, `|| true`, lowered thresholds or audit suppressions.
 - Integration tests read `DATABASE_URL` from the environment; in CI it is the throwaway service database, never a hosted one.
 - Workflows use least-privilege `permissions`, `pull_request` (never `pull_request_target`) and no secrets in `ci.yml`.
-- Deploys (Vercel preview/production) are #11; Playwright E2E in CI is #25.
+- Playwright E2E in CI is #25.
+
+## Deployment (Vercel + Neon)
+- One mechanism: the Vercel GitHub integration. PRs get previews; merges to `main` deploy production. Never add a second deploy path (Actions + Vercel CLI) or run `vercel --prod`.
+- `vercel.json` → `scripts/vercel-build.mjs` → rules in `src/lib/deploy/build-plan.mts` (pure, unit-tested, `.mts` so Node loads it without a build step). Production builds only from `main`; previews refuse a database on `DEALPILOT_PRODUCTION_DB_HOST`. Change the rules there, with tests, not in the dashboard.
+- Runtime uses `DATABASE_URL` (Neon pooled); `prisma migrate deploy` uses `DATABASE_URL_UNPOOLED` (direct), passed only to that child process. No `directUrl` in `schema.prisma`.
+- Migrations must be backwards compatible (expand, then contract): the old deployment serves while the new one migrates. No down migrations; fix forward.
+- Never run Prisma migrate/db commands against a hosted database from a Claude session; the `guard-hosted-db` PreToolUse hook blocks them. Use `/deploy check` (throwaway Docker database).
+- Do not set `AUTH_URL` on Vercel (Auth.js trusts the Vercel host). Google OAuth is production-only; previews hide the button.
+- Env var names and scopes live in the README "Environment variables" table; add a row in the same PR as any new `process.env` read.
 
 ## Tech stack
 - Next.js 16 (App Router) + React 19, TypeScript strict mode, React Server Components by default. APIs differ from older Next.js: read the guide in `node_modules/next/dist/docs/` before writing Next.js code (see `AGENTS.md`, which `next dev` regenerates). `next.config.ts` enables `cacheComponents` and `partialPrefetching`.
@@ -145,4 +154,5 @@ docs/               PRD, architecture, design, plans/
 v1: generated with /init on the Next.js scaffold (commands + stack only).
 v2: added PRD/architecture @imports, architecture decisions, TDD rules, do's/don'ts, OWASP, context management.
 v3 (#10): CI section, format:check, ranking 90% gate enforced in vitest.config.ts, npm audit and Gitleaks commands, "never bypass a red gate" rule.
+v4 (#11): Deployment section (single Vercel mechanism, build planner, pooled vs direct URL, expand/contract, no AUTH_URL, guard hook). Lesson: project skills, agents and hooks load only in a Claude Code session started in this repository folder (not a parent folder or before they existed).
 Update this file when Claude repeats a mistake or a review catches something it should have known. -->
