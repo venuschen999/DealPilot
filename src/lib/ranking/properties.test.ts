@@ -1,0 +1,89 @@
+// Property-based ranking invariants (PRD §Ranking, DESIGN §6) with fast-check.
+// A failing run prints its seed and the shrunk counterexample, so it can be
+// replayed with fc.assert(..., { seed }).
+
+import fc from "fast-check";
+import { describe, expect, it } from "vitest";
+import type { Listing } from "../sources/types";
+import { rankListings } from "./rank";
+import { dealScore, type Weights } from "./score";
+
+const cents = (max: number) => fc.integer({ min: 0, max }).map((c) => c / 100);
+
+// Mostly realistic values, plus edge values that make score ties and the
+// norm() boundaries (4.0/5.0 rating, 1,000/10,000 reviews) likely.
+const priceArb = fc.oneof(fc.constantFrom(0, 49.99, 100, 250), cents(50_000));
+const ratingArb = fc.option(
+  fc.oneof(
+    fc.integer({ min: 0, max: 50 }).map((r) => r / 10),
+    fc.double({ min: 0, max: 5, noNaN: true }),
+  ),
+  { nil: null },
+);
+const reviewCountArb = fc.option(
+  fc.oneof(
+    fc.constantFrom(0, 1, 1_000, 10_000),
+    fc.integer({ min: 0, max: 1_000_000 }),
+  ),
+  { nil: null },
+);
+
+type RankInputs = Pick<Listing, "price" | "rating" | "reviewCount">;
+const inputsArb: fc.Arbitrary<RankInputs> = fc.record({
+  price: priceArb,
+  rating: ratingArb,
+  reviewCount: reviewCountArb,
+});
+
+const toListing = (inputs: RankInputs, i: number): Listing => ({
+  id: `l${i}`,
+  source: "google-shopping",
+  platform: "AMAZON",
+  storeName: "Amazon.com",
+  title: `Listing ${i}`,
+  url: `https://www.amazon.com/dp/l${i}`,
+  shipping: null,
+  returnDays: null,
+  imageUrl: null,
+  gtin: null,
+  brand: null,
+  model: null,
+  matchType: "SIMILAR",
+  ...inputs,
+});
+
+const listingsArb = fc
+  .array(inputsArb, { maxLength: 12 })
+  .map((all) => all.map(toListing));
+
+// Slider range from DESIGN §4.2 (0–100). Each weight is 0 about half the time,
+// so all-zero (DESIGN §6) and single-factor weights come up in most runs; a
+// uniform draw would hit all-zero about once in a million.
+const weight = fc.oneof(fc.constant(0), fc.integer({ min: 0, max: 100 }));
+const weightsArb: fc.Arbitrary<Weights> = fc.record({
+  price: weight,
+  quality: weight,
+  popularity: weight,
+});
+
+const unitArb = fc.double({ min: 0, max: 1, noNaN: true });
+
+const isScore = (n: number) => Number.isInteger(n) && n >= 0 && n <= 100;
+
+describe("ranking properties", () => {
+  it("US-3 AC1: every deal score is an integer from 0 to 100", () => {
+    fc.assert(
+      fc.property(
+        fc.record({ price: unitArb, quality: unitArb, popularity: unitArb }),
+        weightsArb,
+        (factors, weights) => isScore(dealScore(factors, weights)),
+      ),
+    );
+    fc.assert(
+      fc.property(listingsArb, weightsArb, (listings, weights) => {
+        const { ranked, overBudget } = rankListings(listings, { weights });
+        return [...ranked, ...overBudget].every((e) => isScore(e.dealScore));
+      }),
+    );
+  });
+});
