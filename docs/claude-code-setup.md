@@ -9,6 +9,7 @@ How DealPilot is configured for Claude Code, and how the team works with it.
 | `CLAUDE.md` | Project context, stack, architecture decisions, conventions, testing strategy, do's/don'ts | Yes |
 | `docs/PRD.md`, `docs/architecture.md` | Imported into CLAUDE.md with `@` | Yes |
 | `.claude/settings.json` | Shared permission rules | Yes |
+| `.claude/agents/ci-reviewer.md` | Read-only reviewer subagent for CI/CD and security changes (writer/reviewer pattern) | Yes |
 | `.claude/settings.local.json` | Personal permission overrides | No |
 | `CLAUDE.local.md` | Personal notes (sandbox URLs, test accounts) | No |
 
@@ -70,3 +71,13 @@ Before starting sign-in, CLAUDE.md and the permissions were re-checked against t
 | Check what is loaded | `/context` |
 
 Durable context lives in files, not chat: plans in `docs/plans/`, rules in `CLAUDE.md`. `DESIGN.md` is referenced by path instead of imported, so UI context loads only for UI tasks.
+
+## Iteration 3: CI quality gates (#10)
+
+| Found | Change |
+| --- | --- |
+| CLAUDE.md said "CI fails below 70%" but nothing enforced the 90% ranking target | Ranking threshold added to `vitest.config.ts`; CLAUDE.md Commands line names both thresholds |
+| No Prettier check command existed, and 8 Markdown files are not Prettier-formatted | `format:check` covers code and config; Markdown backlog left to doc owners |
+| `npm audit --audit-level=high` failed on `main` (critical `cross-spawn`) | Lockfile-only patch bump |
+| No reviewer separate from the writing session | `ci-reviewer` subagent, run in its own context after implementation |
+| Red gates are tempting to bypass | CLAUDE.md CI section: fix, never bypass (`continue-on-error`, `\|\| true`, lowered thresholds) |

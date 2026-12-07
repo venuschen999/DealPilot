@@ -1,0 +1,41 @@
+#!/bin/sh
+# Blocks a commit when staged changes contain a secret (Gitleaks, default rules).
+# Enable once per clone:  git config core.hooksPath .githooks
+# Uses a local gitleaks binary if installed, else the pinned Docker image.
+# Findings are redacted; the secret itself is never printed.
+# Fails closed on findings or when git can't be read; if neither gitleaks nor
+# Docker is available it warns and lets the commit through (CI still scans).
+set -eu
+
+GITLEAKS_IMAGE="ghcr.io/gitleaks/gitleaks:v8.30.1"
+root="$(git rev-parse --show-toplevel)"
+config="$root/.gitleaks.toml"
+
+if command -v gitleaks >/dev/null 2>&1; then
+  exec gitleaks git --staged --redact --exit-code 1 --config "$config" "$root"
+fi
+
+if command -v docker >/dev/null 2>&1 && docker info >/dev/null 2>&1; then
+  # In a git worktree, .git is a file pointing at the main repository's git dir by
+  # absolute path. Mount the worktree and the shared git dir at their host paths so
+  # git works inside the container; otherwise gitleaks scans nothing and passes.
+  common_dir="$(cd "$root" && cd "$(git rev-parse --git-common-dir)" && pwd -P)"
+  root_real="$(cd "$root" && pwd -P)"
+  out="$(docker run --rm \
+    -v "$root_real:$root_real" -v "$common_dir:$common_dir" \
+    --workdir "$root_real" "$GITLEAKS_IMAGE" \
+    git --staged --redact --exit-code 1 --config "$root_real/.gitleaks.toml" "$root_real" 2>&1)" && status=0 || status=$?
+  printf '%s\n' "$out" >&2
+  if [ "$status" -ne 0 ]; then
+    exit "$status"
+  fi
+  # Fail closed if git could not be read inside the container.
+  if printf '%s' "$out" | grep -q -e "fatal:" -e "not a git repository"; then
+    echo "pre-commit: gitleaks could not read the repository; commit blocked." >&2
+    exit 1
+  fi
+  exit 0
+fi
+
+echo "pre-commit: gitleaks not found and Docker is not running; secrets scan skipped." >&2
+echo "Install gitleaks (brew install gitleaks) or start Docker. CI still scans every PR." >&2

@@ -1,0 +1,7 @@
+# Gitleaks config shared by CI (.github/workflows/ci.yml) and the pre-commit hook
+# (.githooks/pre-commit). Uses the full default rule set. Add an [allowlist] only
+# for a reviewed false positive, never for a real credential: rotate those.
+title = "DealPilot gitleaks config"
+
+[extend]
+useDefault = true
