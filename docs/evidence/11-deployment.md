@@ -145,6 +145,8 @@ a08cfd6 fix(claude): guard flags between migrate and its subcommand; never reset
 
 ## 10. CI and deployments
 
+- PR: https://github.com/venuschen999/DealPilot/pull/29 (base `feat/10-ci`, head `feat/11-deployment` @ `4d10e6b`, 12 commits). Right after opening: `statusCheckRollup: []`, as expected below.
+
 - GitHub Actions: `ci.yml` runs on PRs **to `main`** only, so this stacked PR (base `feat/10-ci`) gets no CI run until it is retargeted to `main` after PR #28 merges. The workflow was not widened in this issue.
 - Vercel preview: **none** (no Vercel project). Production: **none**. URLs will be added here once they exist.
 - Not verified: Vercel env scoping, preview/production builds on Vercel, Deployment Protection, Deployment Checks on Hobby, Neon, branch protection.
