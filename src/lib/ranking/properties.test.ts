@@ -92,6 +92,20 @@ const dominatingPairArb = fc
     },
   );
 
+// Budgets often equal a listing's price, so the "price > budget" boundary is
+// exercised; otherwise any amount up to $500.
+const listingsWithBudgetArb = listingsArb.chain((listings) =>
+  fc.tuple(
+    fc.constant(listings),
+    listings.length === 0
+      ? cents(50_000)
+      : fc.oneof(
+          fc.constantFrom(...listings.map((l) => l.price)),
+          cents(50_000),
+        ),
+  ),
+);
+
 const isScore = (n: number) => Number.isInteger(n) && n >= 0 && n <= 100;
 
 describe("ranking properties", () => {
@@ -182,6 +196,26 @@ describe("ranking properties", () => {
           const first = rankListings(listings, { weights, budget });
           expect(rankListings(listings, { weights, budget })).toEqual(first);
           expect(listings).toEqual(before);
+        },
+      ),
+    );
+  });
+
+  it("US-4 AC2: no over-budget listing is ranked, and the two lists split the input exactly", () => {
+    fc.assert(
+      fc.property(
+        listingsWithBudgetArb,
+        weightsArb,
+        ([listings, budget], weights) => {
+          const { ranked, overBudget } = rankListings(listings, {
+            weights,
+            budget,
+          });
+          expect(ranked.every((e) => e.price <= budget)).toBe(true);
+          expect(overBudget.every((e) => e.price > budget)).toBe(true);
+          const ids = (all: readonly { id: string }[]) =>
+            all.map((e) => e.id).sort();
+          expect(ids([...ranked, ...overBudget])).toEqual(ids(listings));
         },
       ),
     );
