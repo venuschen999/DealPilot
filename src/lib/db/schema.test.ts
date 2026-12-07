@@ -145,3 +145,12 @@ describe("#13 AC1: application tables", () => {
     expect(field("ListingOverride", "createdBy").isRequired).toBe(true);
   });
 });
+
+describe("#13 AC2: User.defaultWeights and cascade on user delete", () => {
+  it("#13 AC2: User.defaultWeights is optional JSON", () => {
+    expect(field("User", "defaultWeights")).toMatchObject({
+      type: "Json",
+      isRequired: false,
+    });
+  });
+});
