@@ -56,6 +56,26 @@ Sign-in and sign-up are one step: the first sign-in creates the account. There a
 | --- | --- |
 | `npm run dev` | Dev server |
 | `npm run lint` / `npm run typecheck` / `npm test` | Checks run before every commit |
-| `npm run test:coverage` | Coverage (70% threshold) |
+| `npm run format:check` | Prettier check (code and config) |
+| `npm run test:coverage` | Coverage (70% overall, 90% for `src/lib/ranking`) |
 | `npm run db:up` | Start local PostgreSQL |
 | `npx prisma studio` | Browse the database |
+
+## CI
+
+Every pull request to `main` and every push to `main` runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
+
+| Job | Checks |
+| --- | --- |
+| Lint, format and typecheck | `npm run lint`, `npm run format:check`, `npm run typecheck` |
+| Tests and coverage | `prisma migrate deploy` on a throwaway `postgres:16` service, then `npm run test:coverage` |
+| npm audit | `npm audit --audit-level=high` |
+| Secrets scan | Gitleaks over the full git history |
+
+[`.github/workflows/claude-review.yml`](.github/workflows/claude-review.yml) asks Claude Code to review each PR against `CLAUDE.md`. It needs the `ANTHROPIC_API_KEY` repository secret (added by a repository admin under Settings → Secrets and variables → Actions); without it the job is skipped with a notice.
+
+Enable the secrets pre-commit hook once per clone (uses a local `gitleaks` or Docker):
+
+```bash
+git config core.hooksPath .githooks
+```
