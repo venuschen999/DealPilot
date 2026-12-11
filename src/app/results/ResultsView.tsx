@@ -100,8 +100,13 @@ function RankedResults({
           </p>
           <SourceFailureNotice sources={failedSources} />
           <ol aria-label="Ranked listings" className="mt-4 flex flex-col gap-4">
+            {/* Off-screen cards skip layout and paint on each re-rank (PRD: ≤ 100 ms
+                after a slider change); "auto" remembers each card's real height. */}
             {ranked.map((l) => (
-              <li key={l.id}>
+              <li
+                key={l.id}
+                className="[contain-intrinsic-size:auto_220px] [content-visibility:auto]"
+              >
                 <ListingCard listing={l} />
               </li>
             ))}
