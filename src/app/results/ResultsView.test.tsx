@@ -45,6 +45,8 @@ const rankedTitles = () =>
     .getAllByRole("heading", { level: 3 })
     .map((h) => h.textContent);
 
+const BUDGET_ERROR = "Enter a dollar amount of 0 or more, like 150.";
+
 const card = (title: string) => screen.getByRole("article", { name: title });
 
 afterEach(() => {
@@ -286,7 +288,15 @@ describe("ResultsView — budget (AC3)", () => {
 
     await user.type(input, "-5");
     expect(rankedTitles()).toHaveLength(7);
-    expect(screen.getByText("Enter an amount of $0 or more.")).toBeTruthy();
+    expect(screen.getByText(BUDGET_ERROR)).toBeTruthy();
+  });
+
+  it("explains the expected format when a budget uses exponent notation", async () => {
+    const user = userEvent.setup();
+    await renderReady();
+    await user.type(screen.getByLabelText("Max budget in dollars"), "1e3");
+    expect(rankedTitles()).toHaveLength(7);
+    expect(screen.getByText(BUDGET_ERROR)).toBeTruthy();
   });
 });
 
