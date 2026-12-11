@@ -1,9 +1,10 @@
 // Weight presets and slider helpers (PRD Ranking; DESIGN §4.2, §6). Pure: no I/O.
 
-import { DEFAULT_WEIGHTS, type Weights } from "./score";
+import type { Weights } from "./score";
 
+// The four PRD presets only: the 30/45/25 defaults are not a preset, so no chip
+// is pressed until the shopper picks one (DESIGN §6 screenshot).
 export const PRESETS = [
-  { id: "default", label: "Default", weights: DEFAULT_WEIGHTS },
   {
     id: "balanced",
     label: "Balanced",

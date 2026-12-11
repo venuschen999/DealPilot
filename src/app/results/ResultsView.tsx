@@ -93,7 +93,7 @@ function RankedResults({
           <h2 id="deals-heading" className="font-display text-[28px] font-bold">
             Best deals for you
           </h2>
-          <p className="text-sm text-muted">
+          <p aria-live="polite" className="text-sm text-muted">
             {budget === undefined
               ? `${ranked.length} listings · no budget set`
               : `${ranked.length} within budget · ${overBudget.length} over budget`}

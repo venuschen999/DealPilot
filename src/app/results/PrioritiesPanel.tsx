@@ -192,6 +192,7 @@ function BudgetControl({
         max={max}
         step={10}
         value={value ?? max}
+        aria-valuetext={value === undefined ? "No limit" : formatPrice(value)}
         onChange={(e) => onChange(e.target.value)}
         className={`mt-3 h-11 w-full accent-primary ${FOCUS}`}
       />
