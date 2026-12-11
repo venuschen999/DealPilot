@@ -3,9 +3,8 @@ import { clampWeight, PRESETS, presetFor, weightShares } from "./presets";
 import { DEFAULT_WEIGHTS } from "./score";
 
 describe("PRESETS", () => {
-  it("US-4 AC1: lists the PRD presets in order with their weights", () => {
+  it("US-4 AC1: lists exactly the four PRD presets in order with their weights", () => {
     expect(PRESETS.map((p) => [p.label, p.weights])).toEqual([
-      ["Default", { price: 30, quality: 45, popularity: 25 }],
       ["Balanced", { price: 35, quality: 35, popularity: 30 }],
       ["Lowest price", { price: 70, quality: 20, popularity: 10 }],
       ["Best quality", { price: 15, quality: 65, popularity: 20 }],
@@ -13,8 +12,8 @@ describe("PRESETS", () => {
     ]);
   });
 
-  it("US-4 AC1: the Default preset equals DEFAULT_WEIGHTS", () => {
-    expect(PRESETS[0].weights).toEqual(DEFAULT_WEIGHTS);
+  it("DESIGN §6: the 30/45/25 defaults are not a preset, so no chip is pressed on load", () => {
+    expect(presetFor(DEFAULT_WEIGHTS)).toBeNull();
   });
 
   it("gives every preset a unique id", () => {
@@ -28,7 +27,6 @@ describe("presetFor", () => {
     expect(presetFor({ price: 70, quality: 20, popularity: 10 })).toBe(
       "lowest-price",
     );
-    expect(presetFor(DEFAULT_WEIGHTS)).toBe("default");
   });
 
   it("returns null when no preset matches exactly", () => {

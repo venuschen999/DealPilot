@@ -122,11 +122,19 @@ describe("ResultsView — weights and presets (AC2)", () => {
       "Nova ANC Headphones",
       "AuraSound Q45 Wireless ANC (Renewed)",
     ]);
-    expect(
-      screen
-        .getByRole("button", { name: "Default" })
-        .getAttribute("aria-pressed"),
-    ).toBe("true");
+  });
+
+  it("DESIGN §6: shows the four PRD presets and none is pressed at the default weights", async () => {
+    await renderReady(200);
+    const presets = within(screen.getByRole("group", { name: "Presets" }))
+      .getAllByRole("button")
+      .map((b) => [b.textContent, b.getAttribute("aria-pressed")]);
+    expect(presets).toEqual([
+      ["Balanced", "false"],
+      ["Lowest price", "false"],
+      ["Best quality", "false"],
+      ["Most popular", "false"],
+    ]);
   });
 
   it("US-4 AC1: moving sliders re-ranks and updates deal scores", async () => {
@@ -167,7 +175,7 @@ describe("ResultsView — weights and presets (AC2)", () => {
     ).toBe("true");
     expect(
       screen
-        .getByRole("button", { name: "Default" })
+        .getByRole("button", { name: "Balanced" })
         .getAttribute("aria-pressed"),
     ).toBe("false");
     expect(rankedTitles()[0]).toBe("Brio Lite ANC Over-Ear");
@@ -190,9 +198,10 @@ describe("ResultsView — weights and presets (AC2)", () => {
   it("US-3 AC1: ranking is deterministic when the same weights are reapplied", async () => {
     const user = userEvent.setup();
     await renderReady(200);
+    await user.click(screen.getByRole("button", { name: "Balanced" }));
     const before = rankedTitles();
     await user.click(screen.getByRole("button", { name: "Most popular" }));
-    await user.click(screen.getByRole("button", { name: "Default" }));
+    await user.click(screen.getByRole("button", { name: "Balanced" }));
     expect(rankedTitles()).toEqual(before);
   });
 
@@ -209,6 +218,22 @@ describe("ResultsView — weights and presets (AC2)", () => {
 });
 
 describe("ResultsView — budget (AC3)", () => {
+  it("US-4 AC2: the budget slider speaks dollars, or “No limit” when unset", async () => {
+    const user = userEvent.setup();
+    await renderReady();
+    const range = screen.getByRole("slider", { name: "Max budget" });
+    expect(range.getAttribute("aria-valuetext")).toBe("No limit");
+
+    await user.type(screen.getByLabelText("Max budget in dollars"), "150");
+    expect(range.getAttribute("aria-valuetext")).toBe("$150.00");
+  });
+
+  it("US-4 AC2: the within/over-budget count is announced politely as it changes", async () => {
+    await renderReady(200);
+    const count = screen.getByText("6 within budget · 1 over budget");
+    expect(count.getAttribute("aria-live")).toBe("polite");
+  });
+
   it("US-4 AC2: lists over-budget listings under “Over your budget”", async () => {
     await renderReady(200);
     expect(screen.getByText("6 within budget · 1 over budget")).toBeTruthy();

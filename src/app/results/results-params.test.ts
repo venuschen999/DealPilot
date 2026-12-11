@@ -38,10 +38,19 @@ describe("parseBudget", () => {
     expect(parseBudget(input)).toBe(expected);
   });
 
-  it.each([undefined, "", " ", "-5", "abc", "NaN", "Infinity", "1e400"])(
-    "US-4 AC2: %j means no budget",
-    (input) => {
-      expect(parseBudget(input)).toBeUndefined();
-    },
-  );
+  it.each([
+    undefined,
+    "",
+    " ",
+    "-5",
+    "abc",
+    "NaN",
+    "Infinity",
+    "1e400",
+    "0x10",
+    "1e3",
+    "0b11",
+  ])("US-4 AC2: %j means no budget", (input) => {
+    expect(parseBudget(input)).toBeUndefined();
+  });
 });
