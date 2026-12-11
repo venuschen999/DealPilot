@@ -202,7 +202,7 @@ function BudgetControl({
       </div>
       {invalid && (
         <p id="budget-error" className="mt-2 text-sm text-deal">
-          Enter an amount of $0 or more.
+          Enter a dollar amount of 0 or more, like 150.
         </p>
       )}
     </div>
