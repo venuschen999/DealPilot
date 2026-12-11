@@ -105,7 +105,7 @@ function RankedResults({
             {ranked.map((l) => (
               <li
                 key={l.id}
-                className="[contain-intrinsic-size:auto_220px] [content-visibility:auto] max-sm:[contain-intrinsic-size:auto_460px]"
+                className="[contain-intrinsic-size:auto_220px] [content-visibility:auto] max-sm:[contain-intrinsic-size:auto_460px] print:[content-visibility:visible]"
               >
                 <ListingCard listing={l} />
               </li>
