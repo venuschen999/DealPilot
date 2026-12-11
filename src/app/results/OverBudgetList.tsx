@@ -25,7 +25,7 @@ export function OverBudgetList({
               href={l.url}
               target="_blank"
               rel="noopener noreferrer"
-              className="underline hover:text-primary-hover"
+              className="inline-flex min-h-11 items-center underline hover:text-primary-hover"
             >
               {`${l.title} · ${platformLabel(l.platform, l.storeName)} · ${formatPrice(l.price)}`}
               <span className="sr-only"> (opens in a new tab)</span>
