@@ -103,7 +103,11 @@ function CompareResults({
     return (
       <CompareEmpty
         resultsHref={resultsHref({ query, budget, ids: [] })}
-        notes={selection.missing > 0 ? [`${first} ${again}`, ...rest] : rest}
+        notes={
+          selection.missing > 0
+            ? [`${first} ${again}`, ...rest]
+            : notesFor(selection)
+        }
       />
     );
   }
