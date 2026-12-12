@@ -167,6 +167,22 @@ describe("Results compare selection (US-5 AC1 / #19 AC1)", () => {
     expect(pressed(AURA)).toBe("false");
     expect(idsParam()).toBeNull();
     expect(screen.queryByRole("region", { name: "Compare tray" })).toBeNull();
+    // Review finding 3: focus is not dropped on <body> when the tray goes.
+    expect(document.activeElement).toBe(
+      screen.getByRole("heading", { name: "Best deals for you" }),
+    );
+  });
+
+  it("#19 AC1 (review finding 4): unknown ids in the URL do not use up the 4 slots", async () => {
+    await renderAt(
+      "?q=wireless+headphones&ids=gone-1,gone-2,gone-3,gone-4,aura-q45-amazon",
+    );
+    expect(pressed(AURA)).toBe("true");
+    expect(
+      within(tray()).getByRole("heading", {
+        name: "1 selected for comparison",
+      }),
+    ).toBeTruthy();
   });
 
   it("#19: the selection is written to the URL in selection order, other params kept", async () => {

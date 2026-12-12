@@ -16,6 +16,7 @@ describe("parseCompareIds (US-5 AC1/AC2: selection lives in the URL)", () => {
     for (const raw of [undefined, "", " , ,"]) {
       expect(parseCompareIds(raw)).toEqual({
         ids: [],
+        missing: 0,
         duplicates: 0,
         invalid: 0,
         overLimit: 0,
@@ -38,9 +39,21 @@ describe("parseCompareIds (US-5 AC1/AC2: selection lives in the URL)", () => {
     expect(MAX_COMPARE).toBe(4);
     expect(parseCompareIds("a,b,a,c,d,e,f")).toEqual({
       ids: ["a", "b", "c", "d"],
+      missing: 0,
       duplicates: 1,
       invalid: 0,
       overLimit: 2,
+    });
+  });
+
+  it("#19 AC1 (review finding 4): unknown ids are counted as missing and do not use one of the 4 slots", () => {
+    const known = (id: string) => !id.startsWith("gone");
+    expect(parseCompareIds("gone1,a,gone2,b,a,c,d,e", known)).toEqual({
+      ids: ["a", "b", "c", "d"],
+      missing: 2,
+      duplicates: 1,
+      invalid: 0,
+      overLimit: 1,
     });
   });
 

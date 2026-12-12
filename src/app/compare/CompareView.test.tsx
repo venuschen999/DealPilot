@@ -2,7 +2,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../tests/fixtures/search/headphones-results.json";
-import { parseCompareIds } from "@/lib/compare/compare-params";
 import { DEFAULT_WEIGHTS, type Weights } from "@/lib/ranking/score";
 import { CompareView } from "./CompareView";
 
@@ -31,7 +30,7 @@ function renderCompare(
   return render(
     <CompareView
       query={query}
-      selection={parseCompareIds(ids)}
+      rawIds={ids}
       budget={budget}
       weights={weights}
     />,
@@ -126,6 +125,17 @@ describe("/compare empty state (#19 AC3 / US-5 AC2)", () => {
         .getAttribute("href"),
     ).toBe("/results");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("#19 AC3 (review finding 8): the empty state still reports ignored duplicate ids", () => {
+    stubSearch();
+    renderCompare("aura-q45-amazon,aura-q45-amazon");
+    expect(
+      screen.getByRole("heading", { name: "No products selected yet" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe(
+      "1 duplicate was ignored.",
+    );
   });
 
   it("#19: when every selected id is stale, the empty state says so", async () => {
@@ -274,7 +284,8 @@ describe("/compare table (#19 AC2 / US-5 AC2)", () => {
       `aura-q45-amazon,gone,aura-q45-amazon,vellum-h7-target,${"x".repeat(600)},kestrel-studio-walmart,brio-lite-amazon,nova-anc-other`,
     );
     const t = await table();
-    expect(columnTitles(t)).toHaveLength(3);
+    // Review finding 4: the stale id does not take one of the 4 columns.
+    expect(columnTitles(t)).toHaveLength(4);
     const notes = within(screen.getByRole("status"))
       .getAllByRole("listitem")
       .map((li) => li.textContent);
@@ -282,7 +293,7 @@ describe("/compare table (#19 AC2 / US-5 AC2)", () => {
       "1 selected listing is no longer in these results.",
       "1 duplicate was ignored.",
       "1 invalid id was ignored.",
-      "Only the first 4 ids in the link are used; 2 more were ignored.",
+      "Only 4 products can be compared; 1 more was ignored.",
     ]);
   });
 
