@@ -12,6 +12,12 @@ import fixture from "../../../tests/fixtures/search/headphones-results.json";
 import { searchResponseSchema } from "@/lib/search/response";
 import { ResultsView } from "./ResultsView";
 
+// ResultsView reads the compare selection from the URL (#19).
+vi.mock(
+  "next/navigation",
+  () => import("../../../tests/helpers/next-navigation"),
+);
+
 // Expected values below were worked out by hand from the PRD formula for this
 // fixture (price range $59–$229); see docs/plans/17-results-page.md.
 const response = searchResponseSchema.parse(fixture);
