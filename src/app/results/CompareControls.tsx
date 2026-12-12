@@ -101,11 +101,12 @@ export function CompareTray(props: {
         >
           {`${items.length} selected for comparison`}
         </h2>
-        <ul className="flex min-w-0 flex-1 flex-wrap gap-2">
+        {/* Own row on phones so 260 px chips never widen the page (390 px check). */}
+        <ul className="flex w-full min-w-0 flex-wrap gap-2 sm:w-auto sm:flex-1">
           {items.map((item) => (
             <li
               key={item.id}
-              className="flex max-w-[260px] items-center gap-1 rounded-full bg-white/10 pl-3 text-sm"
+              className="flex max-w-[260px] min-w-0 items-center gap-1 rounded-full bg-white/10 pl-3 text-sm"
             >
               <span className="truncate">{item.title}</span>
               <button
