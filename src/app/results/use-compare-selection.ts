@@ -13,7 +13,7 @@ import {
 // server round-trip, so refresh, Back to results and shared links all keep it.
 function knownIds(raw: string | null, available: readonly string[]) {
   const known = new Set(available);
-  return parseCompareIds(raw ?? undefined).ids.filter((id) => known.has(id));
+  return parseCompareIds(raw ?? undefined, (id) => known.has(id)).ids;
 }
 
 export function useCompareSelection(available: readonly string[]) {

@@ -12,6 +12,7 @@ const first = (v: RawParam) => (Array.isArray(v) ? v[0] : v);
 
 export type ParsedIds = {
   ids: string[];
+  missing: number;
   duplicates: number;
   invalid: number;
   overLimit: number;
@@ -27,23 +28,35 @@ export function serializeCompareIds(ids: readonly string[]): string {
   return ids.map(escapeId).join(",");
 }
 
-// Deterministic: URL order, first occurrence of a duplicate wins, then the
-// first MAX_COMPARE are kept. Empty segments (trailing commas) are ignored.
-export function parseCompareIds(raw: RawParam): ParsedIds {
+// Deterministic: URL order, first occurrence of a duplicate wins, ids that
+// isKnown rejects are counted as missing without using a slot, then the first
+// MAX_COMPARE are kept. Empty segments (trailing commas) are ignored.
+export function parseCompareIds(
+  raw: RawParam,
+  isKnown: (id: string) => boolean = () => true,
+): ParsedIds {
   const result: ParsedIds = {
     ids: [],
+    missing: 0,
     duplicates: 0,
     invalid: 0,
     overLimit: 0,
   };
+  const seen = new Set<string>();
   const segments = (first(raw) ?? "").split(",").map((s) => s.trim());
   for (const segment of segments) {
     if (segment === "") continue;
     const id = unescapeId(segment);
-    if (id.length > MAX_ID_LENGTH || CONTROL_CHARS.test(id)) result.invalid++;
-    else if (result.ids.includes(id)) result.duplicates++;
-    else if (result.ids.length >= MAX_COMPARE) result.overLimit++;
-    else result.ids.push(id);
+    if (id.length > MAX_ID_LENGTH || CONTROL_CHARS.test(id)) {
+      result.invalid++;
+    } else if (seen.has(id)) {
+      result.duplicates++;
+    } else {
+      seen.add(id);
+      if (!isKnown(id)) result.missing++;
+      else if (result.ids.length >= MAX_COMPARE) result.overLimit++;
+      else result.ids.push(id);
+    }
   }
   return result;
 }

@@ -200,7 +200,11 @@ function useCompare(
     full: selection.full,
     isSelected: (id: string) => selection.selected.includes(id),
     toggle: selection.toggle,
-    clear: selection.clear,
+    // Clear removes the tray (and the focused Clear button) too.
+    clear: () => {
+      pendingFocus.current = true;
+      selection.clear();
+    },
     remove: (id: string) => {
       pendingFocus.current = true;
       selection.remove(id);

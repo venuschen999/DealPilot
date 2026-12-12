@@ -3,21 +3,28 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { ArrowLeftIcon } from "@/components/icons";
-import { type ParsedIds, resultsHref } from "@/lib/compare/compare-params";
+import {
+  MAX_COMPARE,
+  type ParsedIds,
+  parseCompareIds,
+  resultsHref,
+} from "@/lib/compare/compare-params";
 import { selectForCompare } from "@/lib/compare/select";
 import { weightShares } from "@/lib/ranking/presets";
 import type { Weights } from "@/lib/ranking/score";
 import type { Listing } from "@/lib/sources/types";
 import { formatPrice } from "../results/format";
 import { SearchFailed } from "../results/StatusPanels";
-import { PAGE, PANEL } from "../results/styles";
+import { PAGE } from "../results/styles";
 import { useSearch } from "../results/use-search";
 import { CompareEmpty } from "./CompareEmpty";
 import { CompareTable } from "./CompareTable";
+import { Notices } from "./Notices";
 
+type RawIds = string | string[] | undefined;
 type Props = {
   query: string | null;
-  selection: ParsedIds;
+  rawIds: RawIds;
   budget?: number;
   weights: Weights;
 };
@@ -26,31 +33,31 @@ const plural = (n: number, one: string, many: string) =>
   `${n} ${n === 1 ? one : many}`;
 const wasWere = (n: number) => (n === 1 ? "was" : "were");
 
-const staleText = (n: number) =>
-  `${plural(n, "selected listing is", "selected listings are")} no longer in these results.`;
+const NO_QUERY =
+  "This compare link doesn't say which search it came from. Choose products from your results again.";
 
 // /compare?q=…&ids=…&budget=…&w=…: the URL is the whole state. Listings are
 // not stored, so the page re-runs the search (#14 serves it from its 30-minute
 // cache) and ranks it with the shared engine (docs/plans/19-compare.md).
-export function CompareView({ query, selection, budget, weights }: Props) {
-  if (query === null || selection.ids.length < 2) {
+export function CompareView({ query, rawIds, budget, weights }: Props) {
+  // Before the search runs every id counts as known; the real check happens
+  // once the listings are loaded.
+  const parsed = parseCompareIds(rawIds);
+  if (query === null || parsed.ids.length < 2) {
+    const noQuery = query === null && parsed.ids.length >= 2;
     return (
       <CompareEmpty
         resultsHref={
           query === null ? "/results" : resultsHref({ query, budget, ids: [] })
         }
-        notice={
-          query === null && selection.ids.length >= 2
-            ? "This compare link doesn't say which search it came from. Choose products from your results again."
-            : undefined
-        }
+        notes={noQuery ? [NO_QUERY] : notesFor(parsed)}
       />
     );
   }
   return (
     <CompareSearch
       query={query}
-      selection={selection}
+      rawIds={rawIds}
       budget={budget}
       weights={weights}
     />
@@ -76,22 +83,27 @@ function CompareSearch(props: Props & { query: string }) {
 
 function CompareResults({
   query,
-  selection,
+  rawIds,
   budget,
   weights,
   listings,
 }: Props & { query: string; listings: Listing[] }) {
-  const { columns, missing } = useMemo(
+  const selection = useMemo(() => {
+    const known = new Set(listings.map((l) => l.id));
+    return parseCompareIds(rawIds, (id) => known.has(id));
+  }, [listings, rawIds]);
+  const columns = useMemo(
     () => selectForCompare(listings, selection.ids, { weights, budget }),
     [listings, selection.ids, weights, budget],
   );
-  const back = resultsHref({ query, budget, ids: selection.ids });
 
   if (columns.length < 2) {
+    const [first, ...rest] = notesFor(selection);
+    const again = "Search again to pick new ones.";
     return (
       <CompareEmpty
         resultsHref={resultsHref({ query, budget, ids: [] })}
-        notice={`${staleText(missing)} Search again to pick new ones.`}
+        notes={selection.missing > 0 ? [`${first} ${again}`, ...rest] : rest}
       />
     );
   }
@@ -99,7 +111,7 @@ function CompareResults({
   return (
     <main className={`${PAGE} max-w-[1200px] py-10`}>
       <Link
-        href={back}
+        href={resultsHref({ query, budget, ids: selection.ids })}
         className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:text-primary-hover"
       >
         <ArrowLeftIcon />
@@ -109,7 +121,7 @@ function CompareResults({
         {`Compare ${columns.length} products`}
       </h1>
       <p className="mt-1 text-muted">{weightsLine(weights, budget)}</p>
-      <Notices notes={notesFor(selection, missing)} />
+      <Notices notes={notesFor(selection)} />
       {/* The 3-bullet recommendation summary is #18 (explanations). */}
       <CompareTable columns={columns} />
       <p className="mt-4 text-sm text-muted">
@@ -127,28 +139,17 @@ function weightsLine(weights: Weights, budget: number | undefined): string {
     : `${line} · Budget ${formatPrice(budget)}`;
 }
 
-function notesFor(selection: ParsedIds, missing: number): string[] {
-  const { duplicates, invalid, overLimit } = selection;
+// Stale first: it is the note the all-stale empty state extends.
+function notesFor(selection: ParsedIds): string[] {
+  const { missing, duplicates, invalid, overLimit } = selection;
   return [
-    missing > 0 && staleText(missing),
+    missing > 0 &&
+      `${plural(missing, "selected listing is", "selected listings are")} no longer in these results.`,
     duplicates > 0 &&
       `${plural(duplicates, "duplicate", "duplicates")} ${wasWere(duplicates)} ignored.`,
     invalid > 0 &&
       `${plural(invalid, "invalid id", "invalid ids")} ${wasWere(invalid)} ignored.`,
     overLimit > 0 &&
-      `Only the first 4 ids in the link are used; ${overLimit} more ${wasWere(overLimit)} ignored.`,
+      `Only ${MAX_COMPARE} products can be compared; ${overLimit} more ${wasWere(overLimit)} ignored.`,
   ].filter((n): n is string => typeof n === "string");
-}
-
-function Notices({ notes }: { notes: string[] }) {
-  if (notes.length === 0) return null;
-  return (
-    <div role="status" className={`${PANEL} mt-4 px-5 py-3 text-ink-2`}>
-      <ul className="list-disc pl-5">
-        {notes.map((n) => (
-          <li key={n}>{n}</li>
-        ))}
-      </ul>
-    </div>
-  );
 }

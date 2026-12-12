@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ArrowLeftIcon, CompareIcon } from "@/components/icons";
 import { PAGE, PANEL, PRIMARY_BUTTON } from "../results/styles";
+import { Notices } from "./Notices";
 
 const STEPS = [
   <>
@@ -20,10 +21,10 @@ const STEPS = [
 // search" needs search history (#21), so it is not rendered yet.
 export function CompareEmpty({
   resultsHref,
-  notice,
+  notes = [],
 }: {
   resultsHref: string;
-  notice?: string;
+  notes?: string[];
 }) {
   return (
     <main className={`${PAGE} max-w-[1200px] py-10`}>
@@ -35,11 +36,7 @@ export function CompareEmpty({
         Back to results
       </Link>
       <h1 className="font-display text-[34px] font-bold">Compare products</h1>
-      {notice && (
-        <p role="status" className={`${PANEL} mt-4 px-5 py-3 text-ink-2`}>
-          {notice}
-        </p>
-      )}
+      <Notices notes={notes} />
       <section
         aria-labelledby="compare-empty-heading"
         className={`${PANEL} mt-6 flex flex-col items-center px-6 py-12 text-center`}

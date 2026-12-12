@@ -15,12 +15,12 @@ export function selectForCompare(
   listings: readonly Listing[],
   ids: readonly string[],
   options: { weights: Weights; budget?: number },
-): { columns: CompareColumn[]; missing: number } {
+): CompareColumn[] {
   const { ranked, overBudget } = rankListings(listings, options);
   const wanted = new Set(ids);
   // In-budget listings in rank order (top pick first), then over-budget ones
   // in the order the shopper picked them.
-  const columns: CompareColumn[] = [
+  return [
     ...ranked
       .filter((l) => wanted.has(l.id))
       .map(({ rank, badge, ...listing }) => ({ listing, rank, badge })),
@@ -29,5 +29,4 @@ export function selectForCompare(
       return listing ? [{ listing, rank: null, badge: null }] : [];
     }),
   ];
-  return { columns, missing: ids.length - columns.length };
 }

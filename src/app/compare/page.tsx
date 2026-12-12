@@ -1,9 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
-import {
-  parseCompareIds,
-  parseWeightsParam,
-} from "@/lib/compare/compare-params";
+import { parseWeightsParam } from "@/lib/compare/compare-params";
 import { parseResultsParams } from "../results/results-params";
 import { CompareView } from "./CompareView";
 
@@ -37,7 +34,7 @@ async function CompareFromParams({
     <CompareView
       key={query ?? ""}
       query={query}
-      selection={parseCompareIds(params.ids)}
+      rawIds={params.ids}
       budget={budget}
       weights={parseWeightsParam(params.w)}
     />
