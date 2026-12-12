@@ -73,7 +73,9 @@ const ROWS: Row[] = [
 ];
 
 const CELL = "border-t border-row-divider px-5 py-3 align-top";
-const tint = (i: number) => (i === 0 ? "bg-primary-tint" : "");
+// The top pick is the first column only when it is ranked (in budget).
+const tint = (columns: CompareColumn[], i: number) =>
+  i === 0 && columns[0]?.rank !== null ? "bg-primary-tint" : "";
 
 function columnTag({ rank, badge }: CompareColumn): string {
   if (rank === null) return "OVER BUDGET";
@@ -100,7 +102,7 @@ export function CompareTable({ columns }: { columns: CompareColumn[] }) {
               <th
                 key={c.listing.id}
                 scope="col"
-                className={`px-5 py-4 align-bottom font-normal ${tint(i)}`}
+                className={`px-5 py-4 align-bottom font-normal ${tint(columns, i)}`}
               >
                 <span
                   className={`inline-block rounded-md px-2 py-1 text-xs font-bold ${
@@ -111,9 +113,10 @@ export function CompareTable({ columns }: { columns: CompareColumn[] }) {
                 >
                   {columnTag(c)}
                 </span>
-                <h2 className="mt-2 text-[17px] font-semibold break-words">
+                {/* Not a heading: th content may not contain headings. */}
+                <span className="mt-2 block text-[17px] font-semibold break-words text-ink">
                   {c.listing.title}
-                </h2>
+                </span>
                 <p className="text-sm text-muted">
                   {platformLabel(c.listing.platform, c.listing.storeName)}
                 </p>
@@ -130,7 +133,7 @@ export function CompareTable({ columns }: { columns: CompareColumn[] }) {
               <span className="sr-only">Listing links</span>
             </th>
             {columns.map((c, i) => (
-              <td key={c.listing.id} className={`${CELL} ${tint(i)}`}>
+              <td key={c.listing.id} className={`${CELL} ${tint(columns, i)}`}>
                 <ViewListing column={c} />
               </td>
             ))}
@@ -155,7 +158,7 @@ function CompareRow({ row, columns }: { row: Row; columns: CompareColumn[] }) {
       {columns.map((c, i) => (
         <td
           key={c.listing.id}
-          className={`${CELL} tabular-nums ${tint(i)} ${best.has(i) ? "font-bold" : ""}`}
+          className={`${CELL} tabular-nums ${tint(columns, i)} ${best.has(i) ? "font-bold" : ""}`}
         >
           {row.show(c)}
           {best.has(i) && (

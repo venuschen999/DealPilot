@@ -40,12 +40,23 @@ function renderCompare(
 const table = () =>
   screen.findByRole("table", { name: /Side-by-side comparison/ });
 
-// Column titles, in order, from the header row.
+// Column titles, in order, from the header row. Titles are plain text in the
+// header cell, so match the longest known title each header contains.
+const KNOWN_TITLES = [
+  ...fixture.listings.map((l) => l.title),
+  "Listing x",
+  "Listing y",
+  "Listing z",
+].sort((a, b) => b.length - a.length);
+
 function columnTitles(t: HTMLElement) {
   return within(t)
     .getAllByRole("columnheader")
     .slice(1)
-    .map((th) => within(th).getByRole("heading", { level: 2 }).textContent);
+    .map(
+      (th) =>
+        KNOWN_TITLES.find((title) => th.textContent?.includes(title)) ?? null,
+    );
 }
 
 function row(t: HTMLElement, name: string) {
