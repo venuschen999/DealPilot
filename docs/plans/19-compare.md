@@ -53,7 +53,7 @@ If #14 changes either, `/compare` shows the "no longer available" notice rather 
 - Results: `/results?q=<text>&budget=<dollars>&ids=<id>,<id>…` — `ids` is new and optional.
 - Compare: `/compare?q=<text>&ids=<id>,<id>…&budget=<dollars>&w=<p>-<q>-<pop>`.
 - Each id is escaped (`%` → `%25`, `,` → `%2C`) and joined with `,`, then the value is URL-encoded as a whole. Ids from the URL are untrusted: split on `,`, unescaped, trimmed.
-- Parse rules (deterministic, URL order kept): empty, over-512-character or control-character ids are **invalid** and dropped; **duplicates** keep the first occurrence; after that, only the **first 4** are kept. Each kind of drop is counted so the page can say so.
+- Parse rules (deterministic, URL order kept): empty, over-512-character or control-character ids are **invalid** and dropped; **duplicates** keep the first occurrence; ids that are not in the current listings count as **missing** and use no slot (added after review finding 4); after that, only the **first 4** are kept. Each kind of drop is counted so the page can say so.
 - `w`: three integers 0–100 joined by `-`; anything else → `DEFAULT_WEIGHTS`. `budget`: `parseBudget` from #17.
 - No `localStorage`/`sessionStorage`, no context or global store: Results reads `ids` with `useSearchParams()` and writes with `window.history.replaceState` (Next 16 docs, "Linking and navigating → Native History API": Next integrates `replaceState` with `useSearchParams`, no server round-trip). Refresh and Back to results therefore restore the selection.
 
