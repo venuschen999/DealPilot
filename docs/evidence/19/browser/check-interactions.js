@@ -243,15 +243,13 @@ async (page) => {
     await page.getByRole("link", { name: "Compare side by side" }).click();
     await page.getByRole("table").waitFor();
     out.compareUrl = page.url();
-    out.tableScroll = await page
-      .locator("table")
-      .evaluate((tb) => ({
-        table: tb.scrollWidth,
-        box: tb.parentElement.clientWidth,
-        overflow: getComputedStyle(tb.parentElement).overflowX,
-        docScroll: document.documentElement.scrollWidth,
-        vw: innerWidth,
-      }));
+    out.tableScroll = await page.locator("table").evaluate((tb) => ({
+      table: tb.scrollWidth,
+      box: tb.parentElement.clientWidth,
+      overflow: getComputedStyle(tb.parentElement).overflowX,
+      docScroll: document.documentElement.scrollWidth,
+      vw: innerWidth,
+    }));
     await page.screenshot({
       path: "docs/evidence/19/12-compare-three-" + suffix + ".png",
       fullPage: true,
