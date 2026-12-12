@@ -83,7 +83,9 @@ function columnTag({ rank, badge }: CompareColumn): string {
 // Pros/Cons rows and the "Saved ♥" button belong to #18 and #20.
 export function CompareTable({ columns }: { columns: CompareColumn[] }) {
   return (
-    <div className="mt-6 overflow-x-auto rounded-card border border-border bg-surface">
+    // relative: the sr-only (absolute) spans inside the table must be clipped
+    // by this scroll box, or they widen the whole page at 390 px.
+    <div className="relative mt-6 overflow-x-auto rounded-card border border-border bg-surface">
       <table className="w-full min-w-[640px] border-collapse text-left text-[15px]">
         <caption className="sr-only">{`Side-by-side comparison of ${columns.length} products`}</caption>
         <thead>
