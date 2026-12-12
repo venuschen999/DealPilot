@@ -1,9 +1,12 @@
 {
-  "_note": "Verbatim return values of the two Playwright MCP runs on the final build (after 141aafd), production server `next start -p 3000`, only /api/search mocked with tests/fixtures/search/headphones-results.json via page.route. check-desktop.js reads state immediately after key presses without waiting for re-render, so its afterOne.pressed, atFour.novaDisabled/tray and afterRemove.focused are read-before-render timing artefacts; check-interactions.js waits and is authoritative for those.",
+  "_note": "Verbatim return values of the Playwright MCP runs on the final build (after e16db62; `npm run build` then `next start -p 3000`), only /api/search mocked with tests/fixtures/search/headphones-results.json via page.route. check-desktop.js reads state immediately after key presses without waiting for React to re-render, so its afterOne.pressed, atFour.novaDisabled/tray and afterRemove.focused are read-before-render timing artefacts; check-interactions.js waits and is authoritative for those.",
   "check-interactions.js": {
     "desktop": {
-      "firstToggleRenderMs": 17,
-      "oneSelected": { "trayButtonDisabled": true, "headerDisabled": true },
+      "firstToggleRenderMs": 35,
+      "oneSelected": {
+        "trayButtonDisabled": true,
+        "headerDisabled": true
+      },
       "atFour": {
         "novaDisabled": true,
         "renewedDisabled": true,
@@ -36,8 +39,11 @@
       "emptyDocScroll": [1440, 1440]
     },
     "mobile": {
-      "firstToggleRenderMs": 36,
-      "oneSelected": { "trayButtonDisabled": true, "headerDisabled": true },
+      "firstToggleRenderMs": 33,
+      "oneSelected": {
+        "trayButtonDisabled": true,
+        "headerDisabled": true
+      },
       "atFour": {
         "novaDisabled": true,
         "renewedDisabled": true,
@@ -83,13 +89,26 @@
       "tray": "3 selected for comparison",
       "url": "http://localhost:3000/results?q=wireless+headphones&budget=200&ids=aura-q45-amazon,vellum-h7-target,brio-lite-amazon,vellum-h7-openbox-bestbuy"
     },
-    "toggleBox": { "x": 1027.5, "y": 1068, "width": 116.421875, "height": 44 },
-    "removeBox": { "x": 502.796875, "y": 944, "width": 44, "height": 44 },
+    "toggleBox": {
+      "x": 1027.5,
+      "y": 1068,
+      "width": 116.421875,
+      "height": 44
+    },
+    "removeBox": {
+      "x": 502.796875,
+      "y": 944,
+      "width": 44,
+      "height": 44
+    },
     "afterRemove": {
       "url": "http://localhost:3000/results?q=wireless+headphones&budget=200&ids=aura-q45-amazon,vellum-h7-target",
       "focused": ""
     },
-    "afterReload": { "aura": "true", "vellum": "true" },
+    "afterReload": {
+      "aura": "true",
+      "vellum": "true"
+    },
     "compareHref": "/compare?q=wireless+headphones&ids=aura-q45-amazon,vellum-h7-target&budget=200&w=30-45-25",
     "compare": {
       "url": "http://localhost:3000/compare?q=wireless+headphones&ids=aura-q45-amazon,vellum-h7-target&budget=200&w=30-45-25",
@@ -119,11 +138,16 @@
     "notices": [
       "1 selected listing is no longer in these results.",
       "1 duplicate was ignored.",
-      "Only the first 4 ids in the link are used; 2 more were ignored."
+      "Only 4 products can be compared; 1 more was ignored."
     ],
     "back": {
-      "url": "http://localhost:3000/results?q=wireless+headphones&ids=aura-q45-amazon,gone,vellum-h7-target,kestrel-studio-walmart",
-      "pressed": 3
+      "url": "http://localhost:3000/results?q=wireless+headphones&ids=aura-q45-amazon,vellum-h7-target,kestrel-studio-walmart,brio-lite-amazon",
+      "pressed": 4
     }
+  },
+  "review-fix-check (inline)": {
+    "unknownIdsTray": "2 selected for comparison",
+    "focusAfterClear": "H2: Best deals for you",
+    "emptyNotice": "1 duplicate was ignored."
   }
 }

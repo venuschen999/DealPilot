@@ -279,4 +279,4 @@ async (page) => {
     return out;
   };
   return { desktop: await run(1440, "1440"), mobile: await run(390, "390") };
-};
+}

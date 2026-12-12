@@ -12,20 +12,20 @@ The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths r
 
 
  Test Files  23 passed (23)
-      Tests  391 passed (391)
-   Start at  13:53:39
-   Duration  1.53s (transform 722ms, setup 0ms, import 1.97s, tests 1.71s, environment 952ms)
+      Tests  395 passed (395)
+   Start at  14:03:35
+   Duration  1.53s (transform 754ms, setup 0ms, import 2.11s, tests 1.60s, environment 1.15s)
 
  % Coverage report from v8
 -------------------|---------|----------|---------|---------|-------------------
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 -------------------|---------|----------|---------|---------|-------------------
-All files          |   96.47 |    95.78 |    98.7 |   97.33 |                   
+All files          |   96.51 |    95.83 |   98.71 |   97.38 |                   
  auth              |   94.91 |      100 |    92.3 |   94.33 |                   
   callback-url.ts  |   92.85 |      100 |     100 |    90.9 | 13                
   session.ts       |       0 |      100 |       0 |       0 | 7-8               
- compare           |     100 |     97.5 |     100 |     100 |                   
-  ...are-params.ts |     100 |    96.66 |     100 |     100 | 75                
+ compare           |     100 |    97.67 |     100 |     100 |                   
+  ...are-params.ts |     100 |    96.96 |     100 |     100 | 88                
  db                |       0 |        0 |     100 |       0 |                   
   prisma.ts        |       0 |        0 |     100 |       0 | 5-9               
  deploy            |   94.64 |    94.33 |     100 |   97.95 |                   
@@ -35,8 +35,8 @@ All files          |   96.47 |    95.78 |    98.7 |   97.33 |
 -------------------|---------|----------|---------|---------|-------------------
 
 =============================== Coverage summary ===============================
-Statements   : 96.47% ( 301/312 )
-Branches     : 95.78% ( 227/237 )
-Functions    : 98.7% ( 76/77 )
-Lines        : 97.33% ( 256/263 )
+Statements   : 96.51% ( 305/316 )
+Branches     : 95.83% ( 230/240 )
+Functions    : 98.71% ( 77/78 )
+Lines        : 97.38% ( 261/268 )
 ================================================================================

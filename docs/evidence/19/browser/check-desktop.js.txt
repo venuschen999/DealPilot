@@ -157,10 +157,7 @@ async (page) => {
     .getByRole("heading", { name: "No products selected yet" })
     .waitFor();
   out.emptyCalls = searchCalls;
-  await page.screenshot({
-    path: "docs/evidence/19/01-compare-empty-1440.png",
-    fullPage: true,
-  });
+  // Screenshot of this state: 13-compare-empty-1440.png (check-interactions.js).
   // 2. Results, keyboard selection
   await page.goto(
     "http://localhost:3000/results?q=wireless+headphones&budget=200",
@@ -182,7 +179,7 @@ async (page) => {
       .isDisabled(),
     url: page.url(),
   };
-  await capture("02-results-one-selected-1440.png");
+  // Screenshot of this state: 10-results-one-selected-1440.png (check-interactions.js).
   for (const title of [
     "Vellum H7 Noise Cancelling Headphones",
     "Brio Lite ANC Over-Ear",
@@ -274,8 +271,8 @@ async (page) => {
   await page.reload();
   await page.getByRole("table").waitFor();
   out.direct = {
-    cols: await page.locator("thead h2").allTextContents(),
-    tags: await page.locator("thead th span").allTextContents(),
+    cols: await page.locator("thead th:not(:first-child) > span:nth-of-type(2)").allTextContents(),
+    tags: await page.locator("thead th:not(:first-child) > span:nth-of-type(1)").allTextContents(),
     best: await page
       .locator("td")
       .evaluateAll((tds) =>
@@ -319,4 +316,4 @@ async (page) => {
       .count(),
   };
   return out;
-};
+}
