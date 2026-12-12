@@ -133,7 +133,15 @@ Screenshots (`docs/evidence/19/`): `03-results-four-selected-1440.png`, `04-comp
 
 ## 10. CI
 
-See the PR. The workflow triggers are recorded there after the first push.
+- Pushed with `git push -u origin feat/19-compare` (no force push). Opened draft PR [#31](https://github.com/venuschen999/DealPilot/pull/31): base `feat/17-results-page`, head `feat/19-compare` at `5dc36c7`.
+- Checked once after opening: `gh pr checks 31` printed "no checks reported on the 'feat/19-compare' branch", and the app's PR status showed 0 checks.
+- This is expected. `ci.yml` triggers on `pull_request` to `main` and `push` to `main`, and `claude-review.yml` on `pull_request` to `main` only, so a PR stacked on `feat/17-results-page` runs nothing.
+- To re-run after #30 merges and #31 is retargeted to `main`:
+  - `quality` (lint, format:check, typecheck)
+  - `test` (coverage against `postgres:16`)
+  - `audit`
+  - `secrets` (Gitleaks, full history)
+  - `claude-review` (skipped until `ANTHROPIC_API_KEY` exists)
 
 ## 11. Limitations and pending integration
 
