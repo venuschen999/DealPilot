@@ -63,7 +63,8 @@ export function parseWeightsParam(raw: RawParam): Weights {
 }
 
 // Separators stay literal commas so the URL reads like /compare?ids=a,b,c.
-const idsValue = (ids: readonly string[]) =>
+// The `ids` value as it appears in a URL query string.
+export const idsValue = (ids: readonly string[]) =>
   ids.map((id) => encodeURIComponent(escapeId(id))).join(",");
 
 function query(q: string, ids: readonly string[], rest: URLSearchParams) {

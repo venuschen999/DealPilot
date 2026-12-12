@@ -109,9 +109,9 @@ describe("ResultsView — listing cards (AC1)", () => {
     ).toBeTruthy();
   });
 
-  it("does not render compare, wishlist or report buttons that have no behavior yet", async () => {
+  // Compare controls arrived with #19 (see CompareSelection.test.tsx).
+  it("does not render wishlist or report buttons that have no behavior yet", async () => {
     await renderReady(200);
-    expect(screen.queryByRole("button", { name: /compare/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /wishlist/i })).toBeNull();
     expect(
       screen.queryByRole("button", { name: /not what you searched for/i }),
