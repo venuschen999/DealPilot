@@ -203,4 +203,19 @@ describe("Results compare selection (US-5 AC1 / #19 AC1)", () => {
     });
     expect(pressed(AURA)).toBe("false");
   });
+
+  it("#19 AC1: toggles made before the URL update re-renders are all kept (browser check finding)", async () => {
+    await renderAt("?q=wireless+headphones");
+    // Next applies replaceState to useSearchParams asynchronously; two clicks
+    // inside one act() see the same render, like fast clicks in the browser.
+    act(() => {
+      toggle(AURA).click();
+      toggle(VELLUM).click();
+      toggle(BRIO).click();
+    });
+    expect(idsParam()).toBe(
+      "aura-q45-amazon,vellum-h7-target,brio-lite-amazon",
+    );
+    expect(pressed(BRIO)).toBe("true");
+  });
 });
