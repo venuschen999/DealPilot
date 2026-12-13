@@ -84,6 +84,39 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  e2e:
+    name: E2E (Playwright + axe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Same throwaway-secret pattern as the test job. The suite runs as a guest
+      # and mocks POST /api/search in the browser with tests/fixtures/, so it
+      # needs no database, provider key or other secret.
+      AUTH_SECRET: ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Production build
+        run: npm run build
+      - name: Playwright E2E with axe (0 critical violations)
+        run: npm run test:e2e
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
   audit:
     name: npm audit (high and critical)
     runs-on: ubuntu-latest
