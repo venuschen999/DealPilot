@@ -7,8 +7,14 @@ const RESULTS_URL = "/results?q=wireless+headphones&budget=200";
 const AURA = "AuraSound Q45 Wireless ANC Headphones";
 const VELLUM = "Vellum H7 Noise Cancelling Headphones";
 
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// The toggle's name follows its visible label: "Compare {title}" when off,
+// "Comparing {title}" when pressed (WCAG 2.5.3 Label in Name).
 const compareToggle = (page: Page, title: string) =>
-  page.getByRole("button", { name: `Compare ${title}`, exact: true });
+  page.getByRole("button", {
+    name: new RegExp(`^Compar(e|ing) ${escapeRegExp(title)}$`),
+  });
 
 async function selectTwoOnResults(page: Page) {
   await page.goto(RESULTS_URL);
