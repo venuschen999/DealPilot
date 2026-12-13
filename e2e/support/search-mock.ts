@@ -1,0 +1,39 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import type { Page } from "@playwright/test";
+
+// #14 (POST /api/search) is not merged, so the browser's search request is
+// answered here with the recorded fixture. Nothing in the app knows about it:
+// the production build never serves sample listings.
+const FIXTURE_PATH = path.join(
+  __dirname,
+  "../../tests/fixtures/search/headphones-results.json",
+);
+const fixtureBody = readFileSync(FIXTURE_PATH, "utf8");
+
+export type ApiLog = { searchCalls: number; unexpected: string[] };
+
+export async function mockSearchApi(page: Page): Promise<ApiLog> {
+  const log: ApiLog = { searchCalls: 0, unexpected: [] };
+  // Any other API call fails loudly, so a test can never reach a live provider.
+  await page.route("**/api/**", async (route) => {
+    const req = route.request();
+    const { pathname } = new URL(req.url());
+    if (pathname === "/api/search" && req.method() === "POST") {
+      log.searchCalls += 1;
+      await route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        body: fixtureBody,
+      });
+      return;
+    }
+    if (pathname.startsWith("/api/auth/")) {
+      await route.fallback();
+      return;
+    }
+    log.unexpected.push(`${req.method()} ${pathname}`);
+    await route.abort();
+  });
+  return log;
+}

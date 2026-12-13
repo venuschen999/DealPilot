@@ -114,6 +114,7 @@ Names only; values live in Vercel → Project → Settings → Environment Varia
 | `AUTH_RESEND_KEY`, `EMAIL_FROM` | Required for email sign-in on any deployment | Production; Preview optional | Magic-link email (deployments run with `NODE_ENV=production`, so links are emailed, not logged) |
 | `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Optional | Production only | Google sign-in. Redirect URI `https://<production-domain>/api/auth/callback/google`. Google allows no wildcard redirect URIs, so previews hide the Google button |
 | `AUTH_URL` | **Do not set** on Vercel | — | Auth.js trusts the Vercel host automatically (`VERCEL` is set); `AUTH_URL` would send every preview's callbacks to one host |
+| `AUTH_TRUST_HOST`, `E2E_PORT` | E2E only | — (never on Vercel) | Set by `playwright.config.ts` for `npm run test:e2e`: `AUTH_TRUST_HOST=true` lets Auth.js accept `localhost` under `next start`; `E2E_PORT` overrides the test server port (default 3100) |
 | Anthropic and shopping API keys | Future (#14, #15) | Production, Preview | Not read by the code yet; named in those issues |
 
 Local `.env` template:
