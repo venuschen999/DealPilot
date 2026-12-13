@@ -12,6 +12,12 @@ import fixture from "../../../tests/fixtures/search/headphones-results.json";
 import { searchResponseSchema } from "@/lib/search/response";
 import { ResultsView } from "./ResultsView";
 
+// ReportMatch (#22) imports the sign-in server actions (Auth.js, Prisma).
+vi.mock("@/app/sign-in/actions", () => ({
+  emailSignIn: vi.fn(),
+  googleSignIn: vi.fn(),
+}));
+
 // Expected values below were worked out by hand from the PRD formula for this
 // fixture (price range $59–$229); see docs/plans/17-results-page.md.
 const response = searchResponseSchema.parse(fixture);
@@ -397,5 +403,79 @@ describe("ResultsView — sources and states (AC4)", () => {
       screen.getByRole("link", { name: "Start a search" }).getAttribute("href"),
     ).toBe("/");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("ResultsView — report a wrong match (#22)", () => {
+  it("US-2 AC4: every ranked card offers Not what you searched for?", async () => {
+    await renderReady(200);
+    const cards = within(
+      screen.getByRole("list", { name: "Ranked listings" }),
+    ).getAllByRole("article");
+    for (const c of cards) {
+      expect(
+        within(c).getByRole("button", { name: "Not what you searched for?" }),
+      ).toBeTruthy();
+    }
+  });
+
+  it("US-2 AC4: a signed-in report sends this search's query and budget with the card's listing", async () => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.setAttribute("open", "");
+    };
+    const fetchMock = stubSearch({ body: response });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        initialBudget={200}
+        signedIn
+        googleEnabled={false}
+      />,
+    );
+    await screen.findByRole("list", { name: "Ranked listings" });
+    const user = userEvent.setup();
+    await user.click(
+      within(card("AuraSound Q45 Wireless ANC Headphones")).getByRole(
+        "button",
+        { name: "Not what you searched for?" },
+      ),
+    );
+    await user.click(screen.getByRole("radio", { name: "Other" }));
+    await user.click(screen.getByRole("button", { name: "Submit report" }));
+
+    const [url, init] = fetchMock.mock.calls.at(-1) as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe("/api/flags");
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      listing: { id: "aura-q45-amazon" },
+      query: "wireless headphones",
+      attributes: { budget: 200 },
+      reason: "OTHER",
+    });
+  });
+
+  it("US-8: report=<id> reopens the report dialog for that card once signed in", async () => {
+    HTMLDialogElement.prototype.showModal = function () {
+      this.setAttribute("open", "");
+    };
+    stubSearch({ body: response });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        signedIn
+        googleEnabled={false}
+        pendingReport="vellum-h7-target"
+      />,
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Report a wrong match",
+    });
+    expect(
+      within(dialog).getByText(
+        "Vellum H7 Noise Cancelling Headphones · Target",
+      ),
+    ).toBeTruthy();
   });
 });
