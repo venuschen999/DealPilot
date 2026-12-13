@@ -4,6 +4,7 @@ import {
   hasTestDatabase,
   isLocalTestDatabase,
 } from "../../../tests/helpers/test-database";
+import { listingSchema } from "../sources/types";
 import { prisma } from "./prisma";
 import { createMatchFlag } from "./match-flags";
 
@@ -31,7 +32,7 @@ describe("isLocalTestDatabase", () => {
 // Real PostgreSQL: CI's service database, or locally
 // DATABASE_URL=postgresql://…@127.0.0.1:<port>/dealpilot_test.
 describe.skipIf(!hasTestDatabase)("createMatchFlag (integration)", () => {
-  const listing = fixture.listings[4]; // eBay renewed Q45
+  const listing = listingSchema.parse(fixture.listings[4]); // eBay renewed Q45
   const base = {
     listing,
     query: "wireless headphones",
