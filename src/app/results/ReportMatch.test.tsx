@@ -298,3 +298,29 @@ describe("ReportMatch — guest (US-2 AC4, US-8)", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
+
+describe("ReportMatch — closed before the response (#22 review 3)", () => {
+  it("US-2 AC4: a response that arrives after Cancel does not open the sign-in dialog", async () => {
+    let resolve: (r: Response) => void = () => {};
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(() => new Promise<Response>((r) => (resolve = r))),
+    );
+    renderReport();
+    const { user } = await openAndChoose();
+    await user.click(screen.getByRole("button", { name: "Submit report" }));
+    await user.click(screen.getByRole("button", { name: "Cancel" }));
+    await act(async () => resolve(new Response("{}", { status: 401 })));
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+
+  it("US-2 AC4: an invalid-request error uses the same retry message", async () => {
+    stubFlags(400);
+    renderReport();
+    const { user, dialog } = await openAndChoose();
+    await user.click(screen.getByRole("button", { name: "Submit report" }));
+    expect(within(dialog).getByRole("alert").textContent).toBe(
+      "We couldn't send your report. Please try again.",
+    );
+  });
+});

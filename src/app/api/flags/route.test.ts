@@ -104,3 +104,20 @@ describe("POST /api/flags", () => {
     expect(await res.json()).toEqual({ id: "flag-1", status: "OPEN" });
   });
 });
+
+describe("POST /api/flags — early size check (#22 review 5)", () => {
+  it("returns 413 from Content-Length before reading the body", async () => {
+    const request = new Request("http://localhost:3000/api/flags", {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        "content-length": "20000",
+      },
+      body: JSON.stringify(body),
+    });
+    const text = vi.spyOn(request, "text");
+    const res = await POST(request);
+    expect(res.status).toBe(413);
+    expect(text).not.toHaveBeenCalled();
+  });
+});

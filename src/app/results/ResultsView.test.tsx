@@ -473,3 +473,56 @@ describe("ResultsView — report a wrong match (#22)", () => {
     ).toBeTruthy();
   });
 });
+
+describe("ResultsView — pending report and the budget (#22 review 1)", () => {
+  it("US-8: the sign-in return URL carries the budget on screen, so the reported card is in budget again", async () => {
+    polyfillDialog();
+    window.history.replaceState(
+      null,
+      "",
+      "/results?q=wireless+headphones&budget=100",
+    );
+    stubSearch({ body: response });
+    render(<ResultsView query="wireless headphones" initialBudget={100} />);
+    await screen.findByRole("list", { name: "Ranked listings" });
+    fireEvent.change(
+      screen.getByRole("textbox", { name: "Max budget in dollars" }),
+      {
+        target: { value: "250" },
+      },
+    );
+    await userEvent
+      .setup()
+      .click(
+        within(card("AuraSound Q45 Wireless ANC Headphones")).getByRole(
+          "button",
+          { name: "Not what you searched for?" },
+        ),
+      );
+    const callback = screen
+      .getByRole("dialog", { name: "Sign in to report this listing" })
+      .querySelector<HTMLInputElement>('input[name="callbackUrl"]')?.value;
+    expect(callback).toBe(
+      "/results?q=wireless+headphones&budget=250&report=aura-q45-amazon",
+    );
+  });
+
+  it("US-8: report= is dropped from the URL even when that listing is not among the ranked cards", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/results?q=wireless+headphones&budget=60&report=aura-q45-amazon",
+    );
+    stubSearch({ body: response });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        initialBudget={60}
+        signedIn
+        pendingReport="aura-q45-amazon"
+      />,
+    );
+    await screen.findByRole("list", { name: "Ranked listings" });
+    expect(window.location.search).toBe("?q=wireless+headphones&budget=60");
+  });
+});
