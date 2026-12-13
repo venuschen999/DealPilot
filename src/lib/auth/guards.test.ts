@@ -13,7 +13,7 @@ const { auth, redirect, forbidden } = vi.hoisted(() => ({
 vi.mock("./session", () => ({ getSession: auth }));
 vi.mock("next/navigation", () => ({ redirect, forbidden }));
 
-import { requireAdmin, requireUser } from "./guards";
+import { requireAdmin, requireUser, requireUserForApi } from "./guards";
 
 const shopper = {
   id: "u1",
@@ -73,5 +73,23 @@ describe("requireAdmin", () => {
   it("US-8 AC: lets an admin through (role checked server-side)", async () => {
     auth.mockResolvedValue({ user: admin });
     await expect(requireAdmin("/admin")).resolves.toEqual(admin);
+  });
+});
+
+describe("requireUserForApi", () => {
+  it("US-2 AC4: returns null for a guest so a route handler can answer 401, without redirecting", async () => {
+    auth.mockResolvedValue(null);
+    await expect(requireUserForApi()).resolves.toBeNull();
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("US-2 AC4: returns the signed-in user from the server session", async () => {
+    auth.mockResolvedValue({ user: shopper });
+    await expect(requireUserForApi()).resolves.toEqual(shopper);
+  });
+
+  it("treats a session without a user id as signed out", async () => {
+    auth.mockResolvedValue({ user: { ...shopper, id: undefined } });
+    await expect(requireUserForApi()).resolves.toBeNull();
   });
 });
