@@ -53,19 +53,19 @@ Negative check (the specs fail for the right reason): changing the empty-state e
 
 ## 5. Local results (macOS, Node 24, Chromium headless shell 1259)
 
-`npm run build` (exit 0, no `.env` present; `logs/gate-build.log`), then `npm run test:e2e` twice with no server of mine running during the build: **8 passed** both times (3.9–5.1 s), and again after the review fixes (5.0 s; `logs/gate-e2e.log`). The reviewer also ran `CI=1 npx playwright test --repeat-each=5`: 40 passed, 0 flaky.
+`npm run build` (exit 0, no `.env` present; `logs/gate-build.log`), then `npm run test:e2e` twice with no server of mine running during the build: **8 passed** both times (3.9–5.1 s), again after the review fixes (5.0 s), and again after merging `feat/19-compare` `f575e35` and rebuilding (4.1 s; `logs/gate-e2e.log`). The reviewer also ran `CI=1 npx playwright test --repeat-each=5`: 40 passed, 0 flaky.
 
 ### axe: pages scanned (both 1440 and 390 px)
 
-| Page and state                                                                                       | Critical | Other violations                                                               |
-| ---------------------------------------------------------------------------------------------------- | -------: | ------------------------------------------------------------------------------ |
-| `/results?q=wireless+headphones&budget=200&ids=aura-q45-amazon,vellum-h7-target` (ready, 2 selected) |        0 | **serious** `label-content-name-mismatch` × 2: the two pressed compare toggles |
-| `/compare?q=wireless+headphones&ids=aura-q45-amazon,vellum-h7-target&…` (table, 2 products)          |        0 | none                                                                           |
-| `/compare` (empty state)                                                                             |        0 | none                                                                           |
+| Page and state                                                                                       | Critical | Other violations                                                                                       |
+| ---------------------------------------------------------------------------------------------------- | -------: | ------------------------------------------------------------------------------------------------------ |
+| `/results?q=wireless+headphones&budget=200&ids=aura-q45-amazon,vellum-h7-target` (ready, 2 selected) |        0 | none (the serious `label-content-name-mismatch` found first was fixed on `feat/19-compare`, see below) |
+| `/compare?q=wireless+headphones&ids=aura-q45-amazon,vellum-h7-target&…` (table, 2 products)          |        0 | none                                                                                                   |
+| `/compare` (empty state)                                                                             |        0 | none                                                                                                   |
 
 Not scanned (not exercised or not built yet): `/` (Search placeholder, #16), `/sign-in`, `/wishlist`, the guest sign-in dialog (#20), `/admin`, Results loading/error/no-results states, the Compare notices state.
 
-**Finding (pre-existing, from #19, not gated):** a pressed `CompareToggle` shows "Comparing" but its accessible name is "Compare {title}" (`src/app/results/CompareControls.tsx:23`), which fails WCAG 2.5.3 Label in Name (axe impact _serious_). Fix belongs on `feat/19-compare` (e.g. name "Comparing {title}" when pressed, or keep the visible word in the name); this branch does not change app code.
+**Finding (from #19, now fixed):** the first runs showed a pressed `CompareToggle` displaying "Comparing" while its accessible name stayed "Compare {title}", failing WCAG 2.5.3 Label in Name (axe impact _serious_, 2 nodes at each width). The #19 session fixed it on `feat/19-compare` (`0723112` [red], `6dab607` [green], `f575e35`): the name now follows the visible label ("Compare {title}" / "Comparing {title}"). This branch merged `feat/19-compare` at `f575e35` (normal merge, no rebase), changed the E2E toggle locator to `/^Compar(e|ing) {title}$/`, rebuilt and re-ran: **0 violations of any impact** on all three page states at both widths (`logs/gate-e2e.log`).
 
 ## 6. CI
 
@@ -80,7 +80,7 @@ Not scanned (not exercised or not built yet): `/` (Search placeholder, #16), `/s
 | `npm run lint`                 | exit 0                                                                                                                    | —                     |
 | `npm run format:check`         | All matched files use Prettier code style                                                                                 | —                     |
 | `npm run typecheck`            | exit 0                                                                                                                    | —                     |
-| `npm test`                     | 23 files, 395 tests passed                                                                                                | `logs/gate-test.log`  |
+| `npm test`                     | 23 files, 396 tests passed (after merging `f575e35`)                                                                      | `logs/gate-test.log`  |
 | `npm run test:coverage`        | exit 0; all files 96.51 / 95.83 / 98.71 / 97.38 (stmts/branch/funcs/lines); `src/lib/ranking` 100% (hidden by `skipFull`) | `logs/gate-cov.log`   |
 | `npm audit --audit-level=high` | 0 vulnerabilities                                                                                                         | `logs/gate-audit.log` |
 | `npm run build`                | exit 0                                                                                                                    | `logs/gate-build.log` |
@@ -90,13 +90,13 @@ Not scanned (not exercised or not built yet): `/` (Search placeholder, #16), `/s
 
 Project agent `ci-reviewer` (read-only, `.claude/agents/ci-reviewer.md`) reviewed `c154759..c4344d9`: **APPROVE WITH NITS**, no critical/high/medium findings. It re-ran lint, format, typecheck, coverage, audit, `npm ci --dry-run`, build and E2E, plus a 40-run repeat, and grepped the build for fixture content.
 
-| #   | Finding (severity)                                                                                                          | Outcome                                                                          |
-| --- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| 1   | The "no sample listings" test dropped the mock, so after #14 it would hit the real route and possibly a live provider (Low) | **Fixed**: the test answers `/api/search` with 503 itself                        |
-| 2   | axe gates only critical; serious `label-content-name-mismatch` on the pressed compare toggle is untracked (Low)             | Recorded in §5 as a #19 follow-up; gate unchanged (AC2 says critical)            |
-| 3   | Chromium download not checksum-pinned (Low)                                                                                 | **Accepted and documented** in a `ci.yml` comment (no secrets, `contents: read`) |
-| 4   | `mobile-390` is desktop Chromium at 390 px, no touch (Nit)                                                                  | **Documented** in `playwright.config.ts`                                         |
-| 5   | Evidence files uncommitted at review time (Nit)                                                                             | Committed with this file                                                         |
+| #   | Finding (severity)                                                                                                          | Outcome                                                                                                                           |
+| --- | --------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------- |
+| 1   | The "no sample listings" test dropped the mock, so after #14 it would hit the real route and possibly a live provider (Low) | **Fixed**: the test answers `/api/search` with 503 itself                                                                         |
+| 2   | axe gates only critical; serious `label-content-name-mismatch` on the pressed compare toggle is untracked (Low)             | **Fixed on `feat/19-compare`** and merged here; axe now reports 0 violations on the scanned pages. Gate stays critical-only (AC2) |
+| 3   | Chromium download not checksum-pinned (Low)                                                                                 | **Accepted and documented** in a `ci.yml` comment (no secrets, `contents: read`)                                                  |
+| 4   | `mobile-390` is desktop Chromium at 390 px, no touch (Nit)                                                                  | **Documented** in `playwright.config.ts`                                                                                          |
+| 5   | Evidence files uncommitted at review time (Nit)                                                                             | Committed with this file                                                                                                          |
 
 ## 9. Remaining before #25 can close
 
