@@ -15,6 +15,11 @@ export async function POST(request: Request) {
   const user = await requireUserForApi();
   if (!user) return error("Sign in to report a listing", 401);
 
+  // Content-Length first so an oversized body is never read into memory; the
+  // byte count below is the backstop for a missing or wrong header.
+  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
+    return error("Report is too large", 413);
+  }
   const text = await request.text();
   if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
     return error("Report is too large", 413);

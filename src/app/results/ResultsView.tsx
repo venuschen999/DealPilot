@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { clampWeight } from "@/lib/ranking/presets";
 import { rankListings } from "@/lib/ranking/rank";
 import { DEFAULT_WEIGHTS, type Weights } from "@/lib/ranking/score";
@@ -10,6 +10,7 @@ import { OverBudgetList } from "./OverBudgetList";
 import { PrioritiesPanel } from "./PrioritiesPanel";
 import { QuerySummary } from "./QuerySummary";
 import { ReportMatch } from "./ReportMatch";
+import { dropPendingReport } from "./pending-report";
 import { parseBudget } from "./results-params";
 import { SourceFailureNotice } from "./SourceFailureNotice";
 import { NoListings, NoQuery, SearchFailed, Searching } from "./StatusPanels";
@@ -68,6 +69,11 @@ function RankedResults({
     [listings, weights, budget],
   );
   const prices = listings.map((l) => l.price);
+  // Once the results are here, the pending report has had its one chance to
+  // reopen (its card may be over budget); never reopen it on reload.
+  useEffect(() => {
+    if (pendingReport) dropPendingReport();
+  }, [pendingReport]);
   // The search's own attributes for wrong-match reports: only the URL budget
   // until #16 passes the extracted ones (the slider is a ranking preference).
   const attributes = useMemo(() => {
@@ -123,6 +129,7 @@ function RankedResults({
                       signedIn={signedIn}
                       googleEnabled={googleEnabled}
                       autoOpen={pendingReport === l.id}
+                      budget={budget}
                     />
                   }
                 />

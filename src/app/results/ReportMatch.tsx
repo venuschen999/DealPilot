@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { CheckIcon } from "@/components/icons";
 import { SignInDialog } from "@/components/SignInDialog";
+import { callbackWithPendingReport } from "./pending-report";
 import { ReportDialog, type ReportContext } from "./ReportDialog";
 
 type Mode = "idle" | "report" | "sign-in" | "done";
@@ -12,6 +13,8 @@ type Props = ReportContext & {
   googleEnabled: boolean;
   // This card's report was pending when the shopper left to sign in.
   autoOpen?: boolean;
+  // Budget on screen, written into the sign-in return URL.
+  budget?: number;
 };
 
 // "Not what you searched for?" on a Results card (US-2 AC4, DESIGN §4.2).
@@ -19,6 +22,7 @@ export function ReportMatch({
   signedIn,
   googleEnabled,
   autoOpen = false,
+  budget,
   ...report
 }: Props) {
   const [mode, setMode] = useState<Mode>(
@@ -27,10 +31,6 @@ export function ReportMatch({
   const triggerRef = useRef<HTMLButtonElement>(null);
   const statusRef = useRef<HTMLParagraphElement>(null);
   const opened = useRef(false);
-
-  useEffect(() => {
-    if (autoOpen) dropPendingReport();
-  }, [autoOpen]);
 
   // Focus follows the outcome: back to the trigger after a dialog closes, or
   // to the confirmation that replaces it.
@@ -76,30 +76,11 @@ export function ReportMatch({
         <SignInDialog
           title="Sign in to report this listing"
           reason="Reports help us fix wrong matches for everyone."
-          callbackUrl={callbackWithPendingReport(report.listing.id)}
+          callbackUrl={callbackWithPendingReport(report.listing.id, budget)}
           googleEnabled={googleEnabled}
           onClose={() => setMode("idle")}
         />
       )}
     </>
-  );
-}
-
-// Same Results URL plus report=<id>; /sign-in re-checks it is a local path.
-function callbackWithPendingReport(listingId: string): string {
-  const url = new URL(window.location.href);
-  url.searchParams.set("report", listingId);
-  return `${url.pathname}${url.search}`;
-}
-
-// The report reopens once; a reload or shared link must not reopen it.
-function dropPendingReport() {
-  const url = new URL(window.location.href);
-  if (!url.searchParams.has("report")) return;
-  url.searchParams.delete("report");
-  window.history.replaceState(
-    window.history.state,
-    "",
-    `${url.pathname}${url.search}${url.hash}`,
   );
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useId, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import type { FlagReason } from "@/app/api/flags/schema";
 import { NOTE_MAX_LENGTH } from "@/app/api/flags/schema";
 import { ModalDialog } from "@/components/ModalDialog";
@@ -17,7 +17,8 @@ const REASONS: { value: FlagReason; label: string }[] = [
 
 const ERRORS: Record<Exclude<ReportError, "unauthenticated">, string> = {
   unavailable: "We couldn't send your report. Please try again.",
-  invalid: "We couldn't send this report. Check the details and try again.",
+  // A 400/413 is a client bug the shopper cannot fix by editing.
+  invalid: "We couldn't send your report. Please try again.",
 };
 
 export type ReportContext = {
@@ -45,6 +46,15 @@ export function ReportDialog({
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const { listing } = report;
+  // Cancel/Escape stay usable while submitting; a late response must not
+  // reopen anything the shopper dismissed.
+  const closed = useRef(false);
+  useEffect(() => {
+    closed.current = false;
+    return () => {
+      closed.current = true;
+    };
+  }, []);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -52,6 +62,7 @@ export function ReportDialog({
     setSubmitting(true);
     setError(null);
     const result = await reportListing({ ...report, reason, note });
+    if (closed.current) return;
     setSubmitting(false);
     if (result.ok) onReported();
     else if (result.error === "unauthenticated") onSignInNeeded();
