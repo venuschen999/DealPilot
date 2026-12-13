@@ -1,7 +1,11 @@
 "use client";
 
 import { useId } from "react";
-import { PRESETS, presetFor, weightShares } from "@/lib/ranking/presets";
+import {
+  activePresetId,
+  WEIGHT_PRESETS,
+  weightShares,
+} from "@/lib/ranking/presets";
 import type { Weights } from "@/lib/ranking/score";
 import { formatPrice } from "./format";
 import { PANEL } from "./styles";
@@ -37,7 +41,7 @@ export function PrioritiesPanel({
   budget,
 }: Props) {
   const shares = weightShares(weights);
-  const pressed = presetFor(weights);
+  const pressed = activePresetId(weights);
   const allZero = weights.price + weights.quality + weights.popularity === 0;
   return (
     <aside
@@ -59,7 +63,7 @@ export function PrioritiesPanel({
           Presets
         </p>
         <div className="mt-2 flex flex-wrap gap-2">
-          {PRESETS.map((p) => (
+          {WEIGHT_PRESETS.map((p) => (
             <button
               key={p.id}
               type="button"
