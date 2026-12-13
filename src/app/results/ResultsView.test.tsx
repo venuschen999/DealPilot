@@ -486,7 +486,7 @@ describe("ResultsView — pending report and the budget (#22 review 1)", () => {
     render(<ResultsView query="wireless headphones" initialBudget={100} />);
     await screen.findByRole("list", { name: "Ranked listings" });
     fireEvent.change(
-      screen.getByRole("textbox", { name: "Max budget in dollars" }),
+      screen.getByRole("spinbutton", { name: "Max budget in dollars" }),
       {
         target: { value: "250" },
       },

@@ -228,7 +228,8 @@ describe("ReportMatch — signed-in shopper (US-2 AC4)", () => {
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
-  it("US-8: reopens the report dialog after sign-in and drops report= from the URL", () => {
+  // ResultsView drops report= from the URL (it may name an over-budget card).
+  it("US-8: reopens the report dialog after sign-in", () => {
     window.history.replaceState(
       null,
       "",
@@ -240,7 +241,6 @@ describe("ReportMatch — signed-in shopper (US-2 AC4)", () => {
     expect(
       screen.getByRole("dialog", { name: "Report a wrong match" }),
     ).toBeTruthy();
-    expect(window.location.pathname + window.location.search).toBe(RESULTS_URL);
   });
 });
 
@@ -268,7 +268,7 @@ describe("ReportMatch — guest (US-2 AC4, US-8)", () => {
 
   it("US-8: the sign-in returns to these results with the report pending for this card", async () => {
     stubFlags(201);
-    renderReport({ signedIn: false, googleEnabled: true });
+    renderReport({ signedIn: false, googleEnabled: true, budget: 200 });
     await userEvent.setup().click(trigger());
 
     const dialog = screen.getByRole("dialog");
