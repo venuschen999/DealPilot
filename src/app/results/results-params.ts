@@ -20,13 +20,24 @@ export function parseBudget(value: string | undefined): number | undefined {
   return Math.round(n * 100) / 100;
 }
 
+// report=<listing id>: set by the guest sign-in dialog (#22) so the report
+// dialog reopens for that card once the shopper is back, signed in.
+const MAX_LISTING_ID_LENGTH = 200;
+
+function parseReport(value: string | undefined): string | null {
+  const id = value?.trim() ?? "";
+  return id === "" || id.length > MAX_LISTING_ID_LENGTH ? null : id;
+}
+
 export function parseResultsParams(params: RawParams): {
   query: string | null;
   budget: number | undefined;
+  report: string | null;
 } {
   const q = (first(params.q) ?? "").replace(/\s+/g, " ").trim();
   return {
     query: q === "" ? null : q.slice(0, MAX_QUERY_LENGTH),
     budget: parseBudget(first(params.budget)),
+    report: parseReport(first(params.report)),
   };
 }
