@@ -59,7 +59,9 @@ async function callWithDeadline(
       resolve({ ok: false, reason: "timeout" });
     }, timeoutMs);
   });
-  const call = source.search({ q }, { signal: controller.signal }).then(
+  // The async wrapper turns a synchronous throw from an adapter into a rejection.
+  const call = (async () =>
+    source.search({ q }, { signal: controller.signal }))().then(
     (listings): CallResult => ({ ok: true, listings }),
     (): CallResult => ({ ok: false, reason: "error" }),
   );
