@@ -43,6 +43,21 @@ describe("runSources", () => {
     expect(result.failedSources).toEqual([{ source: "bad", reason: "error" }]);
   });
 
+  it("US-2 AC2: a source that throws synchronously is named and does not block the others", async () => {
+    const good = returning([makeListing({ id: "x" })]);
+    const broken: ProductSource = {
+      id: "broken",
+      search: () => {
+        throw new Error("thrown before any promise exists");
+      },
+    };
+    const result = await runSources([broken, good], ["q"]);
+    expect(result.listings.map((l) => l.id)).toEqual(["x"]);
+    expect(result.failedSources).toEqual([
+      { source: "broken", reason: "error" },
+    ]);
+  });
+
   it("US-2 AC2: a source slower than 8 s is named as timed out and does not block the others", async () => {
     vi.useFakeTimers();
     let signal: AbortSignal | undefined;
