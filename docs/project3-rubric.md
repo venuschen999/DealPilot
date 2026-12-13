@@ -17,14 +17,15 @@ Last updated: 2026-12-11 UTC, on `feat/17-results-page` (Issue #17, draft PR; `m
 
 ## 1. Application Quality (40)
 
-| Requirement                                                  | Status   | Evidence                                                                                                                                                               | Issue   |
-| ------------------------------------------------------------ | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
-| Sign in / sign up, roles, protected routes                   | Complete | PR #4, `src/lib/auth/`, `src/proxy.ts`                                                                                                                                 | #8      |
-| Listing schema, source adapter                               | Complete | PR #2, `src/lib/sources/`                                                                                                                                              | #7      |
-| Ranking engine (score, budget, badges)                       | Complete | PR #5, `src/lib/ranking/`                                                                                                                                              | #9      |
-| Results page: cards, weights, presets, budget, source notice | Partial  | on `feat/17-results-page`, not merged: `src/app/results/`, `docs/evidence/17-results-page.md`; integration with real `/api/search` (#14) and search page (#16) pending | #17     |
-| Search, compare, wishlist, admin, AI, property tests         | Missing  | —                                                                                                                                                                      | #12–#24 |
-| Security headers, account deletion                           | Missing  | —                                                                                                                                                                      | #27     |
+| Requirement                                                                        | Status   | Evidence                                                                                                                                                                                            | Issue   |
+| ---------------------------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------- |
+| Sign in / sign up, roles, protected routes                                         | Complete | PR #4, `src/lib/auth/`, `src/proxy.ts`                                                                                                                                                              | #8      |
+| Listing schema, source adapter                                                     | Complete | PR #2, `src/lib/sources/`                                                                                                                                                                           | #7      |
+| Ranking engine (score, budget, badges)                                             | Complete | PR #5, `src/lib/ranking/`                                                                                                                                                                           | #9      |
+| Results page: cards, weights, presets, budget, source notice                       | Partial  | on `feat/17-results-page`, not merged: `src/app/results/`, `docs/evidence/17-results-page.md`; integration with real `/api/search` (#14) and search page (#16) pending                              | #17     |
+| Report a wrong match (`POST /api/flags`, card report dialog, guest sign-in dialog) | Partial  | on `feat/22-listing-flags`, not merged: `src/app/api/flags/`, `src/app/results/ReportMatch.tsx`, `docs/evidence/22-listing-flags.md`; browser check pending; real queryHash/attributes need #14/#16 | #22     |
+| Search, compare, wishlist, admin, AI, property tests                               | Missing  | —                                                                                                                                                                                                   | #12–#24 |
+| Security headers, account deletion                                                 | Missing  | —                                                                                                                                                                                                   | #27     |
 
 ## 2. Claude Code Mastery (55)
 
@@ -45,16 +46,16 @@ Last updated: 2026-12-11 UTC, on `feat/17-results-page` (Issue #17, draft PR; `m
 
 ## 3. Testing and TDD (30)
 
-| Requirement                       | Status   | Evidence                                                                                                                                                                            | Issue |
-| --------------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
-| Red → green → refactor commits    | Complete | PR #5: 12 `[red]` commits on `main`, each followed by `[green]`. on `feat/17-results-page`, not merged: 6 red → green cycles and 1 refactor (`docs/evidence/17-results-page.md` §4) | #9    |
-| Unit tests                        | Complete | `main`: 13 files, 261 tests (Vitest). on `feat/17-results-page`, not merged: 19 files, 350 tests, including Testing Library component tests                                         | —     |
-| Coverage ≥ 70% overall, enforced  | Complete | `vitest.config.ts`; CI `test` job; 94.87% statements on 2026-12-06                                                                                                                  | #10   |
-| Coverage ≥ 90% ranking, enforced  | Complete | `vitest.config.ts` glob threshold; 100% on 2026-12-06; failure demo in `docs/evidence/10-ci.md`                                                                                     | #10   |
-| Integration tests with a database | Partial  | Postgres service and migrations ready in CI; no DB tests exist yet                                                                                                                  | #13+  |
-| Property-based tests (fast-check) | Missing  | —                                                                                                                                                                                   | #12   |
-| Mutation testing (Stryker)        | Missing  | —                                                                                                                                                                                   | #26   |
-| E2E (Playwright) + axe            | Missing  | —                                                                                                                                                                                   | #25   |
+| Requirement                       | Status   | Evidence                                                                                                                                                                                       | Issue |
+| --------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Red → green → refactor commits    | Complete | PR #5: 12 `[red]` commits on `main`, each followed by `[green]`. on `feat/17-results-page`, not merged: 6 red → green cycles and 1 refactor (`docs/evidence/17-results-page.md` §4)            | #9    |
+| Unit tests                        | Complete | `main`: 13 files, 261 tests (Vitest). on `feat/17-results-page`, not merged: 19 files, 350 tests, including Testing Library component tests                                                    | —     |
+| Coverage ≥ 70% overall, enforced  | Complete | `vitest.config.ts`; CI `test` job; 94.87% statements on 2026-12-06                                                                                                                             | #10   |
+| Coverage ≥ 90% ranking, enforced  | Complete | `vitest.config.ts` glob threshold; 100% on 2026-12-06; failure demo in `docs/evidence/10-ci.md`                                                                                                | #10   |
+| Integration tests with a database | Partial  | Postgres service and migrations ready in CI; on `feat/22-listing-flags`, not merged: `src/lib/db/match-flags.test.ts` (runs only on a local `*_test` DB; passed against a local `postgres:16`) | #13+  |
+| Property-based tests (fast-check) | Missing  | —                                                                                                                                                                                              | #12   |
+| Mutation testing (Stryker)        | Missing  | —                                                                                                                                                                                              | #26   |
+| E2E (Playwright) + axe            | Missing  | —                                                                                                                                                                                              | #25   |
 
 ## 4. CI/CD and Production (35)
 
