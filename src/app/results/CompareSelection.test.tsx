@@ -37,8 +37,13 @@ async function renderAt(search: string, budget?: number) {
   return fetchMock;
 }
 
+// The toggle's name follows its visible label (WCAG 2.5.3), so it reads
+// "Compare {title}" or "Comparing {title}" depending on the state.
+const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 const toggle = (title: string) =>
-  screen.getByRole("button", { name: `Compare ${title}` });
+  screen.getByRole("button", {
+    name: new RegExp(`^Compar(e|ing) ${escape(title)}$`),
+  });
 const pressed = (title: string) => toggle(title).getAttribute("aria-pressed");
 const tray = () => screen.getByRole("region", { name: "Compare tray" });
 const idsParam = () => new URLSearchParams(window.location.search).get("ids");
@@ -58,6 +63,20 @@ describe("Results compare selection (US-5 AC1 / #19 AC1)", () => {
       expect(toggle(title).textContent).toContain("Compare");
     }
     expect(screen.queryByRole("region", { name: "Compare tray" })).toBeNull();
+  });
+
+  it("US-5 AC1 / #19 AC1: the toggle's accessible name contains its visible label (WCAG 2.5.3)", async () => {
+    const user = userEvent.setup();
+    await renderAt("?q=wireless+headphones");
+    expect(toggle(AURA).getAttribute("aria-label")).toBeNull();
+    expect(
+      screen.getByRole("button", { name: `Compare ${AURA}`, pressed: false }),
+    ).toBeTruthy();
+
+    await user.click(toggle(AURA));
+    expect(
+      screen.getByRole("button", { name: `Comparing ${AURA}`, pressed: true }),
+    ).toBeTruthy();
   });
 
   it("US-5 AC1 / #19 AC1: compare buttons are disabled with 0 and 1 selections", async () => {
