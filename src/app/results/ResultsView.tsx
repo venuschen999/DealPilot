@@ -9,26 +9,32 @@ import { ListingCard } from "./ListingCard";
 import { OverBudgetList } from "./OverBudgetList";
 import { PrioritiesPanel } from "./PrioritiesPanel";
 import { QuerySummary } from "./QuerySummary";
+import { ReportMatch } from "./ReportMatch";
 import { parseBudget } from "./results-params";
 import { SourceFailureNotice } from "./SourceFailureNotice";
 import { NoListings, NoQuery, SearchFailed, Searching } from "./StatusPanels";
 import { PAGE } from "./styles";
 import { useSearch } from "./use-search";
 
-type Props = { query: string | null; initialBudget?: number };
+// Who is looking, for the #22 report action. Read on the server (page.tsx);
+// the API re-checks the session, so this only picks which dialog to show.
+type Viewer = {
+  signedIn?: boolean;
+  googleEnabled?: boolean;
+  // Listing id whose report was pending when the shopper left to sign in.
+  pendingReport?: string | null;
+};
 
-export function ResultsView({ query, initialBudget }: Props) {
+type Props = { query: string | null; initialBudget?: number } & Viewer;
+
+export function ResultsView({ query, ...rest }: Props) {
   if (!query) return <NoQuery />;
-  return <SearchResults query={query} initialBudget={initialBudget} />;
+  return <SearchResults query={query} {...rest} />;
 }
 
-function SearchResults({
-  query,
-  initialBudget,
-}: {
-  query: string;
-  initialBudget?: number;
-}) {
+type SearchProps = { query: string; initialBudget?: number } & Viewer;
+
+function SearchResults({ query, ...rest }: SearchProps) {
   const { state, retry } = useSearch(query);
   if (state.status === "loading") return <Searching query={query} />;
   if (state.status === "error") {
@@ -39,13 +45,7 @@ function SearchResults({
       <NoListings query={query} failedSources={state.data.failedSources} />
     );
   }
-  return (
-    <RankedResults
-      query={query}
-      data={state.data}
-      initialBudget={initialBudget}
-    />
-  );
+  return <RankedResults query={query} data={state.data} {...rest} />;
 }
 
 // Weights and budget are local state; every change re-ranks in memory with the
@@ -54,11 +54,10 @@ function RankedResults({
   query,
   data: { listings, failedSources },
   initialBudget,
-}: {
-  query: string;
-  data: SearchResponse;
-  initialBudget?: number;
-}) {
+  signedIn = false,
+  googleEnabled = false,
+  pendingReport = null,
+}: SearchProps & { data: SearchResponse }) {
   const [weights, setWeights] = useState<Weights>(DEFAULT_WEIGHTS);
   const [budgetText, setBudgetText] = useState(
     initialBudget === undefined ? "" : String(initialBudget),
@@ -69,6 +68,13 @@ function RankedResults({
     [listings, weights, budget],
   );
   const prices = listings.map((l) => l.price);
+  // The search's own attributes for wrong-match reports: only the URL budget
+  // until #16 passes the extracted ones (the slider is a ranking preference).
+  const attributes = useMemo(() => {
+    const a: Record<string, number> = {};
+    if (initialBudget !== undefined) a.budget = initialBudget;
+    return a;
+  }, [initialBudget]);
 
   return (
     <main className="flex-1">
@@ -107,7 +113,19 @@ function RankedResults({
                 key={l.id}
                 className="[contain-intrinsic-size:auto_220px] [content-visibility:auto] max-sm:[contain-intrinsic-size:auto_460px] print:[content-visibility:visible]"
               >
-                <ListingCard listing={l} />
+                <ListingCard
+                  listing={l}
+                  report={
+                    <ReportMatch
+                      listing={l}
+                      query={query}
+                      attributes={attributes}
+                      signedIn={signedIn}
+                      googleEnabled={googleEnabled}
+                      autoOpen={pendingReport === l.id}
+                    />
+                  }
+                />
               </li>
             ))}
           </ol>
