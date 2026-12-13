@@ -1,0 +1,42 @@
+
+> dealpilot@0.1.0 test:coverage
+> vitest run --coverage
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+
+ RUN  v4.1.12 /Users/collinscao/Documents/ai coding/project3/DealPilot-25-playwright-e2e
+      Coverage enabled with v8
+
+
+ Test Files  23 passed (23)
+      Tests  395 passed (395)
+   Start at  11:23:53
+   Duration  1.72s (transform 1.11s, setup 0ms, import 2.45s, tests 1.96s, environment 1.07s)
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   96.51 |    95.83 |   98.71 |   97.38 |                   
+ auth              |   94.91 |      100 |    92.3 |   94.33 |                   
+  callback-url.ts  |   92.85 |      100 |     100 |    90.9 | 13                
+  session.ts       |       0 |      100 |       0 |       0 | 7-8               
+ compare           |     100 |    97.67 |     100 |     100 |                   
+  ...are-params.ts |     100 |    96.96 |     100 |     100 | 88                
+ db                |       0 |        0 |     100 |       0 |                   
+  prisma.ts        |       0 |        0 |     100 |       0 | 5-9               
+ deploy            |   94.64 |    94.33 |     100 |   97.95 |                   
+  build-plan.mts   |   94.64 |    94.33 |     100 |   97.95 | 32                
+ ...oogle-shopping |   97.36 |    94.73 |     100 |     100 |                   
+  normalize.ts     |      95 |    93.33 |     100 |     100 | 18,26             
+-------------------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 96.51% ( 305/316 )
+Branches     : 95.83% ( 230/240 )
+Functions    : 98.71% ( 77/78 )
+Lines        : 97.38% ( 261/268 )
+================================================================================
