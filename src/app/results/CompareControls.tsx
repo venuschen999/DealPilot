@@ -8,7 +8,9 @@ const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
 // DESIGN §3 "Compare toggle": + Compare ↔ ✓ Comparing. The accessible name
-// stays "Compare {title}"; aria-pressed carries the state.
+// is the visible label plus a screen-reader-only title, so it always contains
+// what sighted and voice-control users see (WCAG 2.5.3); aria-pressed
+// carries the state.
 export function CompareToggle(props: {
   title: string;
   selected: boolean;
@@ -20,7 +22,6 @@ export function CompareToggle(props: {
   return (
     <button
       type="button"
-      aria-label={`Compare ${title}`}
       aria-pressed={selected}
       aria-describedby={disabled ? hintId : undefined}
       disabled={disabled}
@@ -34,11 +35,12 @@ export function CompareToggle(props: {
       {selected ? (
         <>
           <CheckIcon className="size-4" />
-          Comparing
+          Comparing <span className="sr-only">{title}</span>
         </>
       ) : (
         <>
-          <span aria-hidden="true">+</span> Compare
+          <span aria-hidden="true">+</span> Compare{" "}
+          <span className="sr-only">{title}</span>
         </>
       )}
     </button>
