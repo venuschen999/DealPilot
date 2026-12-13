@@ -1,0 +1,94 @@
+# Plan: Issue #25 — Playwright E2E and axe accessibility checks
+
+Branch `feat/25-playwright-e2e` in worktree `../DealPilot-25-playwright-e2e`, created on 2026-12-13 with
+`git worktree add -b feat/25-playwright-e2e ../DealPilot-25-playwright-e2e c154759`.
+Base `c154759` = head of draft PR #31 (#19 Compare), which is stacked on draft PR #30 (#17 Results). #19 is unmerged, so this branch is stacked on it and its draft PR targets `feat/19-compare`.
+This plan is committed before any test, config or workflow change.
+
+## Issue
+
+[#25](https://github.com/venuschen999/DealPilot/issues/25) — "End-to-end coverage of the main flows with fixtures instead of live APIs."
+
+Acceptance criteria (verbatim):
+
+1. Flows: search → results → compare; sign in → save → wishlist; both empty states
+2. 0 critical axe violations on every page
+3. Runs in CI
+
+## Dependency status (checked 2026-12-13, after `git fetch origin`)
+
+| Item                             | State                                    | Consequence for #25                                                                                                                                 |
+| -------------------------------- | ---------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| #19 Compare (draft PR #31)       | Open, head `c154759`                     | Base of this branch. Results → Compare and the Compare empty state are testable now.                                                              |
+| #17 Results (draft PR #30)       | Open                                     | Below #19 in the stack.                                                                                                                             |
+| #14 `POST /api/search`           | Open, no route                           | No server route exists. E2E mocks `POST /api/search` in the browser with `page.route` and `tests/fixtures/search/headphones-results.json`.         |
+| #16 Search page                  | Open                                     | `/` is a placeholder. "search → results" starts at `/results?q=…`, not from the Search UI. Pending.                                                |
+| #20 Wishlist + guest sign-in     | Open                                     | No heart, no wishlist page beyond a guard placeholder. "sign in → save → wishlist" and the Wishlist empty state are pending.                        |
+| #26 Stryker (draft PR #34)       | Open, base `main`                        | Out of scope.                                                                                                                                       |
+| Existing #25 branch or PR        | None                                     | —                                                                                                                                                   |
+
+#25 therefore stays open after this PR (`Refs #25`, not `Closes`).
+
+## Dependencies (approved by the user on 2026-12-13, via AskUserQuestion)
+
+Exact devDependencies, no caret:
+
+- `@playwright/test` **1.66.0** (released 2026-12-10; pulls `playwright` and `playwright-core` 1.66.0)
+- `@axe-core/playwright` **4.14.1** (pulls `axe-core` ~4.14.1)
+
+CI downloads Chromium with `npx playwright install --with-deps chromium`. No other dependency.
+
+## Design
+
+### Fixtures stay in the test layer
+
+- The app gets no fixture code, flag or route. `e2e/support/search-mock.ts` intercepts `POST /api/search` in the browser with `page.route` and fulfills it with `tests/fixtures/search/headphones-results.json` (the same fixture the #17/#19 unit tests and Playwright MCP checks used). It counts calls so tests can assert the empty state makes none.
+- Any other `/api/*` request the page makes fails the test (`route.abort` + recorded), so a test can never silently hit a real provider.
+- The production build therefore cannot show sample listings: without the mock, `/results` shows the normal error state (no route exists yet).
+
+### Server
+
+- `playwright.config.ts` `webServer` runs `npm run start -- -p 3100` against an existing production build (`next build` is a separate, earlier step locally and in CI; the config never builds, so it never runs a build while a server is up). `reuseExistingServer: false` in CI.
+- Env for the server: `AUTH_SECRET` (throwaway, per run), `DATABASE_URL` pointing at an unreachable throwaway URL is not needed if guests never touch the DB; the header's `getSession()` without a cookie does not query. Verified when running; if a DB is needed, the CI job gets a job-local `postgres:16` like the test job.
+- Chromium only (desktop 1440×1000 and mobile 390×844 projects, matching DESIGN.md's 390 px rule).
+
+### Tests (`e2e/`)
+
+`e2e/compare.spec.ts`, test names cite the AC:
+
+1. `US-5 AC1 + #25 AC1: results → select two → compare` — open `/results?q=wireless+headphones&budget=200`, header compare disabled at 0, select two cards (`aria-pressed`), tray link "Compare side by side" enabled, click it, `/compare?…ids=a,b…` shows a table with both titles and "BEST" marks.
+2. `US-5 AC2: refreshing the compare URL keeps the comparison` — reload, same two columns, search re-run once (fixture).
+3. `US-5 AC2: compare empty state makes no search call` — `/compare` shows "No products selected yet", 0 `/api/search` calls.
+4. `#25 AC2: 0 critical axe violations` on each page exercised: `/results` (ready state, 2 selected), `/compare?ids=…` (populated), `/compare` (empty). `e2e/support/axe.ts` runs `AxeBuilder` with tags `wcag2a, wcag2aa, wcag21a, wcag21aa`, asserts no `critical` impact and attaches the full result JSON to the report; serious/moderate are logged in evidence, not gated (the AC says critical).
+
+All run in both projects (1440 and 390).
+
+### Scripts and config
+
+- `package.json`: `"test:e2e": "playwright test"`.
+- `.gitignore`: `/test-results/`, `/playwright-report/`, `/blob-report/`, `/playwright/.cache/`.
+- ESLint/Prettier ignore the generated report dirs. `tsconfig` already includes `**/*.ts`, so `e2e/` and `playwright.config.ts` are typechecked.
+- Vitest `include` is `src/**`, so it never picks up `e2e/*.spec.ts`.
+
+### CI
+
+New job `e2e` in `.github/workflows/ci.yml` (same triggers: `pull_request` and `push` to `main`; workflow-level `permissions: contents: read`; no secrets):
+
+`checkout (persist-credentials: false)` → `setup-node` (`.nvmrc`, npm cache) → `npm ci` → `npx playwright install --with-deps chromium` → `npm run build` → `npm run test:e2e` → upload `playwright-report/` (always, 14 days). Throwaway `AUTH_SECRET` per run like the test job. No `continue-on-error`; existing jobs unchanged.
+
+Because CI triggers only on PRs/pushes to `main`, a PR stacked on `feat/19-compare` gets no run; GitHub execution is pending retargeting to `main`.
+
+## TDD note
+
+E2E specs are tests of existing behaviour, not new logic; there is no production code change. The specs are first run against the built app and must fail for the right reason when the behaviour is broken: verified once by pointing a test at a wrong expectation (recorded in evidence), then fixed.
+
+## Verification
+
+`npm run lint`, `npm run format:check`, `npm run typecheck`, `npm test`, `npm run test:coverage`, `npm audit --audit-level=high`, `npm run build` then `npm run test:e2e`. Evidence in `docs/evidence/25-playwright-e2e.md`; rubric rows for E2E + axe and CI stage 4 updated as "on `feat/25-playwright-e2e`, not merged".
+
+## Remaining after this PR (keeps #25 open)
+
+- Search → Results from the real Search UI (#16).
+- Sign in → Save → Wishlist and the Wishlist empty state, and axe on `/wishlist` and the sign-in dialog (#20).
+- Real `/api/search` instead of the browser mock (#14).
+- GitHub execution of the `e2e` job (after retargeting to `main`).
