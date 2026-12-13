@@ -43,16 +43,16 @@ Last updated: 2026-12-07 UTC, on `feat/11-deployment` (Issue #11, PR #29 targeti
 
 ## 3. Testing and TDD (30)
 
-| Requirement                       | Status   | Evidence                                                                                        | Issue |
-| --------------------------------- | -------- | ----------------------------------------------------------------------------------------------- | ----- |
-| Red → green → refactor commits    | Complete | PR #5: 12 `[red]` commits on `main`, each followed by `[green]`                                 | #9    |
-| Unit tests                        | Complete | 13 files, 261 tests (Vitest)                                                                    | —     |
-| Coverage ≥ 70% overall, enforced  | Complete | `vitest.config.ts`; CI `test` job; 94.87% statements on 2026-12-06                              | #10   |
-| Coverage ≥ 90% ranking, enforced  | Complete | `vitest.config.ts` glob threshold; 100% on 2026-12-06; failure demo in `docs/evidence/10-ci.md` | #10   |
-| Integration tests with a database | Partial  | Postgres service and migrations ready in CI; no DB tests exist yet                              | #13+  |
-| Property-based tests (fast-check) | Missing  | —                                                                                               | #12   |
-| Mutation testing (Stryker)        | Missing  | —                                                                                               | #26   |
-| E2E (Playwright) + axe            | Missing  | —                                                                                               | #25   |
+| Requirement                       | Status   | Evidence                                                                                                                                                         | Issue |
+| --------------------------------- | -------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----- |
+| Red → green → refactor commits    | Complete | PR #5: 12 `[red]` commits on `main`, each followed by `[green]`                                                                                                  | #9    |
+| Unit tests                        | Complete | 13 files, 261 tests (Vitest)                                                                                                                                     | —     |
+| Coverage ≥ 70% overall, enforced  | Complete | `vitest.config.ts`; CI `test` job; 94.87% statements on 2026-12-06                                                                                               | #10   |
+| Coverage ≥ 90% ranking, enforced  | Complete | `vitest.config.ts` glob threshold; 100% on 2026-12-06; failure demo in `docs/evidence/10-ci.md`                                                                  | #10   |
+| Integration tests with a database | Partial  | Postgres service and migrations ready in CI; no DB tests exist yet                                                                                               | #13+  |
+| Property-based tests (fast-check) | Missing  | —                                                                                                                                                                | #12   |
+| Mutation testing (Stryker)        | Partial  | On feature branch `feat/26-ranking-mutation`, not merged: `npm run test:mutation`, 97.56% (120/123) on `src/lib/ranking`; `docs/evidence/26-ranking-mutation.md` | #26   |
+| E2E (Playwright) + axe            | Missing  | —                                                                                                                                                                | #25   |
 
 ## 4. CI/CD and Production (35)
 

@@ -56,10 +56,14 @@ CLAUDE.md already lists `npm run test:mutation` ("Stryker on `src/lib/ranking`")
 
 ## Done checklist
 
-- [ ] Plan committed before implementation
-- [ ] Dependencies approved and recorded
-- [ ] `npm run test:mutation` runs Stryker on `src/lib/ranking` only (AC1)
-- [ ] Survivors killed or documented (AC2)
-- [ ] All gates pass
-- [ ] Evidence and rubric row updated
+- [x] Plan committed before implementation
+- [x] Dependencies approved and recorded
+- [x] `npm run test:mutation` runs Stryker on `src/lib/ranking` only (AC1)
+- [x] Survivors killed or documented (AC2)
+- [x] All gates pass
+- [x] Evidence and rubric row updated
 - [ ] PR open against `main`
+
+## Outcome
+
+Baseline 92.68% (114 killed, 9 survived). Three new tests kill 6 survivors; the 3 left are equivalent. Final 97.56% (120/123), `break: 90`. Details in `docs/evidence/26-ranking-mutation.md`.
