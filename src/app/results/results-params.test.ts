@@ -8,6 +8,7 @@ describe("parseResultsParams", () => {
     ).toEqual({
       query: "wireless headphones",
       budget: 200,
+      report: null,
     });
   });
 
@@ -17,6 +18,17 @@ describe("parseResultsParams", () => {
     );
     expect(parseResultsParams({ q: "   " }).query).toBeNull();
     expect(parseResultsParams({}).query).toBeNull();
+  });
+
+  it("US-8: reads report=<listing id>, the pending report to reopen after sign-in", () => {
+    expect(
+      parseResultsParams({ q: "x", report: "aura-q45-amazon" }).report,
+    ).toBe("aura-q45-amazon");
+    expect(parseResultsParams({ q: "x" }).report).toBeNull();
+    expect(parseResultsParams({ q: "x", report: "  " }).report).toBeNull();
+    expect(
+      parseResultsParams({ q: "x", report: "y".repeat(300) }).report,
+    ).toBeNull();
   });
 
   it("uses the first value when a param repeats", () => {
