@@ -27,11 +27,21 @@ export async function runSources(
     ),
   );
 
+  return merge(sources, perSource);
+}
+
+type Failure = Extract<CallResult, { ok: false }>;
+const isFailure = (call: CallResult): call is Failure => !call.ok;
+
+function merge(
+  sources: readonly ProductSource[],
+  perSource: CallResult[][],
+): SourcesResult {
   const failedSources: FailedSource[] = [];
   const byId = new Map<string, Listing>();
   perSource.forEach((calls, i) => {
-    const failure = calls.find((call) => !call.ok);
-    if (failure && !failure.ok) {
+    const failure = calls.find(isFailure);
+    if (failure) {
       failedSources.push({ source: sources[i].id, reason: failure.reason });
     }
     for (const call of calls) {
