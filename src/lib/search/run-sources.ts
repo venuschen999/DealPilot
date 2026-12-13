@@ -1,0 +1,71 @@
+import type { Listing, ProductSource } from "@/lib/sources/types";
+
+// PRD, Data sources: each source times out at 8 s.
+export const SOURCE_TIMEOUT_MS = 8_000;
+
+export type FailedSource = { source: string; reason: "timeout" | "error" };
+
+export type SourcesResult = {
+  listings: Listing[];
+  failedSources: FailedSource[];
+};
+
+type CallResult =
+  | { ok: true; listings: Listing[] }
+  | { ok: false; reason: FailedSource["reason"] };
+
+// Every (source, query) call runs in parallel and settles by the deadline, so
+// one failed or slow source never blocks the others (US-2 AC2).
+export async function runSources(
+  sources: readonly ProductSource[],
+  queries: readonly string[],
+  timeoutMs = SOURCE_TIMEOUT_MS,
+): Promise<SourcesResult> {
+  const perSource = await Promise.all(
+    sources.map((source) =>
+      Promise.all(queries.map((q) => callWithDeadline(source, q, timeoutMs))),
+    ),
+  );
+
+  const failedSources: FailedSource[] = [];
+  const byId = new Map<string, Listing>();
+  perSource.forEach((calls, i) => {
+    const failure = calls.find((call) => !call.ok);
+    if (failure && !failure.ok) {
+      failedSources.push({ source: sources[i].id, reason: failure.reason });
+    }
+    for (const call of calls) {
+      if (!call.ok) continue;
+      for (const listing of call.listings) {
+        if (!byId.has(listing.id)) byId.set(listing.id, listing);
+      }
+    }
+  });
+  return { listings: [...byId.values()], failedSources };
+}
+
+// Races the call against a timer instead of trusting the adapter to honour
+// the abort signal: a hung adapter must still not hold up the response.
+async function callWithDeadline(
+  source: ProductSource,
+  q: string,
+  timeoutMs: number,
+): Promise<CallResult> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<CallResult>((resolve) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      resolve({ ok: false, reason: "timeout" });
+    }, timeoutMs);
+  });
+  const call = source.search({ q }, { signal: controller.signal }).then(
+    (listings): CallResult => ({ ok: true, listings }),
+    (): CallResult => ({ ok: false, reason: "error" }),
+  );
+  try {
+    return await Promise.race([call, deadline]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
