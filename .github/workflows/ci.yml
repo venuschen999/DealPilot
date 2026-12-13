@@ -102,6 +102,9 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
+      # The browser comes from Playwright's CDN for the lockfile-pinned
+      # playwright-core version; it is not checksum-pinned like Gitleaks.
+      # Accepted: this job has no secrets and only contents: read.
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
       - name: Production build

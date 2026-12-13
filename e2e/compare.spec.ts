@@ -118,12 +118,14 @@ test("US-5 AC2, #25 AC1: /compare with no ids shows the empty state without sear
   await expectNoCriticalAxeViolations(page, testInfo, "compare-empty");
 });
 
-test("#25: the production build serves no sample listings without the test mock", async ({
+test("#25: the app has no built-in sample listings when search fails", async ({
   page,
 }) => {
-  // Drop the mock for this test only: the request reaches the real server,
-  // which has no /api/search route until #14.
-  await page.unroute("**/api/**");
+  // Answer the search with an error instead of passing it through, so this
+  // test can never reach the real route (and a live provider) once #14 lands.
+  await page.route("**/api/search", (route) =>
+    route.fulfill({ status: 503, body: "" }),
+  );
   await page.goto(RESULTS_URL);
   await expect(page.getByText("Search is unavailable right now")).toBeVisible();
   await expect(page.getByText(AURA)).toHaveCount(0);

@@ -25,7 +25,8 @@ export default defineConfig({
       },
     },
     {
-      // DESIGN.md: every page works at 390 px wide.
+      // DESIGN.md: every page works at 390 px wide. Viewport check only:
+      // desktop Chromium, no touch or isMobile emulation.
       name: "mobile-390",
       use: {
         ...devices["Desktop Chrome"],
