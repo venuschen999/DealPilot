@@ -522,6 +522,36 @@ describe("rankListings: badges", () => {
     ]);
   });
 
+  it("US-3 AC2 R13: gives #2 no badge when every rating is missing and #1 is also the cheapest", () => {
+    const result = rankListings(
+      [
+        listing("a", { reviewCount: 10_000, price: 50, rating: null }),
+        listing("b", { reviewCount: 5_000, price: 100, rating: null }),
+      ],
+      { weights: POPULARITY_ONLY },
+    );
+    expect(badges(result)).toEqual([
+      ["a", "BEST OVERALL"],
+      ["b", null],
+    ]);
+  });
+
+  it("US-3 AC2 R13: a 0★ rating still earns TOP RATED over a higher-ranked listing with no rating", () => {
+    // listingSchema allows ratings from 0; a missing rating must never count
+    // as one, even when it comes first and the only real rating is 0.
+    const result = rankListings(
+      [
+        listing("a", { reviewCount: 10_000, price: 50, rating: null }),
+        listing("b", { reviewCount: 5_000, price: 100, rating: 0 }),
+      ],
+      { weights: POPULARITY_ONLY },
+    );
+    expect(badges(result)).toEqual([
+      ["a", "BEST OVERALL"],
+      ["b", "TOP RATED"],
+    ]);
+  });
+
   it("US-3 AC2 R13: gives one badge per listing, BEST OVERALL first, when #1 is also cheapest and highest rated", () => {
     const result = rankListings(
       [
