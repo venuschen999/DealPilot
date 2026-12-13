@@ -19,6 +19,7 @@ import {
 } from "vitest";
 import fixture from "../../../tests/fixtures/search/headphones-results.json";
 import { listingSchema } from "@/lib/sources/types";
+import { polyfillDialog } from "../../../tests/helpers/dialog";
 import { ReportMatch } from "./ReportMatch";
 
 // The sign-in server actions pull in Auth.js and Prisma; the dialog only
@@ -31,16 +32,7 @@ vi.mock("@/app/sign-in/actions", () => ({
 const listing = listingSchema.parse(fixture.listings[4]); // eBay renewed Q45
 const RESULTS_URL = "/results?q=wireless+headphones&budget=200";
 
-beforeAll(() => {
-  // jsdom has no modal dialogs; the browser check covers the real top layer.
-  HTMLDialogElement.prototype.showModal = function () {
-    this.setAttribute("open", "");
-  };
-  HTMLDialogElement.prototype.close = function () {
-    this.removeAttribute("open");
-    this.dispatchEvent(new Event("close"));
-  };
-});
+beforeAll(polyfillDialog);
 
 beforeEach(() => {
   window.history.replaceState(null, "", RESULTS_URL);

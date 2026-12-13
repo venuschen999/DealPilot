@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../tests/fixtures/search/headphones-results.json";
 import { searchResponseSchema } from "@/lib/search/response";
+import { polyfillDialog } from "../../../tests/helpers/dialog";
 import { ResultsView } from "./ResultsView";
 
 // ReportMatch (#22) imports the sign-in server actions (Auth.js, Prisma).
@@ -109,13 +110,10 @@ describe("ResultsView — listing cards (AC1)", () => {
     ).toBeTruthy();
   });
 
-  it("does not render compare, wishlist or report buttons that have no behavior yet", async () => {
+  it("does not render compare or wishlist buttons that have no behavior yet", async () => {
     await renderReady(200);
     expect(screen.queryByRole("button", { name: /compare/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /wishlist/i })).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: /not what you searched for/i }),
-    ).toBeNull();
   });
 });
 
@@ -420,9 +418,7 @@ describe("ResultsView — report a wrong match (#22)", () => {
   });
 
   it("US-2 AC4: a signed-in report sends this search's query and budget with the card's listing", async () => {
-    HTMLDialogElement.prototype.showModal = function () {
-      this.setAttribute("open", "");
-    };
+    polyfillDialog();
     const fetchMock = stubSearch({ body: response });
     render(
       <ResultsView
@@ -457,9 +453,7 @@ describe("ResultsView — report a wrong match (#22)", () => {
   });
 
   it("US-8: report=<id> reopens the report dialog for that card once signed in", async () => {
-    HTMLDialogElement.prototype.showModal = function () {
-      this.setAttribute("open", "");
-    };
+    polyfillDialog();
     stubSearch({ body: response });
     render(
       <ResultsView
