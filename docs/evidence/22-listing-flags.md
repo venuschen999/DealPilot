@@ -70,11 +70,55 @@ No `[refactor]` commit: none would have been a real improvement.
   - With `DATABASE_URL` pointing at it: 27 files, 423 passed.
   - `tests/helpers/test-database.ts` runs the DB tests only on a `localhost` `*_test` database. CI's service database qualifies.
 - **Live search:** not run. #14 does not exist, so no real listings were reported.
-- **Browser (Playwright MCP against `next start -p 3000`):** pending.
-  - The server started on the local test database.
-  - The automated browser session (route mock for `/api/search` plus the guest dialog check) was blocked by the session's permission classifier before it ran.
-  - There are no screenshots in `docs/evidence/22/` yet.
-  - The real top-layer, focus and 390 px behaviour of the native `<dialog>` is unverified.
+- **Browser:** see §5a. It ran on 2026-12-13 against `next dev -p 3000`. Development mode was used so that Auth.js prints the magic link to the server log, which makes a real local sign-in possible; production mode would try to email it.
+
+## 5a. Browser verification (Playwright MCP, HEAD `3038f32`, 2026-12-13)
+
+**Setup:**
+
+- `next dev -p 3000`, with `DATABASE_URL` set to the throwaway `postgres:16` (`127.0.0.1:54352/dealpilot_test`) and a random local `AUTH_SECRET`.
+- Test user `shopper-22@example.test`.
+
+**What is real and what is mocked:**
+
+| Part                                      | Real or mocked                                                                                                |
+| ----------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
+| Session                                   | **Real.** Auth.js magic link from the dev server log, then a database session cookie                          |
+| `POST /api/flags` and the database writes | **Real**                                                                                                      |
+| `/api/search`                             | **Mocked** with `page.route` serving `tests/fixtures/search/headphones-results.json`, because #14 is unmerged |
+| The 500 in the failed-write check         | **Mocked** with `page.route`, first request only; the retry went to the real API                              |
+
+Stopping the DB container first was tried as a real failure. Auth.js then could not read the session, so the API answered **401, not 500**. The UI correctly switched to "Sign in to report this listing" (`desktop-401-switches-to-sign-in.png`). That is a real check of the expired-session path, not of the failed write.
+
+| Flow                                                        | Desktop 1440×900                                                                                                                                                                                                                                           | Mobile 390×844                                                                                                                                             |
+| ----------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Guest: Report opens the sign-in dialog in place             | Pass. Native modal (`:modal` true); the trigger is 44 px tall; focus moves into the dialog; Escape closes it and focus returns to the trigger; the callback is `/results?q=wireless+headphones&budget=200&report=aura-q45-amazon`                          | Pass. The dialog is 358 px wide; no horizontal overflow; the trigger is 44 px tall                                                                         |
+| Guest → magic link → report dialog reopens                  | Pass (real session). It reopened for "AuraSound Q45 Wireless ANC Headphones · Amazon"; `report=` was removed from the URL; focus was on the first radio; Submit was disabled until a reason was chosen                                                     | Pass (real session, see the sign-out note below). It reopened for "Brio Lite ANC Over-Ear · Amazon"; `report=` was removed; the radio cards are 45 px tall |
+| Signed in: choose a reason, submit, confirmation and DB row | Pass. 201, then "Thanks, we'll review this listing" on the Open Box Vellum H7 card                                                                                                                                                                         | Pass. The retry below was an unmocked 201 that wrote a real row                                                                                            |
+| Failed write: error, reason and note kept, retry            | Pass. The alert reads "We couldn't send your report. Please try again."; "Wrong color or size" and the note were kept; no confirmation appeared before the retry; the retry got 201; the confirmation appeared and received focus; no dialog was left open | Pass. Same results with "Wrong price" and a note; the retry got 201                                                                                        |
+
+**Rows in `"MatchFlag"` after the run** (`psql` in the container):
+
+- 3 rows, all for `shopper-22@example.test`, status OPEN, `attributes` `{"budget": 200}`.
+- All share `queryHash` `61e429000829…`, which equals `printf 'wireless headphones' | shasum -a 256`.
+- Reasons and notes:
+  - `aura-q45-renewed-ebay`: WRONG_COLOR_OR_SIZE, "Renewed unit, not new";
+  - `vellum-h7-openbox-bestbuy`: DIFFERENT_PRODUCT, note null;
+  - `brio-lite-amazon`: WRONG_PRICE, "Price shown is for the 2-pack".
+
+**Screenshots** in [`docs/evidence/22/`](22/):
+
+- Desktop: `desktop-guest-sign-in-dialog.png`, `desktop-report-reopened-after-sign-in.png`, `desktop-401-switches-to-sign-in.png`, `desktop-report-failed-write.png`, `desktop-report-retry-confirmation.png`, `desktop-report-dialog.png`.
+- 390 px: `mobile-390-guest-sign-in-dialog.png`, `mobile-390-report-reopened-after-sign-in.png`, `mobile-390-report-failed-write.png`, `mobile-390-report-confirmation.png`.
+
+**Console:** the only error was `net::ERR_BLOCKED_BY_CLIENT` for the fixture image host (`serpapi.com/images/fixture/…`); the card showed its placeholder.
+
+**Bug found, not #22's (US-8 sign-out, owned by #8):**
+
+- What happens: sign-out deletes the `Session` row (0 rows afterwards), but the browser keeps the `authjs.session-token` cookie.
+- Effect: the next magic-link sign-in in that browser fails with `/sign-in?error=Configuration`. The server log shows Auth.js `AdapterError` from `deleteSession` ("No record was found for a delete").
+- Reproduced once at 390 px.
+- To finish the #22 check, the browser cookies were cleared (equivalent to a fresh browser) and a new link was requested. Not fixed here; reported as a follow-up.
 
 ## 6. Gates (HEAD `2f170c6`, 2026-12-13)
 
