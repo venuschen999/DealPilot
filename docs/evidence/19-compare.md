@@ -150,3 +150,13 @@ Screenshots (`docs/evidence/19/`): `03-results-four-selected-1440.png`, `04-comp
 - jsdom tests use a stand-in for Next's history sync. Real behaviour is covered only by the Playwright MCP run; the #25 E2E suite should cover it.
 - Weights reset to the defaults on Back to results.
 - Recommendation summary, pros/cons (#18), Saved heart (#20) and Top picks (#21) are not built.
+
+## 12. Follow-up: toggle accessible name (2026-12-13)
+
+- **Source:** the #25 E2E suite (draft PR #35, stacked on this branch) ran axe on `/results` and reported a _serious_ `label-content-name-mismatch`. A selected toggle showed "Comparing" but its `aria-label` was "Compare {title}" (WCAG 2.5.3). Critical count was 0, so the #25 gate passed.
+- **Red `0723112`:** a new test, `US-5 AC1 / #19 AC1: the toggle's accessible name contains its visible label (WCAG 2.5.3)`. The test helper now matches "Compare|Comparing {title}". 1 failed, 11 passed ([red-7](19/logs/red-7.log)).
+- **Green `6dab607`:** dropped `aria-label`. The name is now the visible label plus a screen-reader-only title: "Compare {title}" / "Comparing {title}". `aria-pressed` still carries the state. 12 passed ([green-7](19/logs/green-7.log)).
+- **Gates at `6dab607`:**
+  - lint 0, format:check 0, typecheck 0
+  - test 0: 23 files, 396 tests
+- **Not run:** coverage, build, Playwright MCP. axe re-verification is left to #35's E2E suite. Its `Compare ${title}` exact-name helper needs the same Compare/Comparing update.
