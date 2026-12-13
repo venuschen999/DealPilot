@@ -50,8 +50,21 @@ Acceptance criteria (issue #14):
 
 ## Done checklist
 
-- [ ] All 5 ACs have tests named `US-2 AC…` / `#14 AC…`
-- [ ] `npm run lint && npm run format:check && npm run typecheck && npm test` pass
-- [ ] DB integration tests pass against a local `dealpilot_test` database
-- [ ] README env row for `SERPAPI_API_KEY`; architecture.md updated for `RateLimit`
-- [ ] Findings section added
+- [x] All 5 ACs have tests named `US-2 AC…` / `#14 AC…`
+- [x] `npm run lint && npm run format:check && npm run typecheck && npm test` pass
+- [x] DB integration tests pass against a local `dealpilot_test` database
+- [x] README env row for `SERPAPI_API_KEY`; architecture.md updated for `RateLimit`
+- [x] Findings section added
+
+## Findings during implementation
+
+- **Bug caught before it shipped (not in existing code):** an adapter whose `search` throws synchronously, instead of returning a rejected promise, rejected the whole fan-out, so one bad source took every source down. A test written after the first green caught it (`US-2 AC2: a source that throws synchronously…`); the red/green commits wrap the call in an async function.
+- **RateLimit shape changed from the plan:** `@@id([key, windowStart])` with epoch-aligned windows instead of `key @id` plus a reset. This makes the counter a single native `INSERT … ON CONFLICT DO UPDATE` upsert, so no read-modify-write race. Mutation check: a read-then-write counter let 25 of 25 concurrent searches through and failed the concurrency test. Old windows for a key are deleted on its next hit.
+- **Fixed-window trade-off:** a client can make up to 40 searches across a window boundary (20 at 9:59, 20 at 10:00). That's acceptable for cost control and much simpler than a sliding window.
+- **Fail-open choices:** if the cache or the rate-limit table can't be reached, the search still runs and a warning is logged. Search availability wins over cost control during a database outage; revisit this if the provider bill matters more.
+- **Guest IP:** read from `x-real-ip`, then the first `x-forwarded-for` entry, which Vercel sets. Behind a different host these headers could be spoofed.
+- **DB tests skip unless the database name ends in `_test`.** Vitest doesn't load `.env`, and Prisma would otherwise fall back to the dev database. CI's `dealpilot_test` runs them; locally:
+  `DATABASE_URL=postgresql://dealpilot:dealpilot@localhost:5432/dealpilot_test npm test` (create the database once with `docker exec dealpilot-db-1 createdb -U dealpilot dealpilot_test`, then `prisma migrate deploy`).
+- **Not verified against the running app:** a dev server was already running on port 3000, and the request to it was not permitted in this session. The route is covered through `handleSearch` with the recorded fixture; `route.ts` is wiring only.
+- **Left for other issues:** source toggles and ApiUsage writes (#23), ListingOverride application (#24), SearchHistory (#21), and calling this route from the Results page (#16/#17).
+- **Coverage:** 96% lines overall; `src/lib/search` is at 98.9% lines and 91.4% branches.
