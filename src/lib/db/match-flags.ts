@@ -7,7 +7,7 @@ export type NewMatchFlag = {
   listing: Listing;
   query: string;
   queryHash: string;
-  attributes: Record<string, string | number | boolean>;
+  attributes: Record<string, string | number | boolean | string[]>;
   reason: FlagReason;
   note: string | null;
 };

@@ -5,6 +5,7 @@ import { compareHref } from "@/lib/compare/compare-params";
 import { clampWeight } from "@/lib/ranking/presets";
 import { rankListings } from "@/lib/ranking/rank";
 import { DEFAULT_WEIGHTS, type Weights } from "@/lib/ranking/score";
+import { searchQueriesFor } from "@/lib/search/client";
 import type { SearchResponse } from "@/lib/search/response";
 import type { Listing } from "@/lib/sources/types";
 import { CompareButton, CompareToggle, CompareTray } from "./CompareControls";
@@ -88,6 +89,9 @@ function RankedResults({
   }, [pendingReport]);
   // The search's own attributes for wrong-match reports: only the URL budget
   // until #16 passes the extracted ones (the slider is a ranking preference).
+  // The same array useSearch sent to /api/search, so the report's search id
+  // matches it (#16 contract).
+  const searchQueries = useMemo(() => searchQueriesFor(query), [query]);
   const attributes = useMemo(() => {
     const a: Record<string, number> = {};
     if (initialBudget !== undefined) a.budget = initialBudget;
@@ -168,6 +172,7 @@ function RankedResults({
                     <ReportMatch
                       listing={l}
                       query={query}
+                      queries={searchQueries}
                       attributes={attributes}
                       signedIn={signedIn}
                       googleEnabled={googleEnabled}

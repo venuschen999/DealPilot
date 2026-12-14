@@ -4,6 +4,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import type { FlagReason } from "@/app/api/flags/schema";
 import { NOTE_MAX_LENGTH } from "@/app/api/flags/schema";
 import { ModalDialog } from "@/components/ModalDialog";
+import type { FlagAttributes } from "@/app/api/flags/schema";
 import { reportListing, type ReportError } from "@/lib/flags/client";
 import type { Listing } from "@/lib/sources/types";
 import { platformLabel } from "./format";
@@ -23,8 +24,11 @@ const ERRORS: Record<Exclude<ReportError, "unauthenticated">, string> = {
 
 export type ReportContext = {
   listing: Listing;
+  // The shopper's own search text, shown to admins (#24).
   query: string;
-  attributes: Record<string, string | number | boolean>;
+  // Exactly what this page sent to POST /api/search; the search id comes from it.
+  queries?: string[];
+  attributes: FlagAttributes;
 };
 
 // DESIGN §4.2 "Report wrong match" (screen 02b). The parent shows the

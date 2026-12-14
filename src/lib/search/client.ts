@@ -23,8 +23,8 @@ export async function searchListings(
       headers: { "content-type": "application/json" },
       body: JSON.stringify(
         recordHistory
-          ? { queries: [query], recordHistory: true }
-          : { queries: [query] },
+          ? { queries: searchQueriesFor(query), recordHistory: true }
+          : { queries: searchQueriesFor(query) },
       ),
       signal,
     });
@@ -39,4 +39,11 @@ export async function searchListings(
     if (signal?.aborted) throw err;
     return { ok: false, error: "unavailable" };
   }
+}
+
+// The queries Results sends for its `q`. Wrong-match reports send the same
+// array so their search id matches (#22); #16 replaces this with its
+// generated queries.
+export function searchQueriesFor(query: string): string[] {
+  return [query];
 }

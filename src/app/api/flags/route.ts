@@ -35,14 +35,14 @@ export async function POST(request: Request) {
   const parsed = flagRequestSchema.safeParse(json);
   if (!parsed.success) return error("Invalid report", 400);
 
-  const { listing, query, attributes, reason, note } = parsed.data;
+  const { listing, query, queries, attributes, reason, note } = parsed.data;
   const flag = await createMatchFlag({
     userId: user.id,
     listing,
     query,
-    // Results sends POST /api/search `{ queries: [q] }` (src/lib/search/client.ts);
-    // #16 must send its generated queries here too when it replaces that.
-    queryHash: searchHash([query]),
+    // The search's own queries when sent (#16); else the single-query flow,
+    // where Results searched for exactly [query]. Keeps existing ids stable.
+    queryHash: searchHash(queries ?? [query]),
     attributes,
     reason,
     note,
