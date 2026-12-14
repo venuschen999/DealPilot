@@ -281,7 +281,7 @@ describe("/compare table (#19 AC2 / US-5 AC2)", () => {
         .getByRole("link", { name: "Back to results" })
         .getAttribute("href"),
     ).toBe(
-      "/results?q=wireless+headphones&budget=200&ids=aura-q45-amazon,vellum-h7-target",
+      "/results?q=wireless+headphones&budget=200&w=30-45-25&ids=aura-q45-amazon,vellum-h7-target",
     );
     const view = screen.getByRole("link", { name: /^View on Amazon/ });
     expect(view.getAttribute("href")).toBe(fixture.listings[0].url);
