@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../../tests/fixtures/search/headphones-results.json";
+import { searchListings } from "@/lib/search/client";
 import { searchHash } from "@/lib/search/query-hash";
 
 const { requireUserForApi, createMatchFlag } = vi.hoisted(() => ({
@@ -86,7 +87,7 @@ describe("POST /api/flags", () => {
       userId: "user-1",
       listing,
       query: "Wireless Headphones",
-      queryHash: searchHash("wireless headphones"),
+      queryHash: searchHash(["wireless headphones"]),
       attributes: { budget: 200 },
       reason: "DIFFERENT_PRODUCT",
       note: "This is the on-ear model",
@@ -102,6 +103,34 @@ describe("POST /api/flags", () => {
     const res = await post(body);
     expect(res.status).toBe(200);
     expect(await res.json()).toEqual({ id: "flag-1", status: "OPEN" });
+  });
+});
+
+// The flag must carry the id of the search the Results page actually ran, so
+// #24 can match it to POST /api/search's `queries` when applying an override.
+describe("POST /api/flags — search id contract with /api/search (#24)", () => {
+  beforeEach(() => {
+    requireUserForApi.mockResolvedValue(shopper);
+    createMatchFlag.mockResolvedValue({
+      id: "f",
+      status: "OPEN",
+      created: true,
+    });
+  });
+
+  it("US-9 AC3: stores searchHash of the exact queries the Results client sent to /api/search", async () => {
+    const fetchImpl = vi.fn<typeof fetch>(
+      async () => new Response("{}", { status: 500 }),
+    );
+    await searchListings(body.query, { fetchImpl });
+    const init = fetchImpl.mock.calls[0]?.[1];
+    const sent = JSON.parse(String(init?.body)) as { queries: string[] };
+
+    await post(body);
+
+    expect(createMatchFlag).toHaveBeenCalledWith(
+      expect.objectContaining({ queryHash: searchHash(sent.queries) }),
+    );
   });
 });
 
