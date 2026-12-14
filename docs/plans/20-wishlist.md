@@ -54,7 +54,7 @@ Then a browser check at 390 px and 1440 px (the local DB holds a signed-in sessi
 - [x] Each AC has tests named `US-7 AC…` / `#20 AC…`
 - [x] `npm run lint && npm run format:check && npm run typecheck && npm test` pass, plus coverage with the test DB (873 tests, 98.3% lines)
 - [ ] Browser check at 390 px and 1440 px: **not done** (see below)
-- [ ] Follow-up issues opened
+- [x] Follow-up issues opened (#46, #47)
 - [x] Findings section added
 
 ## Findings
