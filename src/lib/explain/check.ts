@@ -15,8 +15,11 @@ export type CheckListing = ExplainListing & {
 
 export const MAX_EXPLANATION_LENGTH = 300;
 
-// Scale words such as "out of 100" or "5-star" are the only free numbers.
-const SCALE_NUMBERS = [5, 100];
+// A scale is only free inside a scale phrase ("4.2 out of 5", "62/100");
+// a bare 5 or 100 must be one of the listing's own values.
+const SCALE_PHRASE = /\s*(?:out of|\/)\s*(?:5|100)\b/gi;
+// Numbers written as words can't be checked, so they aren't allowed.
+const NUMBER_WORDS = /\b(?:dozen|hundred|thousand|million|billion)s?\b/i;
 
 const MENTIONS: Record<Factor | keyof CompareSummary, RegExp> = {
   price: /price|cheap|afford|cost/i,
@@ -35,10 +38,21 @@ export function numbersIn(text: string): number[] {
   return found.map((n) => Number(n.replace(/,/g, "")));
 }
 
-function numbersAllowed(text: string, allowed: number[]): boolean {
-  return numbersIn(text).every((n) =>
-    allowed.some((a) => Math.abs(a - n) < 0.005),
-  );
+const near = (a: number, n: number) => Math.abs(a - n) < 0.005;
+
+// Weight shares count only when written as a percentage ("45%").
+function numbersAllowed(
+  text: string,
+  allowed: number[],
+  shares: number[] = [],
+): boolean {
+  if (NUMBER_WORDS.test(text)) return false;
+  const rest = text
+    .replace(SCALE_PHRASE, "")
+    .replace(/(\d+(?:\.\d+)?)%/g, (match, n: string) =>
+      shares.some((s) => near(s, Number(n))) ? "" : match,
+    );
+  return numbersIn(rest).every((n) => allowed.some((a) => near(a, n)));
 }
 
 function listingNumbers(listing: CheckListing): number[] {
@@ -46,7 +60,6 @@ function listingNumbers(listing: CheckListing): number[] {
   return [
     price,
     dealScore,
-    ...SCALE_NUMBERS,
     ...(rating === null ? [] : [rating, Number(rating.toFixed(1))]),
     ...(reviewCount === null ? [] : [reviewCount]),
     ...(rank === null ? [] : [rank]),
@@ -73,12 +86,11 @@ export function checkCardText(
 ): boolean {
   const shares = Object.values(weightShares(weights));
   if (!lengthOk(text)) return false;
-  if (!numbersAllowed(text, [...listingNumbers(listing), ...shares])) {
-    return false;
-  }
+  if (!numbersAllowed(text, listingNumbers(listing), shares)) return false;
   if (!facts.top.every((k) => MENTIONS[k].test(text))) return false;
   if (facts.top.some((k) => callsWeak(text, k))) return false;
-  if (facts.tradeOff && !MENTIONS[facts.tradeOff].test(text)) return false;
+  // The trade-off must be named as a weakness, not merely mentioned.
+  if (facts.tradeOff && !callsWeak(text, facts.tradeOff)) return false;
   return !(/exact match/i.test(text) && listing.matchType !== "EXACT");
 }
 
@@ -87,9 +99,15 @@ export function checkBulletText(
   listing: CheckListing,
   topic: keyof CompareSummary,
 ): boolean {
+  // An over-budget Best overall (every column over budget) must keep saying so.
+  const keepsBudget =
+    topic !== "bestOverall" ||
+    listing.rank !== null ||
+    /over (?:your )?budget/i.test(text);
   return (
     lengthOk(text) &&
     numbersAllowed(text, listingNumbers(listing)) &&
-    MENTIONS[topic].test(text)
+    MENTIONS[topic].test(text) &&
+    keepsBudget
   );
 }
