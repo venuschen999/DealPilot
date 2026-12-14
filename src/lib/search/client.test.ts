@@ -40,6 +40,17 @@ describe("searchResponseSchema", () => {
     expect(parsed.listings).toHaveLength(1);
   });
 
+  it("US-2 AC3: accepts #14's cached flag (fresh or cache hit) without failing", () => {
+    for (const cached of [false, true]) {
+      const parsed = searchResponseSchema.parse({
+        listings: [listing],
+        failedSources: [],
+        cached,
+      });
+      expect(parsed.listings).toHaveLength(1);
+    }
+  });
+
   it("rejects a listing with a non-https url (untrusted data)", () => {
     const bad = { ...listing, url: "javascript:alert(1)" };
     expect(
