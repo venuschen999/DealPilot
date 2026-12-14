@@ -1,3 +1,4 @@
+import { useId } from "react";
 import {
   type CompareSummary as Summary,
   SUMMARY_LABELS,
@@ -12,13 +13,17 @@ export function CompareSummary({
 }: {
   summary: Record<keyof Summary, SummaryBullet>;
 }) {
+  const headingId = useId();
   return (
-    <section className="mt-6 rounded-card border border-primary-tint-border bg-primary-tint p-5">
-      <h2 id="summary-heading" className="font-semibold text-primary">
+    <section
+      aria-labelledby={headingId}
+      className="mt-6 rounded-card border border-primary-tint-border bg-primary-tint p-5"
+    >
+      <h2 id={headingId} className="font-semibold text-primary">
         Recommendation summary
       </h2>
       <ul
-        aria-labelledby="summary-heading"
+        aria-labelledby={headingId}
         className="mt-2 flex list-disc flex-col gap-1.5 pl-5 text-[15px] text-ink-2"
       >
         {TOPICS.map((topic) => {
