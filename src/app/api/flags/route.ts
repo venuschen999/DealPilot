@@ -40,7 +40,9 @@ export async function POST(request: Request) {
     userId: user.id,
     listing,
     query,
-    queryHash: searchHash(query),
+    // Results sends POST /api/search `{ queries: [q] }` (src/lib/search/client.ts);
+    // #16 must send its generated queries here too when it replaces that.
+    queryHash: searchHash([query]),
     attributes,
     reason,
     note,

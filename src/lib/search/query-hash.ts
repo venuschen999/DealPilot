@@ -3,22 +3,30 @@ import { createHash } from "node:crypto";
 const normalize = (q: string) => q.trim().replace(/\s+/g, " ").toLowerCase();
 
 // Searches that differ only in query order, case, spacing or repeats are the
-// same search (US-2 AC3). Source ids are part of the key so that enabling or
+// same search (US-2 AC3).
+const canonicalQueries = (queries: readonly string[]) =>
+  [...new Set(queries.map(normalize))].sort();
+
+const sha256 = (value: unknown) =>
+  // JSON encoding keeps item boundaries, so ["a b","c"] can't equal ["a","b c"].
+  createHash("sha256").update(JSON.stringify(value)).digest("hex");
+
+// Search cache key. Source ids are part of the key so that enabling or
 // disabling a source never serves a payload built from a different set.
 export function queryHash(
   queries: readonly string[],
   sourceIds: readonly string[],
 ): string {
-  const key = {
-    queries: [...new Set(queries.map(normalize))].sort(),
+  return sha256({
+    queries: canonicalQueries(queries),
     sources: [...new Set(sourceIds)].sort(),
-  };
-  // JSON encoding keeps item boundaries, so ["a b","c"] can't equal ["a","b c"].
-  return createHash("sha256").update(JSON.stringify(key)).digest("hex");
+  });
 }
 
-// The search a wrong-match flag (#22) belongs to. Merge placeholder: replaced
-// by the contract-tested version in the next commits.
-export function searchHash(query: string): string {
-  return createHash("sha256").update(normalize(query)).digest("hex");
+// Id of "the search a listing appeared in": MatchFlag.queryHash (#22) and
+// ListingOverride.queryHash (#24). Built from the same `queries` POST
+// /api/search receives, without sources, so an admin decision keeps applying
+// when a source is toggled.
+export function searchHash(queries: readonly string[]): string {
+  return sha256({ queries: canonicalQueries(queries) });
 }
