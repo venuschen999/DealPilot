@@ -92,3 +92,48 @@ E2E specs are tests of existing behaviour, not new logic; there is no production
 - Sign in → Save → Wishlist and the Wishlist empty state, and axe on `/wishlist` and the sign-in dialog (#20).
 - Real `/api/search` instead of the browser mock (#14).
 - GitHub execution of the `e2e` job (after retargeting to `main`).
+
+## Addendum (2026-12-14): saved-weights scenario after #21 (PR #40) merged
+
+Request: sign in through the local test authentication flow, open Results, save 70/20/10 as the default, open a fresh Results URL without `w=`, and verify that 70/20/10 comes back. Persistence must go through the real `PATCH /api/me/weights` route and the database.
+
+### Sign-in under `next start`
+
+The E2E server is a production build (`NODE_ENV=production`), where `sendMagicLink` sends mail through Resend and never prints the link. A real email can't be made deterministic in CI, and printing the link in production is off-limits (CLAUDE.md). So the test does what the email would carry:
+
+1. Generate a random token in the test process. It is never logged.
+2. Insert a `VerificationToken` row with `sha256(token + AUTH_SECRET)`, as Auth.js's `send-token` step does.
+3. Open `/api/auth/callback/resend?token=…&email=…` in the browser with `page.evaluate(location.assign)`, so the URL is not a Playwright step title.
+
+From step 3 on, everything is the app's own code:
+
+- Auth.js consumes the token (single use) and creates the user (SHOPPER) and the `Session` row.
+- Auth.js sets the HttpOnly `authjs.session-token` cookie.
+- `auth()` reads the cookie on every request.
+
+What this does not cover: the sign-in form's "Send link" request and the email delivery.
+
+### Database
+
+The scenario needs `DATABASE_URL` pointing at a local `*_test` database, which both the spec and `next start` read. The spec refuses any other host or name:
+
+- **CI:** it fails rather than skips.
+- **Locally:** it skips with a reason when the variable is missing.
+
+Each run uses a unique random email, and the user row is deleted afterwards (cascade).
+
+### Test shape
+
+- **Before saving:** the test checks in the database that the user has no saved weights.
+- **Saving:** on `/results?q=…`, it clicks the "Lowest price" preset (70/20/10), then "Save as my default". It waits for the real `PATCH /api/me/weights` to return 200 and for the "Saved as your default." status message.
+- **After saving:** the database row holds `{price:70, quality:20, popularity:10}`.
+- **Restore:** a fresh navigation to `/results?q=…` without `w=` shows the sliders at 70/20/10 with the "Lowest price" preset pressed. axe runs on the signed-in Results page.
+- **Mocks:** `/api/search` stays mocked with the recorded fixture. The mock allows `PATCH /api/me/weights` through to the server.
+
+### Artifacts
+
+The signed-in spec sets `trace: "off"`, so no cookies, callback URL or network log reach `playwright-report/`. The token is spent by the time any screenshot or error could be produced.
+
+### CI
+
+The `e2e` job gets the same throwaway `postgres:16` service as the `test` job and runs `prisma migrate deploy` before the build. It keeps `contents: read`, `pull_request` only, and no secrets.
