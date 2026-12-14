@@ -79,3 +79,40 @@ Break check: with `break` temporarily set to 99 (not committed), the run ended "
 | `npm run test:mutation`        | exit 0; 97.56% (see §5)                                                                                                                                                                                           |
 
 The moderate advisories are in a dev-only tool that runs locally on demand and never in the deployed app. They do not trip the CI gate (`--audit-level=high`) and nothing was suppressed.
+
+## 7. Re-check after merging `main` (2026-12-14)
+
+`origin/main` @ `450d606` (PR #40, #21 weights/history; also #30, #31, #37, #39) merged into this branch with a normal merge (`539cf5d`). Conflicts: `docs/project3-rubric.md` (took `main`, then updated the mutation row) and `package-lock.json` (regenerated with `npm install` from `main`'s lockfile). Lockfile vs `main`: 180 packages added (Stryker's tree), none removed, no other entry changed apart from the root `devDependencies`. Diff vs `main`: only the files listed in §1–§6.
+
+`main` brought new ranking production code, which Stryker now also mutates: `clampWeight` and `weightShares` in `presets.ts`, and `weights.ts` (`weightsSchema`, `parseWeights`).
+
+| File       | Score      | Killed  | Survived | Timeout | No coverage | Errors |
+| ---------- | ---------- | ------- | -------- | ------- | ----------- | ------ |
+| badges.ts  | 100.00%    | 30      | 0        | 0       | 0           | 0      |
+| presets.ts | 100.00%    | 33      | 0        | 0       | 0           | 0      |
+| rank.ts    | 97.22%     | 35      | 1        | 0       | 0           | 0      |
+| score.ts   | 95.24%     | 40      | 2        | 0       | 0           | 0      |
+| weights.ts | 100.00%    | 4       | 0        | 0       | 0           | 0      |
+| **All**    | **97.93%** | **142** | **3**    | **0**   | **0**       | **0**  |
+
+Change from §5: 123 → 145 mutants (+22, all from the new `main` code, all killed by `main`'s tests); score 97.56% → 97.93%; the same 3 survivors (`rank.ts:44`, `score.ts:58`, `score.ts:60`). Re-applied by hand on the merged tree, each still leaves the whole ranking suite passing (141/141), so the §4 equivalence rationale holds. Exit 0 against `break: 90`. Runtime rose to "Done in 33 seconds" (34.70 s wall clock), 12.70 tests per mutant, because `main` added the `rank.perf.test.ts` regression guard, which covers every ranking mutant.
+
+Gates on the merged tree, with `DATABASE_URL` pointing at a throwaway local `postgres:16` `dealpilot_test` (migrations applied with `prisma migrate deploy`), so no database test skipped:
+
+| Command                        | Result                                                                                                                                                                                                    |
+| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run lint`                 | exit 0                                                                                                                                                                                                    |
+| `npm run format:check`         | exit 0                                                                                                                                                                                                    |
+| `npm run typecheck`            | exit 0                                                                                                                                                                                                    |
+| `npm run test:coverage`        | exit 0; 39 files, 527 tests, none skipped; 96.99% statements (419/432), 94.84% branches (276/291), 97.52% functions (118/121), 97.6% lines (367/376); `src/lib/ranking` 100% (61/61, 45/45, 22/22, 52/52) |
+| `npm audit --audit-level=high` | exit 0; 5 moderate, 0 high/critical. `main` (`--package-lock-only`): 0                                                                                                                                    |
+| `npm run test:mutation`        | exit 0; 97.93%                                                                                                                                                                                            |
+
+All 5 moderate advisories are introduced by the Stryker devDependencies (for review by Weisi; nothing suppressed):
+
+| Package (path)                                                        | Advisories                                                                         | Fix                                                     |
+| --------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ------------------------------------------------------- |
+| `minimatch` 10.2.6 (`@stryker-mutator/core/node_modules/minimatch`)   | GHSA-g3hv-75wg-m249, GHSA-c859-jr93-m5j4                                           | None available                                          |
+| `@stryker-mutator/core`, `@stryker-mutator/vitest-runner`             | Via `minimatch` (no advisory of their own)                                         | None available                                          |
+| `qs` 6.15.1 (via `@stryker-mutator/core` → `typed-rest-client` 2.3.1) | GHSA-q8mj-m7cp-5q26, GHSA-x5fp-wj9c-mxmx, GHSA-4mjr-xmp4-gh2g, GHSA-6pq8-jhm2-2vcw | `npm audit fix` reports a non-breaking fix; not applied |
+| `typed-rest-client` 2.3.1                                             | Via `qs`                                                                           | Same                                                    |
