@@ -139,6 +139,48 @@ describe("ResultsView — weights and presets (AC2)", () => {
     ]);
   });
 
+  it("US-4 AC1: sliders start at the 30/45/25 defaults", async () => {
+    await renderReady(200);
+    const value = (name: string) =>
+      (screen.getByRole("slider", { name }) as HTMLInputElement).value;
+    expect([value("Price"), value("Quality"), value("Popularity")]).toEqual([
+      "30",
+      "45",
+      "25",
+    ]);
+  });
+
+  it("DESIGN §6: the pressed preset follows the weights as sliders move", async () => {
+    const user = userEvent.setup();
+    await renderReady(200);
+    const pressed = () =>
+      within(screen.getByRole("group", { name: "Presets" }))
+        .getAllByRole("button")
+        .filter((b) => b.getAttribute("aria-pressed") === "true")
+        .map((b) => b.textContent);
+
+    await user.click(screen.getByRole("button", { name: "Lowest price" }));
+    expect(pressed()).toEqual(["Lowest price"]);
+
+    // Off-preset weights release the chip...
+    fireEvent.change(screen.getByRole("slider", { name: "Price" }), {
+      target: { value: "65" },
+    });
+    expect(pressed()).toEqual([]);
+
+    // ...and dragging onto another preset's exact weights presses that one.
+    fireEvent.change(screen.getByRole("slider", { name: "Price" }), {
+      target: { value: "35" },
+    });
+    fireEvent.change(screen.getByRole("slider", { name: "Quality" }), {
+      target: { value: "35" },
+    });
+    fireEvent.change(screen.getByRole("slider", { name: "Popularity" }), {
+      target: { value: "30" },
+    });
+    expect(pressed()).toEqual(["Balanced"]);
+  });
+
   it("US-4 AC1: moving sliders re-ranks and updates deal scores", async () => {
     await renderReady(200);
     fireEvent.change(screen.getByRole("slider", { name: "Quality" }), {
