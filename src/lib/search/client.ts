@@ -6,17 +6,26 @@ export type SearchError = "rate-limited" | "unavailable";
 export type SearchResult =
   { ok: true; data: SearchResponse } | { ok: false; error: SearchError };
 
-type Options = { signal?: AbortSignal; fetchImpl?: typeof fetch };
+type Options = {
+  signal?: AbortSignal;
+  fetchImpl?: typeof fetch;
+  // #21: only a shopper's own new search (Results) goes into history.
+  recordHistory?: boolean;
+};
 
 export async function searchListings(
   query: string,
-  { signal, fetchImpl = fetch }: Options = {},
+  { signal, fetchImpl = fetch, recordHistory = false }: Options = {},
 ): Promise<SearchResult> {
   try {
     const res = await fetchImpl("/api/search", {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ queries: [query] }),
+      body: JSON.stringify(
+        recordHistory
+          ? { queries: [query], recordHistory: true }
+          : { queries: [query] },
+      ),
       signal,
     });
     if (res.status === 429) return { ok: false, error: "rate-limited" };

@@ -9,6 +9,7 @@ import {
   parseWeightsParam,
   resultsHref,
   serializeCompareIds,
+  weightsFromParam,
 } from "./compare-params";
 
 describe("parseCompareIds (US-5 AC1/AC2: selection lives in the URL)", () => {
@@ -108,6 +109,19 @@ describe("weights param", () => {
   });
 });
 
+describe("weightsFromParam (#21)", () => {
+  it("US-4 AC3: returns URL weights only when w= is present and valid", () => {
+    expect(weightsFromParam("70-20-10")).toEqual({
+      price: 70,
+      quality: 20,
+      popularity: 10,
+    });
+    for (const raw of [undefined, "", "30-45", "101-0-0", "a-b-c"]) {
+      expect(weightsFromParam(raw)).toBeNull();
+    }
+  });
+});
+
 describe("hrefs", () => {
   it("US-5 AC2: compareHref carries q, ids (comma-separated), budget and weights", () => {
     expect(
@@ -137,5 +151,16 @@ describe("hrefs", () => {
       "/results?q=q+x&budget=150&ids=a,b",
     );
     expect(resultsHref({ query: "q", ids: [] })).toBe("/results?q=q");
+  });
+
+  it("#21 US-4 AC3: resultsHref carries the compare weights as w= before the selection", () => {
+    expect(
+      resultsHref({
+        query: "q",
+        budget: 150,
+        ids: ["a", "b"],
+        weights: { price: 70, quality: 20, popularity: 10 },
+      }),
+    ).toBe("/results?q=q&budget=150&w=70-20-10&ids=a,b");
   });
 });
