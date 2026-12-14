@@ -16,7 +16,7 @@ export type Draft = {
   connectivity: string;
   useCase: string;
   features: string; // one per line
-  queries: [string, string, string];
+  queries: string[]; // up to 3 inputs
 };
 
 type TextKey = Exclude<keyof Draft, "features" | "queries">;
