@@ -29,7 +29,7 @@ describe("GET /api/history (#21)", () => {
   });
 
   it("#21 AC2: returns the session user's searches newest first", async () => {
-    const listSearches = vi.fn(async (_userId: string) => ROWS);
+    const listSearches = vi.fn<HistoryDeps["listSearches"]>(async () => ROWS);
     const deps: HistoryDeps = { getUserId: async () => "user-1", listSearches };
     const res = await handleGetHistory(get(), deps);
     expect(res.status).toBe(200);
@@ -53,7 +53,7 @@ describe("GET /api/history (#21)", () => {
   });
 
   it("#21 AC3: a ?userId= in the URL is ignored; the session decides", async () => {
-    const listSearches = vi.fn(async (_userId: string) => []);
+    const listSearches = vi.fn<HistoryDeps["listSearches"]>(async () => []);
     await handleGetHistory(
       new Request("http://localhost/api/history?userId=user-2"),
       { getUserId: async () => "user-1", listSearches },

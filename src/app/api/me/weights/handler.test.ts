@@ -1,5 +1,4 @@
 import { describe, expect, it, vi } from "vitest";
-import type { Weights } from "@/lib/ranking/score";
 import { handleSaveWeights, type SaveWeightsDeps } from "./handler";
 
 const W = { price: 70, quality: 20, popularity: 10 };
@@ -13,7 +12,7 @@ function patch(body: unknown) {
 }
 
 function deps(userId: string | null = "user-1") {
-  const saveWeights = vi.fn(async (_userId: string, _w: Weights) => {});
+  const saveWeights = vi.fn<SaveWeightsDeps["saveWeights"]>(async () => {});
   const d: SaveWeightsDeps = { getUserId: async () => userId, saveWeights };
   return { d, saveWeights };
 }
