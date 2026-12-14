@@ -498,6 +498,12 @@ describe("ResultsView — report a wrong match (#22)", () => {
       attributes: { budget: 200 },
       reason: "OTHER",
     });
+    // #16 contract: queries is the exact array this page sent to /api/search.
+    const searchInit = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
+    const searchBody = JSON.parse(String(searchInit.body)) as {
+      queries: string[];
+    };
+    expect(JSON.parse(String(init.body)).queries).toEqual(searchBody.queries);
   });
 
   it("US-8: report=<id> reopens the report dialog for that card once signed in", async () => {

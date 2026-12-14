@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../../tests/fixtures/search/headphones-results.json";
 import { searchListings } from "@/lib/search/client";
+import { searchRequestSchema } from "../search/schema";
 import { searchHash } from "@/lib/search/query-hash";
 
 const { requireUserForApi, createMatchFlag } = vi.hoisted(() => ({
@@ -131,6 +132,49 @@ describe("POST /api/flags — search id contract with /api/search (#24)", () => 
     expect(createMatchFlag).toHaveBeenCalledWith(
       expect.objectContaining({ queryHash: searchHash(sent.queries) }),
     );
+  });
+});
+
+describe("POST /api/flags — queries field (#16 contract)", () => {
+  beforeEach(() => {
+    requireUserForApi.mockResolvedValue(shopper);
+    createMatchFlag.mockResolvedValue({
+      id: "f",
+      status: "OPEN",
+      created: true,
+    });
+  });
+
+  it("US-9 AC3: with queries, stores searchHash of exactly what /api/search gets for that array", async () => {
+    const queries = ["  Sony WH-1000XM5 ", "wireless headphones"];
+    const res = await post({ ...body, queries });
+    expect(res.status).toBe(201);
+    const searchGets = searchRequestSchema.parse({ queries }).queries;
+    expect(createMatchFlag).toHaveBeenCalledWith(
+      expect.objectContaining({
+        query: "Wireless Headphones",
+        queryHash: searchHash(searchGets),
+      }),
+    );
+  });
+
+  it("US-9 AC3: without queries, the id is unchanged from searchHash([query])", async () => {
+    await post(body);
+    expect(createMatchFlag).toHaveBeenCalledWith(
+      expect.objectContaining({
+        queryHash:
+          "cb824d4a97e59b3245f646cf7a6992a99d49c1851caaf441794aa96cea3703b9",
+      }),
+    );
+  });
+
+  it("returns 400 { error } for invalid queries without storing anything", async () => {
+    for (const queries of [[], ["a", "b", "c", "d"], ["  "], "q"]) {
+      const res = await post({ ...body, queries });
+      expect(res.status).toBe(400);
+      expect(await res.json()).toEqual({ error: "Invalid report" });
+    }
+    expect(createMatchFlag).not.toHaveBeenCalled();
   });
 });
 
