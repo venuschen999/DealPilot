@@ -14,14 +14,17 @@ import {
 } from "./format";
 
 // Presentational only: rank, badge, score and factors come from rankListings.
-// The compare toggle (#19) arrives through `actions`; wishlist (#20) and
-// report (#22) controls join the actions row in their own issues.
+// The compare toggle (#19) arrives through `actions`; wishlist (#20) joins
+// that row in its own issue. `report` is the #22 wrong-match action, under the
+// listing details (DESIGN §4.2).
 export function ListingCard({
   listing: l,
   actions,
+  report,
 }: {
   listing: RankedListing;
   actions?: ReactNode;
+  report?: ReactNode;
 }) {
   const titleId = useId();
   const platform = platformLabel(l.platform, l.storeName);
@@ -60,6 +63,7 @@ export function ListingCard({
             A missing rating or review count scores 0 in the ranking.
           </p>
         )}
+        {report}
       </div>
 
       <div className="w-full sm:w-[260px]">

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { isGoogleConfigured } from "@/auth";
 import { sessionUserId } from "@/lib/auth/api-session";
 import { prisma } from "@/lib/db/prisma";
 import { loadDefaultWeights } from "@/lib/db/user-weights";
@@ -29,10 +30,13 @@ export default function ResultsPage({ searchParams }: PageProps<"/results">) {
 async function ResultsFromParams({
   searchParams,
 }: Pick<PageProps<"/results">, "searchParams">) {
-  const { query, budget, weights } = parseResultsParams(await searchParams);
+  const { query, budget, weights, report } = parseResultsParams(
+    await searchParams,
+  );
   const userId = await sessionUserId();
   const saved = userId ? await savedWeights(userId) : null;
   // A new query remounts the view, so its fetch and local state start fresh.
+  // signedIn only picks the report or sign-in dialog; /api/flags re-checks.
   return (
     <ResultsView
       key={`${query ?? ""}|${budget ?? ""}`}
@@ -40,6 +44,9 @@ async function ResultsFromParams({
       initialBudget={budget}
       initialWeights={resolveInitialWeights({ url: weights, saved })}
       canSaveWeights={userId !== null}
+      signedIn={userId !== null}
+      googleEnabled={isGoogleConfigured}
+      pendingReport={report}
     />
   );
 }

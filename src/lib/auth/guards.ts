@@ -18,3 +18,10 @@ export async function requireAdmin(currentPath: string) {
   if (user.role !== "ADMIN") forbidden();
   return user;
 }
+
+// Route handlers answer JSON, so a guest gets null (→ 401) instead of the
+// sign-in redirect that pages use. The user id comes only from the session.
+export async function requireUserForApi() {
+  const session = await getSession();
+  return session?.user?.id ? session.user : null;
+}

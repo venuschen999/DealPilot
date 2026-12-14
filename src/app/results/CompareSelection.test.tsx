@@ -10,6 +10,11 @@ vi.mock(
   "next/navigation",
   () => import("../../../tests/helpers/next-navigation"),
 );
+// The cards' report action (#22) imports the sign-in server actions (Auth.js).
+vi.mock("@/app/sign-in/actions", () => ({
+  emailSignIn: vi.fn(),
+  googleSignIn: vi.fn(),
+}));
 
 const AURA = "AuraSound Q45 Wireless ANC Headphones";
 const VELLUM = "Vellum H7 Noise Cancelling Headphones";

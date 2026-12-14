@@ -10,8 +10,14 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../tests/fixtures/search/headphones-results.json";
 import { searchResponseSchema } from "@/lib/search/response";
+import { polyfillDialog } from "../../../tests/helpers/dialog";
 import { ResultsView } from "./ResultsView";
 
+// ReportMatch (#22) imports the sign-in server actions (Auth.js, Prisma).
+vi.mock("@/app/sign-in/actions", () => ({
+  emailSignIn: vi.fn(),
+  googleSignIn: vi.fn(),
+}));
 // ResultsView reads the compare selection from the URL (#19).
 vi.mock(
   "next/navigation",
@@ -109,13 +115,11 @@ describe("ResultsView — listing cards (AC1)", () => {
     ).toBeTruthy();
   });
 
-  // Compare controls arrived with #19 (see CompareSelection.test.tsx).
-  it("does not render wishlist or report buttons that have no behavior yet", async () => {
+  // Compare controls arrived with #19 (see CompareSelection.test.tsx) and the
+  // report action with #22 (see ReportMatch.test.tsx).
+  it("does not render wishlist buttons that have no behavior yet", async () => {
     await renderReady(200);
     expect(screen.queryByRole("button", { name: /wishlist/i })).toBeNull();
-    expect(
-      screen.queryByRole("button", { name: /not what you searched for/i }),
-    ).toBeNull();
   });
 });
 
@@ -445,6 +449,135 @@ describe("ResultsView — sources and states (AC4)", () => {
       screen.getByRole("link", { name: "Start a search" }).getAttribute("href"),
     ).toBe("/");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("ResultsView — report a wrong match (#22)", () => {
+  it("US-2 AC4: every ranked card offers Not what you searched for?", async () => {
+    await renderReady(200);
+    const cards = within(
+      screen.getByRole("list", { name: "Ranked listings" }),
+    ).getAllByRole("article");
+    for (const c of cards) {
+      expect(
+        within(c).getByRole("button", { name: "Not what you searched for?" }),
+      ).toBeTruthy();
+    }
+  });
+
+  it("US-2 AC4: a signed-in report sends this search's query and budget with the card's listing", async () => {
+    polyfillDialog();
+    const fetchMock = stubSearch({ body: response });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        initialBudget={200}
+        signedIn
+        googleEnabled={false}
+      />,
+    );
+    await screen.findByRole("list", { name: "Ranked listings" });
+    const user = userEvent.setup();
+    await user.click(
+      within(card("AuraSound Q45 Wireless ANC Headphones")).getByRole(
+        "button",
+        { name: "Not what you searched for?" },
+      ),
+    );
+    await user.click(screen.getByRole("radio", { name: "Other" }));
+    await user.click(screen.getByRole("button", { name: "Submit report" }));
+
+    const [url, init] = fetchMock.mock.calls.at(-1) as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(url).toBe("/api/flags");
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      listing: { id: "aura-q45-amazon" },
+      query: "wireless headphones",
+      attributes: { budget: 200 },
+      reason: "OTHER",
+    });
+    // #16 contract: queries is the exact array this page sent to /api/search.
+    const searchInit = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
+    const searchBody = JSON.parse(String(searchInit.body)) as {
+      queries: string[];
+    };
+    expect(JSON.parse(String(init.body)).queries).toEqual(searchBody.queries);
+  });
+
+  it("US-8: report=<id> reopens the report dialog for that card once signed in", async () => {
+    polyfillDialog();
+    stubSearch({ body: response });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        signedIn
+        googleEnabled={false}
+        pendingReport="vellum-h7-target"
+      />,
+    );
+    const dialog = await screen.findByRole("dialog", {
+      name: "Report a wrong match",
+    });
+    expect(
+      within(dialog).getByText(
+        "Vellum H7 Noise Cancelling Headphones · Target",
+      ),
+    ).toBeTruthy();
+  });
+});
+
+describe("ResultsView — pending report and the budget (#22 review 1)", () => {
+  it("US-8: the sign-in return URL carries the budget on screen, so the reported card is in budget again", async () => {
+    polyfillDialog();
+    window.history.replaceState(
+      null,
+      "",
+      "/results?q=wireless+headphones&budget=100",
+    );
+    stubSearch({ body: response });
+    render(<ResultsView query="wireless headphones" initialBudget={100} />);
+    await screen.findByRole("list", { name: "Ranked listings" });
+    fireEvent.change(
+      screen.getByRole("spinbutton", { name: "Max budget in dollars" }),
+      {
+        target: { value: "250" },
+      },
+    );
+    await userEvent
+      .setup()
+      .click(
+        within(card("AuraSound Q45 Wireless ANC Headphones")).getByRole(
+          "button",
+          { name: "Not what you searched for?" },
+        ),
+      );
+    const callback = screen
+      .getByRole("dialog", { name: "Sign in to report this listing" })
+      .querySelector<HTMLInputElement>('input[name="callbackUrl"]')?.value;
+    expect(callback).toBe(
+      "/results?q=wireless+headphones&budget=250&report=aura-q45-amazon",
+    );
+  });
+
+  it("US-8: report= is dropped from the URL even when that listing is not among the ranked cards", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/results?q=wireless+headphones&budget=60&report=aura-q45-amazon",
+    );
+    stubSearch({ body: response });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        initialBudget={60}
+        signedIn
+        pendingReport="aura-q45-amazon"
+      />,
+    );
+    await screen.findByRole("list", { name: "Ranked listings" });
+    expect(window.location.search).toBe("?q=wireless+headphones&budget=60");
   });
 });
 

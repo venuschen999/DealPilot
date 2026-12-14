@@ -5,6 +5,7 @@ import { compareHref } from "@/lib/compare/compare-params";
 import { clampWeight } from "@/lib/ranking/presets";
 import { rankListings } from "@/lib/ranking/rank";
 import { DEFAULT_WEIGHTS, type Weights } from "@/lib/ranking/score";
+import { searchQueriesFor } from "@/lib/search/client";
 import type { SearchResponse } from "@/lib/search/response";
 import type { Listing } from "@/lib/sources/types";
 import { CompareButton, CompareToggle, CompareTray } from "./CompareControls";
@@ -12,6 +13,8 @@ import { ListingCard } from "./ListingCard";
 import { OverBudgetList } from "./OverBudgetList";
 import { PrioritiesPanel } from "./PrioritiesPanel";
 import { QuerySummary } from "./QuerySummary";
+import { ReportMatch } from "./ReportMatch";
+import { dropPendingReport } from "./pending-report";
 import { parseBudget } from "./results-params";
 import { SourceFailureNotice } from "./SourceFailureNotice";
 import { NoListings, NoQuery, SearchFailed, Searching } from "./StatusPanels";
@@ -27,6 +30,12 @@ type Props = {
   initialWeights?: Weights;
   // Signed in: show "Save as my default" (#21).
   canSaveWeights?: boolean;
+  // Who is looking, for the #22 report action. Read on the server (page.tsx);
+  // /api/flags re-checks the session, so this only picks which dialog to show.
+  signedIn?: boolean;
+  googleEnabled?: boolean;
+  // Listing id whose report was pending when the shopper left to sign in.
+  pendingReport?: string | null;
 };
 
 type Start = Omit<Props, "query">;
@@ -58,6 +67,9 @@ function RankedResults({
   initialBudget,
   initialWeights = DEFAULT_WEIGHTS,
   canSaveWeights = false,
+  signedIn = false,
+  googleEnabled = false,
+  pendingReport = null,
 }: Start & { query: string; data: SearchResponse }) {
   const [weights, setWeights] = useState<Weights>(initialWeights);
   const saveWeights = useSaveWeights(weights);
@@ -70,6 +82,21 @@ function RankedResults({
     [listings, weights, budget],
   );
   const prices = listings.map((l) => l.price);
+  // Once the results are here, the pending report has had its one chance to
+  // reopen (its card may be over budget); never reopen it on reload.
+  useEffect(() => {
+    if (pendingReport) dropPendingReport();
+  }, [pendingReport]);
+  // The search's own attributes for wrong-match reports: only the URL budget
+  // until #16 passes the extracted ones (the slider is a ranking preference).
+  // The same array useSearch sent to /api/search, so the report's search id
+  // matches it (#16 contract).
+  const searchQueries = useMemo(() => searchQueriesFor(query), [query]);
+  const attributes = useMemo(() => {
+    const a: Record<string, number> = {};
+    if (initialBudget !== undefined) a.budget = initialBudget;
+    return a;
+  }, [initialBudget]);
   const trayHeadingRef = useRef<HTMLHeadingElement>(null);
   const dealsHeadingRef = useRef<HTMLHeadingElement>(null);
   const compare = useCompare({ query, listings, weights, budget }, () =>
@@ -139,6 +166,18 @@ function RankedResults({
                       disabled={compare.full && !compare.isSelected(l.id)}
                       hintId={compare.hintId}
                       onToggle={() => compare.toggle(l.id)}
+                    />
+                  }
+                  report={
+                    <ReportMatch
+                      listing={l}
+                      query={query}
+                      queries={searchQueries}
+                      attributes={attributes}
+                      signedIn={signedIn}
+                      googleEnabled={googleEnabled}
+                      autoOpen={pendingReport === l.id}
+                      budget={budget}
                     />
                   }
                 />
