@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ScoredListing } from "@/lib/ranking/rank";
 import { type Listing, listingSchema } from "@/lib/sources/types";
@@ -30,32 +31,42 @@ export function useWishlist({
   scored,
   pendingSave,
 }: Options) {
+  // A refresh re-reads the header's wishlist count (DESIGN §2); client state
+  // here survives it.
+  const { refresh } = useRouter();
   const [saved, setSaved] = useState(initial);
   const [failed, setFailed] = useState<string | null>(null);
   const [signInFor, setSignInFor] = useState<ScoredListing | null>(null);
   const [banner, setBanner] = useState<SaveBanner>(null);
 
-  const save = useCallback(async (l: ScoredListing) => {
-    setFailed(null);
-    setSaved((s) => ({ ...s, [l.url]: "" })); // optimistic, id unknown yet
-    const res = await saveToWishlist(toListing(l), l.dealScore);
-    if (res.ok) {
-      setSaved((s) => ({ ...s, [l.url]: res.id }));
-      return true;
-    }
-    setSaved((s) => without(s, l.url));
-    if (res.reason === "signed-out") setSignInFor(l);
-    else setFailed(l.id);
-    return false;
-  }, []);
+  const save = useCallback(
+    async (l: ScoredListing) => {
+      setFailed(null);
+      setSaved((s) => ({ ...s, [l.url]: "" })); // optimistic, id unknown yet
+      const res = await saveToWishlist(toListing(l), l.dealScore);
+      if (res.ok) {
+        setSaved((s) => ({ ...s, [l.url]: res.id }));
+        refresh();
+        return true;
+      }
+      setSaved((s) => without(s, l.url));
+      if (res.reason === "signed-out") setSignInFor(l);
+      else setFailed(l.id);
+      return false;
+    },
+    [refresh],
+  );
 
-  const remove = useCallback(async (l: ScoredListing, id: string) => {
-    setFailed(null);
-    setSaved((s) => without(s, l.url));
-    if (await removeFromWishlist(id)) return;
-    setSaved((s) => ({ ...s, [l.url]: id }));
-    setFailed(l.id);
-  }, []);
+  const remove = useCallback(
+    async (l: ScoredListing, id: string) => {
+      setFailed(null);
+      setSaved((s) => without(s, l.url));
+      if (await removeFromWishlist(id)) return refresh();
+      setSaved((s) => ({ ...s, [l.url]: id }));
+      setFailed(l.id);
+    },
+    [refresh],
+  );
 
   const toggle = (l: ScoredListing) => {
     if (!signedIn) return setSignInFor(l);
