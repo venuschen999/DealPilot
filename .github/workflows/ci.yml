@@ -88,10 +88,29 @@ jobs:
     name: E2E (Playwright + axe)
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    services:
+      # Same throwaway database as the test job: the saved-weights spec signs in
+      # and saves through the real app route into it. Not secrets: the
+      # container is reachable only from this runner.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dealpilot
+          POSTGRES_PASSWORD: dealpilot
+          POSTGRES_DB: dealpilot_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dealpilot -d dealpilot_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
     env:
-      # Same throwaway-secret pattern as the test job. The suite runs as a guest
-      # and mocks POST /api/search in the browser with tests/fixtures/, so it
-      # needs no database, provider key or other secret.
+      # Read by next start and by the signed-in spec, which refuses anything
+      # but a local *_test database. POST /api/search stays mocked in the
+      # browser with tests/fixtures/, so no provider key or other secret.
+      DATABASE_URL: postgresql://dealpilot:dealpilot@localhost:5432/dealpilot_test
+      # Same throwaway-secret pattern as the test job.
       AUTH_SECRET: ci-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - uses: actions/checkout@v7
@@ -107,6 +126,8 @@ jobs:
       # Accepted: this job has no secrets and only contents: read.
       - name: Install Chromium for Playwright
         run: npx playwright install --with-deps chromium
+      - name: Apply Prisma migrations to the test database
+        run: npx prisma migrate deploy
       - name: Production build
         run: npm run build
       - name: Playwright E2E with axe (0 critical violations)
