@@ -39,6 +39,7 @@ function deps(overrides: Partial<SearchDeps> = {}): SearchDeps {
     limiter: createMemoryRateLimiter(),
     getUserId: async () => null,
     recordSearch: async () => {},
+    refreshSavedPrices: async () => {},
     now: () => new Date("2026-12-13T12:00:00Z"),
     ...overrides,
   };
@@ -269,6 +270,56 @@ describe("POST /api/search session lookup (#21 review)", () => {
       "session store down",
     );
     expect(recordSearch).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
+describe("POST /api/search wishlist prices (#20)", () => {
+  const refresher = () =>
+    vi.fn<SearchDeps["refreshSavedPrices"]>(async () => {});
+  const signedIn = { getUserId: async () => "user-1" };
+
+  it("US-7 AC2: a signed-in search refreshes current prices on that shopper's saved items", async () => {
+    const refreshSavedPrices = refresher();
+    const res = await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({ ...signedIn, refreshSavedPrices }),
+    );
+    const { listings } = await res.json();
+    expect(refreshSavedPrices).toHaveBeenCalledOnce();
+    const [userId, seen] = refreshSavedPrices.mock.calls[0];
+    expect(userId).toBe("user-1");
+    expect(seen.map((l) => l.url)).toEqual(
+      listings.map((l: { url: string }) => l.url),
+    );
+  });
+
+  it("US-7 AC3: a guest search touches no wishlist", async () => {
+    const refreshSavedPrices = refresher();
+    await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({ refreshSavedPrices }),
+    );
+    expect(refreshSavedPrices).not.toHaveBeenCalled();
+  });
+
+  it("#20: a failed price refresh never breaks search", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const res = await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({
+        ...signedIn,
+        refreshSavedPrices: async () => {
+          throw new Error("db down");
+        },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).listings).toHaveLength(6);
+    expect(warn).toHaveBeenCalledWith(
+      "wishlist price refresh failed",
+      "db down",
+    );
     warn.mockRestore();
   });
 });

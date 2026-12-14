@@ -1,4 +1,5 @@
 import { requireUserForApi } from "@/lib/auth/guards";
+import { readLimitedJson } from "@/lib/http/limited-json";
 import { createMatchFlag } from "@/lib/db/match-flags";
 import { searchHash } from "@/lib/search/query-hash";
 import { flagRequestSchema } from "./schema";
@@ -15,24 +16,14 @@ export async function POST(request: Request) {
   const user = await requireUserForApi();
   if (!user) return error("Sign in to report a listing", 401);
 
-  // Content-Length first so an oversized body is never read into memory; the
-  // byte count below is the backstop for a missing or wrong header.
-  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
-    return error("Report is too large", 413);
-  }
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
-    return error("Report is too large", 413);
+  const body = await readLimitedJson(request, MAX_BODY_BYTES);
+  if (!body.ok) {
+    return body.reason === "too-large"
+      ? error("Report is too large", 413)
+      : error("Invalid JSON body", 400);
   }
 
-  let json: unknown;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    return error("Invalid JSON body", 400);
-  }
-
-  const parsed = flagRequestSchema.safeParse(json);
+  const parsed = flagRequestSchema.safeParse(body.json);
   if (!parsed.success) return error("Invalid report", 400);
 
   const { listing, query, queries, attributes, reason, note } = parsed.data;

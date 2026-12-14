@@ -4,6 +4,7 @@
 // "Native History API"); jsdom has no App Router, so this reproduces that
 // sync: history writes notify subscribers, which re-read window.location.
 import { useMemo, useSyncExternalStore } from "react";
+import { vi } from "vitest";
 
 const EVENT = "test:locationchange";
 let installed = false;
@@ -36,4 +37,12 @@ export function useSearchParams(): URLSearchParams {
     () => "",
   );
   return useMemo(() => new URLSearchParams(search), [search]);
+}
+
+// useRouter stand-in: tests read `routerRefresh` to see that a page asked the
+// server for fresh data (e.g. the header's wishlist count, #20).
+export const routerRefresh = vi.fn();
+const router = { refresh: routerRefresh, push: vi.fn(), replace: vi.fn() };
+export function useRouter() {
+  return router;
 }

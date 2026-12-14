@@ -23,13 +23,17 @@ export function useSearch(
 ) {
   const [state, setState] = useState<SearchState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
+  // Keyed by content: a server re-render hands over an equal but new array,
+  // which must not start another search (#20 review). Queries never contain
+  // a newline (search-context.ts collapses whitespace).
+  const extraKey = extraQueries.join("\n");
 
   useEffect(() => {
     const controller = new AbortController();
     searchListings(query, {
       signal: controller.signal,
       recordHistory,
-      extraQueries,
+      extraQueries: extraKey === "" ? [] : extraKey.split("\n"),
     }).then(
       (result) =>
         setState(
@@ -40,7 +44,7 @@ export function useSearch(
       () => {}, // aborted: a newer search owns the state
     );
     return () => controller.abort();
-  }, [query, attempt, recordHistory, extraQueries]);
+  }, [query, attempt, recordHistory, extraKey]);
 
   const retry = () => {
     setState({ status: "loading" });

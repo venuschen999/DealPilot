@@ -25,6 +25,11 @@ import { PAGE } from "./styles";
 import { useSaveWeights } from "./save-weights";
 import { useCompareSelection } from "./use-compare-selection";
 import { useExplanations } from "./use-explanations";
+import { useWishlist } from "./use-wishlist";
+import { SaveButton } from "./SaveButton";
+import { SavedBanner } from "./SavedBanner";
+import { callbackWithPending } from "./pending-action";
+import { SignInDialog } from "@/components/SignInDialog";
 import { useSearch } from "./use-search";
 
 type Props = {
@@ -40,11 +45,18 @@ type Props = {
   googleEnabled?: boolean;
   // Listing id whose report was pending when the shopper left to sign in.
   pendingReport?: string | null;
+  // #20: this user's saved listing URLs (url → item id), the save that was
+  // pending through sign-in, and the email for the confirmation banner.
+  savedItems?: Record<string, string>;
+  pendingSave?: string | null;
+  userEmail?: string | null;
   // #16: the Search page's other generated queries and edited attributes.
   context?: SearchContext;
 };
 
 type Start = Omit<Props, "query">;
+
+const NO_SAVED_ITEMS: Record<string, string> = {};
 
 export function ResultsView({ query, ...start }: Props) {
   if (!query) return <NoQuery />;
@@ -81,6 +93,9 @@ function RankedResults({
   googleEnabled = false,
   pendingReport = null,
   context = EMPTY_CONTEXT,
+  savedItems = NO_SAVED_ITEMS,
+  pendingSave = null,
+  userEmail = null,
 }: Start & { query: string; data: SearchResponse }) {
   const [weights, setWeights] = useState<Weights>(initialWeights);
   const saveWeights = useSaveWeights(weights);
@@ -94,6 +109,16 @@ function RankedResults({
   );
   const prices = listings.map((l) => l.price);
   const whyFor = useWhyThisRank(listings, ranked, weights, budget);
+  const scored = useMemo(
+    () => [...ranked, ...overBudget],
+    [ranked, overBudget],
+  );
+  const wishlist = useWishlist({
+    signedIn,
+    initial: savedItems,
+    scored,
+    pendingSave,
+  });
   // Once the results are here, the pending report has had its one chance to
   // reopen (its card may be over budget); never reopen it on reload.
   useEffect(() => {
@@ -167,6 +192,13 @@ function RankedResults({
             />
           </div>
           <SourceFailureNotice sources={failedSources} />
+          {wishlist.banner && (
+            <SavedBanner
+              banner={wishlist.banner}
+              email={userEmail}
+              onDismiss={wishlist.dismissBanner}
+            />
+          )}
           <ol aria-label="Ranked listings" className="mt-4 flex flex-col gap-4">
             {/* Off-screen cards skip layout and paint on each re-rank (PRD: ≤ 100 ms
                 after a slider change); "auto" remembers each card's real height. */}
@@ -179,13 +211,21 @@ function RankedResults({
                   listing={l}
                   why={whyFor(l)}
                   actions={
-                    <CompareToggle
-                      title={l.title}
-                      selected={compare.isSelected(l.id)}
-                      disabled={compare.full && !compare.isSelected(l.id)}
-                      hintId={compare.hintId}
-                      onToggle={() => compare.toggle(l.id)}
-                    />
+                    <>
+                      <CompareToggle
+                        title={l.title}
+                        selected={compare.isSelected(l.id)}
+                        disabled={compare.full && !compare.isSelected(l.id)}
+                        hintId={compare.hintId}
+                        onToggle={() => compare.toggle(l.id)}
+                      />
+                      <SaveButton
+                        title={l.title}
+                        saved={wishlist.isSaved(l)}
+                        failed={wishlist.failedId === l.id}
+                        onToggle={() => wishlist.toggle(l)}
+                      />
+                    </>
                   }
                   report={
                     <ReportMatch
@@ -211,6 +251,19 @@ function RankedResults({
           </p>
         </section>
       </div>
+      {wishlist.signInFor && (
+        <SignInDialog
+          title={`Sign in to save ${wishlist.signInFor.title} to your wishlist`}
+          reason="Your wishlist keeps products and their store links in one place."
+          callbackUrl={callbackWithPending(
+            "save",
+            wishlist.signInFor.id,
+            budget,
+          )}
+          googleEnabled={googleEnabled}
+          onClose={wishlist.closeSignIn}
+        />
+      )}
       {compare.items.length > 0 && (
         <CompareTray
           items={compare.items}

@@ -3,8 +3,11 @@ import { Suspense } from "react";
 import { signOutAction } from "@/app/actions/auth";
 import { getSession } from "@/lib/auth/session";
 import { initialsFor } from "@/lib/auth/initials";
-import { HeartIcon, LogoMark, ShieldIcon } from "./icons";
+import { prisma } from "@/lib/db/prisma";
+import { countItems } from "@/lib/db/wishlist";
+import { LogoMark, ShieldIcon } from "./icons";
 import { NavLinks } from "./NavLinks";
+import { WishlistNavLink } from "./WishlistNavLink";
 
 export function Header() {
   return (
@@ -50,13 +53,7 @@ async function AccountNav() {
 
   return (
     <>
-      <Link
-        href="/wishlist"
-        className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-4 text-[15px] font-medium text-ink-3 hover:text-ink"
-      >
-        <HeartIcon className="size-4 text-heart" />
-        Wishlist
-      </Link>
+      <WishlistNavLink count={await wishlistCount(user.id)} />
       {user.role === "ADMIN" && (
         <Link
           href="/admin"
@@ -83,4 +80,18 @@ async function AccountNav() {
       </form>
     </>
   );
+}
+
+// The header is on every page, so a database hiccup drops the number instead
+// of breaking the page.
+async function wishlistCount(userId: string): Promise<number | null> {
+  try {
+    return await countItems(prisma, userId);
+  } catch (err) {
+    console.warn(
+      "wishlist count failed",
+      err instanceof Error ? err.message : err,
+    );
+    return null;
+  }
 }

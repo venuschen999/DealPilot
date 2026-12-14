@@ -7,7 +7,7 @@ import {
   type SearchCacheStore,
   searchListings,
 } from "@/lib/search/search-listings";
-import type { ProductSource } from "@/lib/sources/types";
+import type { Listing, ProductSource } from "@/lib/sources/types";
 import { searchRequestSchema } from "./schema";
 
 export type SearchDeps = {
@@ -18,6 +18,11 @@ export type SearchDeps = {
   getUserId: () => Promise<string | null>;
   // Adds or moves the query to the top of the user's last 10 (#21).
   recordSearch: (userId: string, query: string) => Promise<void>;
+  // Updates the current price on this user's saved items with these URLs (#20).
+  refreshSavedPrices: (
+    userId: string,
+    listings: readonly Pick<Listing, "url" | "price">[],
+  ) => Promise<void>;
   now: () => Date;
 };
 
@@ -59,6 +64,7 @@ export async function handleSearch(
   if (userId && parsed.data.recordHistory) {
     await recordHistory(deps, userId, parsed.data.queries[0]);
   }
+  if (userId) await refreshPrices(deps, userId, result.listings);
   return Response.json(result);
 }
 
@@ -70,6 +76,23 @@ async function sessionUser(deps: SearchDeps): Promise<string | null> {
   } catch (e) {
     console.warn("session lookup failed", e instanceof Error ? e.message : e);
     return null;
+  }
+}
+
+// Fresh prices for the wishlist are a bonus: a failed write is logged and
+// the shopper still gets their results.
+async function refreshPrices(
+  deps: SearchDeps,
+  userId: string,
+  listings: readonly Listing[],
+) {
+  try {
+    await deps.refreshSavedPrices(userId, listings);
+  } catch (e) {
+    console.warn(
+      "wishlist price refresh failed",
+      e instanceof Error ? e.message : e,
+    );
   }
 }
 

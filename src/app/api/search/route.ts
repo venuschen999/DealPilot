@@ -1,6 +1,7 @@
 import { sessionUserId } from "@/lib/auth/api-session";
 import { prisma } from "@/lib/db/prisma";
 import { recordSearch } from "@/lib/db/search-history";
+import { refreshPrices } from "@/lib/db/wishlist";
 import {
   createPrismaRateLimiter,
   createPrismaSearchCache,
@@ -16,6 +17,9 @@ export async function POST(request: Request) {
     getUserId: sessionUserId,
     recordSearch: (userId, query) =>
       recordSearch(prisma, userId, { query, now: new Date() }),
+    refreshSavedPrices: async (userId, listings) => {
+      await refreshPrices(prisma, userId, listings);
+    },
     now: () => new Date(),
   });
 }
