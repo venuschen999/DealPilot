@@ -27,9 +27,21 @@ export function replay(...replies: Reply[]) {
   return { client, fetch };
 }
 
+// The request fields tests read; content is a string or an array of blocks.
+export type SentBody = {
+  model: string;
+  system: unknown;
+  output_config: unknown;
+  messages: {
+    role: string;
+    content:
+      string | ({ type: string; text?: string } & Record<string, unknown>)[];
+  }[];
+};
+
 export function sentBody(
   fetch: ReturnType<typeof replay>["fetch"],
   call = 0,
-): Record<string, unknown> {
+): SentBody {
   return JSON.parse(String(fetch.mock.calls[call][1]?.body));
 }
