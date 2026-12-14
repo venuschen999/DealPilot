@@ -319,3 +319,16 @@ describe("/compare table (#19 AC2 / US-5 AC2)", () => {
     expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
   });
 });
+
+describe("/compare and search history (#21)", () => {
+  it("#21 AC2: re-running the search on load never asks to record history", async () => {
+    const fetchMock = stubSearch();
+    renderCompare("aura-q45-amazon,vellum-h7-target");
+    await table();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const init = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toEqual({
+      queries: ["wireless headphones"],
+    });
+  });
+});

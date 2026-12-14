@@ -38,6 +38,7 @@ function deps(overrides: Partial<SearchDeps> = {}): SearchDeps {
     cache: memoryCache(),
     limiter: createMemoryRateLimiter(),
     getUserId: async () => null,
+    recordSearch: async () => {},
     now: () => new Date("2026-12-13T12:00:00Z"),
     ...overrides,
   };
@@ -166,5 +167,82 @@ describe("configuredSources", () => {
     expect(
       configuredSources({ SERPAPI_API_KEY: "k" }).map((s) => s.id),
     ).toEqual(["google-shopping"]);
+  });
+});
+
+describe("POST /api/search history (#21)", () => {
+  const recorder = () => vi.fn<SearchDeps["recordSearch"]>(async () => {});
+  const signedIn = { getUserId: async () => "user-1" };
+
+  it("#21 AC2: a signed-in Results search (recordHistory) records the query once", async () => {
+    const recordSearch = recorder();
+    const res = await handleSearch(
+      post({ queries: ["  wireless   headphones "], recordHistory: true }),
+      deps({ ...signedIn, recordSearch }),
+    );
+    expect(res.status).toBe(200);
+    expect(recordSearch).toHaveBeenCalledExactlyOnceWith(
+      "user-1",
+      "wireless headphones",
+    );
+  });
+
+  it("#21 AC2: a cached search is still a search and records it", async () => {
+    const recordSearch = recorder();
+    const d = deps({ ...signedIn, recordSearch });
+    await handleSearch(post({ queries: ["headphones"], recordHistory: true }), d);
+    const res = await handleSearch(
+      post({ queries: ["headphones"], recordHistory: true }),
+      d,
+    );
+    expect((await res.json()).cached).toBe(true);
+    expect(recordSearch).toHaveBeenCalledTimes(2);
+  });
+
+  it("#21 AC2: Compare's re-run (no recordHistory) and guests record nothing", async () => {
+    const recordSearch = recorder();
+    await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({ ...signedIn, recordSearch }),
+    );
+    await handleSearch(
+      post({ queries: ["headphones"], recordHistory: true }),
+      deps({ recordSearch }),
+    );
+    expect(recordSearch).not.toHaveBeenCalled();
+  });
+
+  it("#21 AC2: rejected searches (400, 429) record nothing", async () => {
+    const recordSearch = recorder();
+    const full: RateLimiter = {
+      hit: async () => ({ allowed: false, retryAfterSeconds: 60 }),
+    };
+    const r1 = await handleSearch(
+      post({ queries: [], recordHistory: true }),
+      deps({ ...signedIn, recordSearch }),
+    );
+    const r2 = await handleSearch(
+      post({ queries: ["headphones"], recordHistory: true }),
+      deps({ ...signedIn, recordSearch, limiter: full }),
+    );
+    expect([r1.status, r2.status]).toEqual([400, 429]);
+    expect(recordSearch).not.toHaveBeenCalled();
+  });
+
+  it("#21 AC2: a failed history write never fails the search or logs the query", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const res = await handleSearch(
+      post({ queries: ["secret gift idea"], recordHistory: true }),
+      deps({
+        ...signedIn,
+        recordSearch: async () => {
+          throw new Error("db down");
+        },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(warn).toHaveBeenCalledWith("search history write failed", "db down");
+    expect(JSON.stringify(warn.mock.calls)).not.toContain("secret gift idea");
+    warn.mockRestore();
   });
 });
