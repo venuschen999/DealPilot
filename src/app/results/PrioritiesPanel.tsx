@@ -27,11 +27,15 @@ const SLIDERS = [
 const FOCUS =
   "focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary";
 
+type SaveProps = { save: () => void; saving: boolean; message: string };
+
 type Props = {
   weights: Weights;
   onWeight: (key: keyof Weights, value: number) => void;
   onPreset: (weights: Weights) => void;
   budget: BudgetProps;
+  // Signed-in shoppers only (#21); guests get no save control.
+  save?: SaveProps;
 };
 
 export function PrioritiesPanel({
@@ -39,6 +43,7 @@ export function PrioritiesPanel({
   onWeight,
   onPreset,
   budget,
+  save,
 }: Props) {
   const shares = weightShares(weights);
   const pressed = activePresetId(weights);
@@ -96,6 +101,7 @@ export function PrioritiesPanel({
           All weights are 0: listings are ordered by price, then reviews.
         </p>
       )}
+      {save && <SaveDefault {...save} />}
 
       <BudgetControl {...budget} />
     </aside>
@@ -138,6 +144,25 @@ function WeightSlider({
       />
       <p id={`${id}-hint`} className="text-sm text-muted">
         {hint}
+      </p>
+    </div>
+  );
+}
+
+// US-4 AC3: one explicit save; slider moves never call the network (AC1).
+function SaveDefault({ save, saving, message }: SaveProps) {
+  return (
+    <div className="mt-4">
+      <button
+        type="button"
+        onClick={save}
+        disabled={saving}
+        className={`min-h-11 w-full rounded-control border border-border-strong bg-surface px-4 text-sm font-semibold text-ink hover:border-ink-3 disabled:opacity-60 ${FOCUS}`}
+      >
+        Save as my default
+      </button>
+      <p role="status" className="mt-2 min-h-5 text-sm text-muted">
+        {message}
       </p>
     </div>
   );
