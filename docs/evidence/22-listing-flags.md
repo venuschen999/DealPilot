@@ -287,3 +287,62 @@ How each finding was handled:
 - **#16:** full extracted search attributes and the generated `queries`. PR stays Draft with "Refs #22".
 - **#24:** must apply overrides with `searchHash(queries)`.
 - **Deferred from review:** duplicate-report race (needs a partial unique index) and a per-user report rate limit.
+
+## 11. Sync with `main` after #21, #26 and #41 (2026-12-14 UTC)
+
+- CI on `2120149` (the previous head): **success** (run `49191544203`). Claude PR review: skipped, because the PR is a draft.
+- `origin/main` @ `c40c22c` merged in with a normal merge (`07a6483`). Conflicts and resolutions:
+  - `ResultsView.tsx`: one `Props` type with #21's `initialWeights` / `canSaveWeights` and #22's `signedIn` / `googleEnabled` / `pendingReport`. `useSearch(query, { recordHistory: true })` is kept.
+  - `page.tsx`: #21's `sessionUserId()` and saved weights. `signedIn` is now `userId !== null`, which drops #22's second session read.
+  - `results-params`: returns both `weights` and `report`.
+  - `ResultsView.test`: both new describe blocks.
+  - `SaveWeights.test`: mocks the sign-in actions.
+  - Rubric: union of rows.
+- **Bug found and fixed (`ea5b57d`):** #22's `match-flags.test.ts` cleanup deleted every `@example.test` user. With #21's DB tests running in parallel on the same database, the cascade wiped their history rows, and 4 #21 tests failed under coverage (each passed alone). The cleanup now deletes only this file's users.
+- **Gates:**
+  - lint 0; format clean; typecheck 0; `npm audit --audit-level=high` exit 0 (3 moderate, from Stryker, on `main`).
+  - `npm test` (no DB): 565 passed, 17 skipped.
+  - `npm run test:coverage` on the local `dealpilot_test` `postgres:16` (`migrate deploy`, including #21's migration): **582/582**, 98.01% statements. The DB files run together twice more: 30/30 each.
+  - `npm run build` (`07a6483`): exit 0.
+- **Browser regression** (production build, same fixture preload, real Auth.js and DB, 1440 px):
+  - guest report → magic link → report reopens → 201, `queryHash` = `searchHash(["wireless headphones"])`;
+  - "Lowest price" → Save as my default → 200, `defaultWeights` saved as 70/20/10, and the preset starts pressed after a reload;
+  - 2 compare toggles → `/compare?…&w=70-20-10` → "Compare 2 products";
+  - Results sent `recordHistory: true`, Compare did not; 1 history row.
+  - Screenshot: `22/sync-21-results-report-save-compare-1440.png`.
+
+## 12. #16 handoff: what Results must pass for reporting
+
+Today every report sends the shopper's `q` as both the search text and the search id input, plus `{ budget }`. When #16 adds extraction and generated queries, it must give Results these two things, and Results must forward them to `POST /api/flags`.
+
+#### 1. The search queries (the id #24 relies on)
+
+| Step                        | Today                                                                                                                                                                                | After #16                                                                                            |
+| --------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- |
+| Results calls `/api/search` | `{ queries: [q] }` ([`src/lib/search/client.ts:25-27`](../../src/lib/search/client.ts), from `useSearch(query, …)` in [`ResultsView.tsx:48`](../../src/app/results/ResultsView.tsx)) | `{ queries: generated }` (1–3, [`src/app/api/search/schema.ts`](../../src/app/api/search/schema.ts)) |
+| `/api/flags` body           | `query: q` ([`schema.ts:27-30`](../../src/app/api/flags/schema.ts): whitespace collapsed, 1–200 chars)                                                                               | must also carry **the same `queries` array** that was sent to `/api/search`                          |
+| Stored id                   | `MatchFlag.queryHash = searchHash([query])` ([`route.ts:45`](../../src/app/api/flags/route.ts))                                                                                      | `searchHash(queries)`                                                                                |
+
+**How `searchHash` is derived** ([`src/lib/search/query-hash.ts`](../../src/lib/search/query-hash.ts)):
+
+- each query: `trim` → collapse whitespace → lowercase;
+- then dedupe and sort;
+- then `sha256(JSON.stringify({ queries }))`.
+
+It is the same canonical list as #14's cache key `queryHash(queries, sourceIds)`, but without sources, so it survives source toggles. Example: `searchHash(["wireless headphones"])` = `cb824d4a…703b9`, pinned in `query-hash.test.ts`.
+
+**Guard:** the route test "stores searchHash of the exact queries the Results client sent to /api/search" ([`route.test.ts`](../../src/app/api/flags/route.test.ts)) captures the real client body. It goes red if the client starts sending more than `[q]` while `/api/flags` still hashes `[query]`.
+
+#### 2. The extracted attributes
+
+- Results builds `attributes` in [`ResultsView.tsx:89-95`](../../src/app/results/ResultsView.tsx): only `{ budget }` from the URL. The slider budget is deliberately excluded, because it is a ranking preference, not part of the search.
+- It flows through `ReportMatch` → `ReportDialog` (`attributes` prop, [`ReportDialog.tsx:27`](../../src/app/results/ReportDialog.tsx)) → `reportListing` → `POST /api/flags` → `MatchFlag.attributes`.
+- #16 should pass the reviewed attributes from US-1 AC3: category, brand, color, size, features, budget. They are what the shopper confirmed, not raw model output.
+- The schema accepts at most 20 keys; each value must be a string (≤ 200), a finite number or a boolean ([`schema.ts:15-36`](../../src/app/api/flags/schema.ts)).
+
+#### Open contract decisions (none decided here)
+
+1. **`features` is a list, but the schema has no array type.** Either #16 joins features into one string, or `attributeValue` gains `z.array(z.string().max(200)).max(20)`. That is a small #22 schema change, with a test, when #16 lands. #24's side-by-side view should agree on whichever shape is chosen.
+2. **`/api/flags` request shape.** Proposal: add `queries` (1–3, same Zod bounds as `/api/search`) and hash that. Keep `query` as the shopper's own text for display, because #24 shows "search vs. returned listing". Either #16 or a #22 follow-up makes the change; until then `[query]` is correct.
+3. **How Results receives queries and attributes.** Either URL params (shareable, but #21's `w=`, #19's `ids=` and #22's `report=` already live there, and the guest sign-in callback must carry them back) or a server-side lookup. The pending-report callback ([`pending-report.ts`](../../src/app/results/pending-report.ts)) keeps every existing param, so URL params would survive sign-in unchanged.
+4. **#21 history** records `queries[0]` ([`src/app/api/search/handler.ts:55-56`](../../src/app/api/search/handler.ts)). With generated queries, that should become the shopper's own text (a #21 follow-up). The flag's `query` field needs the same value.
