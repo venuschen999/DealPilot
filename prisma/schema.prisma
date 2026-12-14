@@ -1,5 +1,4 @@
-// Schema source of truth: docs/architecture.md. Tables are added with the
-// feature that needs them; this migration covers sign-in (US-8) only.
+// Schema source of truth: docs/architecture.md.
 
 generator client {
   provider = "prisma-client-js"
@@ -16,18 +15,21 @@ enum Role {
 }
 
 model User {
-  id             String    @id @default(cuid())
-  email          String    @unique
+  id             String          @id @default(cuid())
+  email          String          @unique
   // Auth.js adapter fields
   emailVerified  DateTime?
   name           String?
   image          String?
-  role           Role      @default(SHOPPER)
+  role           Role            @default(SHOPPER)
   defaultWeights Json? // { price, quality, popularity }
-  createdAt      DateTime  @default(now())
-  updatedAt      DateTime  @updatedAt
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
   accounts       Account[]
   sessions       Session[]
+  wishlist       WishlistItem[]
+  searches       SearchHistory[]
+  flags          MatchFlag[]
 }
 
 // Standard Auth.js Prisma adapter models below.
@@ -66,4 +68,122 @@ model VerificationToken {
   expires    DateTime
 
   @@id([identifier, token])
+}
+
+// Application tables (#13). Listings themselves are not stored, only
+// snapshots in wishlist items, flags and cached search payloads.
+
+enum Platform {
+  AMAZON
+  EBAY
+  WALMART
+  BEST_BUY
+  TARGET
+  OTHER
+}
+
+enum FlagStatus {
+  OPEN
+  RESOLVED
+}
+
+enum FlagReason {
+  DIFFERENT_PRODUCT
+  WRONG_COLOR_OR_SIZE
+  WRONG_PRICE
+  OTHER
+}
+
+enum Resolution {
+  RELABEL_SIMILAR
+  REMOVE_FROM_SEARCH
+  BLOCK_EVERYWHERE
+  DISMISSED
+}
+
+model WishlistItem {
+  id          String   @id @default(cuid())
+  userId      String
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  platform    Platform
+  url         String
+  title       String
+  imageUrl    String?
+  priceAtSave Decimal  @db.Decimal(10, 2)
+  priceNow    Decimal? @db.Decimal(10, 2)
+  snapshot    Json // normalized Listing at save time
+  savedAt     DateTime @default(now())
+
+  @@unique([userId, url])
+}
+
+model SearchHistory {
+  id         String   @id @default(cuid())
+  userId     String
+  user       User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  query      String
+  attributes Json
+  createdAt  DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model SearchCache {
+  queryHash String   @id
+  payload   Json // Listing[]
+  expiresAt DateTime
+
+  @@index([expiresAt])
+}
+
+model SourceConfig {
+  platform  Platform @id
+  enabled   Boolean  @default(true)
+  updatedBy String?
+  updatedAt DateTime @updatedAt
+}
+
+model ApiUsage {
+  id         String   @id @default(cuid())
+  source     String
+  date       DateTime @db.Date
+  calls      Int      @default(0)
+  estCostUsd Decimal  @default(0) @db.Decimal(10, 4)
+
+  @@unique([source, date])
+}
+
+model MatchFlag {
+  id         String      @id @default(cuid())
+  userId     String
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  listingUrl String
+  listing    Json // listing snapshot as shown to the shopper
+  query      String
+  queryHash  String // the search the listing appeared in
+  attributes Json // attributes extracted from that search
+  reason     FlagReason
+  note       String?
+  status     FlagStatus  @default(OPEN)
+  resolution Resolution?
+  adminNote  String?
+  resolvedBy String?
+  resolvedAt DateTime?
+  createdAt  DateTime    @default(now())
+
+  @@index([status, createdAt])
+  @@index([listingUrl])
+}
+
+model ListingOverride {
+  id         String     @id @default(cuid())
+  listingUrl String
+  // null = applies to every search. PostgreSQL treats NULLs as distinct, so
+  // the unique constraint does not stop duplicate null rows: upsert in code.
+  queryHash  String?
+  action     Resolution // never DISMISSED
+  createdBy  String
+  createdAt  DateTime   @default(now())
+
+  @@unique([listingUrl, queryHash])
 }

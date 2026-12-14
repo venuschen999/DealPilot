@@ -201,6 +201,18 @@ describe("dealScore", () => {
           }
   });
 
+  it("US-3 AC1 R5: an exact .5 rounds up even when float error lands just below it", () => {
+    // Found by the scale-invariance property: 100 × 0.6 × 546 / 560 is exactly
+    // 58.5 but computes as 58.49999999999999. Both weight sets are 97.5/2.5/0 %.
+    const factors = { price: 1 - 100 / 250, quality: 0, popularity: 0 };
+    expect(dealScore(factors, { price: 78, quality: 2, popularity: 0 })).toBe(
+      59,
+    );
+    expect(dealScore(factors, { price: 546, quality: 14, popularity: 0 })).toBe(
+      59,
+    );
+  });
+
   it("Ranking R6: default weights are Price 30, Quality 45, Popularity 25", () => {
     expect(DEFAULT_WEIGHTS).toEqual({ price: 30, quality: 45, popularity: 25 });
   });
