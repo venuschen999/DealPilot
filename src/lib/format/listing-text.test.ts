@@ -6,7 +6,7 @@ import {
   ratingText,
   returnsText,
   shippingText,
-} from "./format";
+} from "./listing-text";
 
 describe("formatPrice", () => {
   it("US-2 AC1: shows dollars with 2 decimals and thousands separators", () => {

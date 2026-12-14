@@ -13,7 +13,7 @@ import { selectForCompare } from "@/lib/compare/select";
 import { weightShares } from "@/lib/ranking/presets";
 import type { Weights } from "@/lib/ranking/score";
 import type { Listing } from "@/lib/sources/types";
-import { formatPrice } from "../results/format";
+import { formatPrice } from "@/lib/format/listing-text";
 import { SearchFailed } from "../results/StatusPanels";
 import { PAGE } from "../results/styles";
 import { useSearch } from "../results/use-search";

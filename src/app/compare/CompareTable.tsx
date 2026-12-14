@@ -2,7 +2,11 @@ import type { ReactNode } from "react";
 import { ExternalIcon, StarIcon } from "@/components/icons";
 import { type Better, bestIndexes } from "@/lib/compare/best-values";
 import type { CompareColumn } from "@/lib/compare/select";
-import { formatPrice, platformLabel, shippingText } from "../results/format";
+import {
+  formatPrice,
+  platformLabel,
+  shippingText,
+} from "@/lib/format/listing-text";
 
 type Row = {
   label: string;

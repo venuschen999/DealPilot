@@ -7,7 +7,7 @@ import { ModalDialog } from "@/components/ModalDialog";
 import type { FlagAttributes } from "@/app/api/flags/schema";
 import { reportListing, type ReportError } from "@/lib/flags/client";
 import type { Listing } from "@/lib/sources/types";
-import { platformLabel } from "./format";
+import { platformLabel } from "@/lib/format/listing-text";
 
 const REASONS: { value: FlagReason; label: string }[] = [
   { value: "DIFFERENT_PRODUCT", label: "Different product" },

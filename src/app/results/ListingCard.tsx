@@ -11,7 +11,7 @@ import {
   ratingText,
   returnsText,
   shippingText,
-} from "./format";
+} from "@/lib/format/listing-text";
 
 // Presentational only: rank, badge, score and factors come from rankListings.
 // The compare toggle (#19) arrives through `actions`; wishlist (#20) joins
