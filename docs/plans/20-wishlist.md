@@ -53,7 +53,7 @@ Then a browser check at 390 px and 1440 px (the local DB holds a signed-in sessi
 
 - [x] Each AC has tests named `US-7 AC…` / `#20 AC…`
 - [x] `npm run lint && npm run format:check && npm run typecheck && npm test` pass, plus coverage with the test DB (873 tests, 98.3% lines)
-- [ ] Browser check at 390 px and 1440 px
+- [ ] Browser check at 390 px and 1440 px: **not done** (see below)
 - [ ] Follow-up issues opened
 - [x] Findings section added
 
@@ -71,3 +71,7 @@ Independent review (feature-reviewer agent) of the branch at `9d2f27d`:
 5. **Low, fixed.** The DELETE `:id` is now checked with `itemIdSchema` (Zod), as CLAUDE.md requires.
 
 Still accepted: every visit to an empty wishlist re-runs the last search once. The 30-minute cache serves it when it is fresh, and it counts toward the rate limit.
+
+### Browser check not done
+
+The local dev server returns 500 on every page: "Cannot find module …/@tailwindcss/turbopack/dist/index.js". The package was partly installed (`dist/index.mjs` was missing). `npm ci` restored it, but a restarted server still fails, probably because of a stale Turbopack cache in `.next/dev`. Clearing that cache was not permitted from the session. Layout and copy are covered by the RTL tests. Check `/wishlist` (rows, empty state, top picks) and the header count at 390 px and 1440 px on the Vercel preview before merging, or locally after `rm -rf .next/dev`.
