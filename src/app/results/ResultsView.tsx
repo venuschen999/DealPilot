@@ -16,24 +16,28 @@ import { parseBudget } from "./results-params";
 import { SourceFailureNotice } from "./SourceFailureNotice";
 import { NoListings, NoQuery, SearchFailed, Searching } from "./StatusPanels";
 import { PAGE } from "./styles";
+import { useSaveWeights } from "./save-weights";
 import { useCompareSelection } from "./use-compare-selection";
 import { useSearch } from "./use-search";
 
-type Props = { query: string | null; initialBudget?: number };
+type Props = {
+  query: string | null;
+  initialBudget?: number;
+  // URL w=, else the shopper's saved defaults, else 30/45/25 (#21; page.tsx).
+  initialWeights?: Weights;
+  // Signed in: show "Save as my default" (#21).
+  canSaveWeights?: boolean;
+};
 
-export function ResultsView({ query, initialBudget }: Props) {
+type Start = Omit<Props, "query">;
+
+export function ResultsView({ query, ...start }: Props) {
   if (!query) return <NoQuery />;
-  return <SearchResults query={query} initialBudget={initialBudget} />;
+  return <SearchResults query={query} {...start} />;
 }
 
-function SearchResults({
-  query,
-  initialBudget,
-}: {
-  query: string;
-  initialBudget?: number;
-}) {
-  const { state, retry } = useSearch(query);
+function SearchResults({ query, ...start }: Start & { query: string }) {
+  const { state, retry } = useSearch(query, { recordHistory: true });
   if (state.status === "loading") return <Searching query={query} />;
   if (state.status === "error") {
     return <SearchFailed error={state.error} onRetry={retry} />;
@@ -43,13 +47,7 @@ function SearchResults({
       <NoListings query={query} failedSources={state.data.failedSources} />
     );
   }
-  return (
-    <RankedResults
-      query={query}
-      data={state.data}
-      initialBudget={initialBudget}
-    />
-  );
+  return <RankedResults query={query} data={state.data} {...start} />;
 }
 
 // Weights and budget are local state; every change re-ranks in memory with the
@@ -58,12 +56,11 @@ function RankedResults({
   query,
   data: { listings, failedSources },
   initialBudget,
-}: {
-  query: string;
-  data: SearchResponse;
-  initialBudget?: number;
-}) {
-  const [weights, setWeights] = useState<Weights>(DEFAULT_WEIGHTS);
+  initialWeights = DEFAULT_WEIGHTS,
+  canSaveWeights = false,
+}: Start & { query: string; data: SearchResponse }) {
+  const [weights, setWeights] = useState<Weights>(initialWeights);
+  const saveWeights = useSaveWeights(weights);
   const [budgetText, setBudgetText] = useState(
     initialBudget === undefined ? "" : String(initialBudget),
   );
@@ -89,6 +86,7 @@ function RankedResults({
           onWeight={(key, value) =>
             setWeights((w) => ({ ...w, [key]: clampWeight(value) }))
           }
+          save={canSaveWeights ? saveWeights : undefined}
           budget={{
             text: budgetText,
             value: budget,
