@@ -1,0 +1,41 @@
+
+Running 1 test using 1 worker
+
+[axe] desktop-1440 results-report-dialog: no violations
+  ✘  1 [desktop-1440] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags (1.4s)
+
+
+  1) [desktop-1440] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags 
+
+    Error: expect(received).toMatchObject(expected)
+
+    - Expected  - 1
+    + Received  + 1
+
+    @@ -19,11 +19,11 @@
+          "storeName": "Target",
+          "title": "Vellum H7 Noise Cancelling Headphones",
+          "url": "https://www.target.com/p/fixture-vellum-h7",
+        },
+        "listingUrl": "https://www.target.com/p/fixture-vellum-h7",
+    -   "note": "This is the on-ear H7 Lite, not the over-ear H7.",
+    +   "note": null,
+        "query": "wireless headphones",
+        "queryHash": "cb824d4a97e59b3245f646cf7a6992a99d49c1851caaf441794aa96cea3703b9",
+        "reason": "WRONG_COLOR_OR_SIZE",
+        "resolution": null,
+        "status": "OPEN",
+
+      115 |     const rows = await db.matchFlag.findMany({ where: { userId: user.id } });
+      116 |     expect(rows).toHaveLength(1);
+    > 117 |     expect(rows[0]).toMatchObject({
+          |                     ^
+      118 |       userId: user.id,
+      119 |       listingUrl: expectedListing.url,
+      120 |       listing: JSON.parse(JSON.stringify(expectedListing)),
+        at <repo>/e2e/report-match.spec.ts:117:21
+
+    Error Context: test-results/report-match-US-2-AC4-22-r-7df1a-card-through-POST-api-flags-desktop-1440/error-context.md
+
+  1 failed
+    [desktop-1440] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags 

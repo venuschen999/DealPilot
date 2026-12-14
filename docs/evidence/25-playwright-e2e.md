@@ -214,6 +214,71 @@ It still has `contents: read`, `pull_request` only, no secrets, and no gate chan
 - Sign in → save → wishlist and the Wishlist empty state: blocked on #20.
 - axe on `/`, `/sign-in`, `/wishlist`, the sign-in dialog and `/admin`.
 
+## 13. Update 2026-12-14: wrong-match report flow after PR #36 merged
+
+**Sync.**
+
+- PR #36 (#22) is merged into `main` as `32b262e`.
+- `git merge origin/main` produced `784aee6`, a normal merge.
+- The only conflict was in `docs/project3-rubric.md`: I took `main`'s Testing table and kept the #25 E2E row.
+
+**Plan.** The second addendum in `docs/plans/25-playwright-e2e.md`, committed before the spec.
+
+**Test.** `e2e/report-match.spec.ts` runs at 1440 and 390 px. It reuses the sign-in helper, the `*_test` database guard and the recorded `/api/search` fixture. The search mock lets `POST /api/flags` through to the real server and counts those calls.
+
+1. Sign in as a new random `e2e-<uuid>@example.test` user, then open `/results?q=wireless+headphones&budget=200`.
+2. On the "Vellum H7 Noise Cancelling Headphones" card, click "Not what you searched for?".
+3. The "Report a wrong match" dialog opens with the listing named and "Submit report" disabled. **axe runs with the dialog open** (`results-report-dialog`): 0 violations.
+4. Choose "Wrong color or size", type a note, and submit. The real `POST /api/flags` returns **201**, the dialog closes, and the card shows "Thanks, we'll review this listing".
+5. Check the database. The user has exactly 1 `MatchFlag` row, with:
+   - `userId` = the signed-in user;
+   - `listingUrl`, and a `listing` snapshot equal to `listingSchema.parse(fixture listing)`;
+   - `reason` `WRONG_COLOR_OR_SIZE`, with the note;
+   - `query` `wireless headphones`;
+   - `queryHash` = `searchHash(searchQueriesFor("wireless headphones"))`, computed with the app's own functions;
+   - `attributes` `{budget: 200}`;
+   - `status` `OPEN`, `resolution` null.
+
+   The test also asserts that `searchQueriesFor(q)` is still `[q]`, the single-query flow in place until #16.
+
+6. Exactly 1 report call and 1 search call.
+
+**Isolation.**
+
+- Setup and cleanup touch only this test's own user, found by its unique email. Deleting it cascades its sessions and flags. Nothing is deleted by pattern.
+- `--repeat-each=4 --workers=4` gave 8 passed (`logs/report-isolation-repeat.log`).
+- Afterwards `User`, `Session`, `MatchFlag` and `VerificationToken` each have 0 rows.
+
+**Negative check.** With the note left untyped, the row check fails with `"note": null` vs the expected note (`logs/negative-check-report-note.log`).
+
+**Credentials.** Trace is off. `callback/resend`, `session-token` and `token=` appear 0 times in the decoded HTML report, in `test-results/` and in the E2E log.
+
+**Local results.** Run after `npm ci` and `npm run build`, with no server running.
+
+| Check                              | Result                                                                         |
+| ---------------------------------- | ------------------------------------------------------------------------------ |
+| lint, format:check, typecheck      | exit 0                                                                         |
+| `npm test` (no database)           | 42 files passed, 2 skipped; 575 passed, 17 skipped                             |
+| coverage with the `_test` database | 44 files, 592 passed; 98.01% statements                                        |
+| `npm audit --audit-level=high`     | exit 0. 3 moderate advisories (Stryker's minimatch), none high                 |
+| `npm run build`                    | exit 0                                                                         |
+| `npm run test:e2e`                 | **12 passed**: 4 compare/axe, 1 saved-weights and 1 report test, × 2 viewports |
+
+axe ran 10 scans, all with 0 violations, each at 1440 and 390 px:
+
+- `/results?…&ids=…`
+- `/compare?…ids=…`
+- `/compare`
+- `/results` signed in
+- `/results` with the report dialog open
+
+**CI.** The run on the published head, with its link and test count, is in the PR #35 description.
+
+**Still open:**
+
+- #22 stays open until #16 passes the full extracted attributes and they are verified in a browser.
+- #25 stays open for homepage search (#16), and for sign in → save → wishlist and the Wishlist empty state (#20).
+
 ## 11. AI disclosure
 
 Planned, implemented and verified by Claude Code (Claude Opus 5.5) in a side session started from the #19 session, with the user approving the two dependencies. All commands, results and logs above are from this session.

@@ -1,0 +1,36 @@
+
+Running 8 tests using 4 workers
+
+[1/8] [desktop-1440] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags
+[2/8] [desktop-1440] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags
+[3/8] [desktop-1440] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags
+[4/8] [desktop-1440] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags
+[desktop-1440] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags
+[axe] desktop-1440 results-report-dialog: no violations
+
+[desktop-1440] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags
+[axe] desktop-1440 results-report-dialog: no violations
+
+[desktop-1440] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags
+[axe] desktop-1440 results-report-dialog: no violations
+
+[desktop-1440] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags
+[axe] desktop-1440 results-report-dialog: no violations
+
+[5/8] [mobile-390] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags
+[6/8] [mobile-390] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags
+[7/8] [mobile-390] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags
+[8/8] [mobile-390] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags
+[mobile-390] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags
+[axe] mobile-390 results-report-dialog: no violations
+
+[mobile-390] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags
+[axe] mobile-390 results-report-dialog: no violations
+
+[mobile-390] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags
+[axe] mobile-390 results-report-dialog: no violations
+
+[mobile-390] › e2e/report-match.spec.ts:67:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags
+[axe] mobile-390 results-report-dialog: no violations
+
+  8 passed (4.2s)

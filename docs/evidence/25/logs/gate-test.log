@@ -10,8 +10,8 @@ The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths r
  RUN  v4.1.12 <repo>
 
 
- Test Files  37 passed | 2 skipped (39)
-      Tests  513 passed | 14 skipped (527)
-   Start at  20:26:43
-   Duration  1.95s (transform 1.51s, setup 0ms, import 3.92s, tests 3.27s, environment 1.97s)
+ Test Files  42 passed | 2 skipped (44)
+      Tests  575 passed | 17 skipped (592)
+   Start at  21:22:39
+   Duration  1.90s (transform 1.70s, setup 0ms, import 4.34s, tests 3.61s, environment 2.07s)
 
