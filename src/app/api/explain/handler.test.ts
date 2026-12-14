@@ -89,7 +89,7 @@ describe("POST /api/explain", () => {
   it.each([
     ["not JSON", "{oops"],
     ["no listings", { ...BODY, listings: [] }],
-    ["too many listings", { ...BODY, listings: Array(61).fill(a) }],
+    ["more than 300 listings", { ...BODY, listings: Array(301).fill(a) }],
     ["no explainIds", { ...BODY, explainIds: [] }],
     [
       "more than 10 explainIds",
@@ -114,6 +114,19 @@ describe("POST /api/explain", () => {
     const res = await handleExplain(post(body), deps());
     expect(res.status).toBe(400);
     expect(typeof (await res.json()).error).toBe("string");
+  });
+
+  it("#18: accepts as many listings as a large multi-query search returns", async () => {
+    // Search has no listing cap and the price range needs every listing, so
+    // the client sends them all; 3 queries can return a few hundred.
+    const many = Array.from({ length: 200 }, (_, i) =>
+      makeListing({ id: `l${i}`, price: 50 + i }),
+    );
+    const res = await handleExplain(
+      post({ listings: many, weights: DEFAULT_WEIGHTS, explainIds: ["l0"] }),
+      deps(),
+    );
+    expect(res.status).toBe(200);
   });
 
   it("#18: rate-limits each requester under its own explain key", async () => {
