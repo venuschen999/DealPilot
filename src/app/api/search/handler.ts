@@ -1,4 +1,8 @@
-import { type RateLimiter, rateLimitKey } from "@/lib/search/rate-limit";
+import {
+  type RateLimiter,
+  rateLimitKey,
+  retryAfter,
+} from "@/lib/search/rate-limit";
 import {
   type SearchCacheStore,
   searchListings,
@@ -35,15 +39,15 @@ export async function handleSearch(
   }
 
   const userId = await sessionUser(deps);
-  const retryAfter = await checkRateLimit(request, userId, deps);
-  if (retryAfter !== null) {
-    return error(
-      429,
-      `Too many searches. Try again in ${retryAfter} seconds.`,
-      {
-        "Retry-After": String(retryAfter),
-      },
-    );
+  const wait = await retryAfter(
+    deps.limiter,
+    rateLimitKey(userId, request.headers),
+    deps.now(),
+  );
+  if (wait !== null) {
+    return error(429, `Too many searches. Try again in ${wait} seconds.`, {
+      "Retry-After": String(wait),
+    });
   }
 
   const result = await searchListings({
@@ -79,23 +83,5 @@ async function recordHistory(deps: SearchDeps, userId: string, query: string) {
       "search history write failed",
       e instanceof Error ? e.message : e,
     );
-  }
-}
-
-// Returns seconds to wait, or null when the search may run. If the counter
-// store is down the search is allowed (and logged): a broken limiter table
-// should not take search down with it.
-async function checkRateLimit(
-  request: Request,
-  userId: string | null,
-  deps: SearchDeps,
-): Promise<number | null> {
-  try {
-    const key = rateLimitKey(userId, request.headers);
-    const decision = await deps.limiter.hit(key, deps.now());
-    return decision.allowed ? null : decision.retryAfterSeconds;
-  } catch (e) {
-    console.warn("rate limit check failed", e instanceof Error ? e.message : e);
-    return null;
   }
 }

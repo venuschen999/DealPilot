@@ -55,3 +55,20 @@ function clientIp(headers: Headers): string {
   const forwarded = headers.get("x-forwarded-for")?.split(",")[0];
   return (headers.get("x-real-ip") ?? forwarded)?.trim() || "unknown";
 }
+
+// Counts one request and returns the seconds to wait, or null when it may
+// run. Fails open: if the counter store is down the request is allowed (and
+// logged), so a broken limiter table doesn't take the feature down with it.
+export async function retryAfter(
+  limiter: RateLimiter,
+  key: string,
+  now: Date,
+): Promise<number | null> {
+  try {
+    const decision = await limiter.hit(key, now);
+    return decision.allowed ? null : decision.retryAfterSeconds;
+  } catch (e) {
+    console.warn("rate limit check failed", e instanceof Error ? e.message : e);
+    return null;
+  }
+}

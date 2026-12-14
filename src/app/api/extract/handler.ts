@@ -1,7 +1,11 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { extractAttributes } from "@/lib/ai/extract-attributes";
 import { type ImageMediaType, sniffImage } from "@/lib/ai/image";
-import { type RateLimiter, rateLimitKey } from "@/lib/search/rate-limit";
+import {
+  type RateLimiter,
+  rateLimitKey,
+  retryAfter,
+} from "@/lib/search/rate-limit";
 import { type ExtractFields, extractFieldsSchema } from "./schema";
 
 // No database or file store on purpose: uploaded images live only in memory
@@ -38,15 +42,13 @@ export async function handleExtract(
     return error(400, parsed.error.issues[0]?.message ?? "Invalid search");
   }
 
-  const retryAfter = await checkRateLimit(request, deps);
-  if (retryAfter !== null) {
-    return error(
-      429,
-      `Too many searches. Try again in ${retryAfter} seconds.`,
-      {
-        "Retry-After": String(retryAfter),
-      },
-    );
+  // Its own budget per requester, separate from /api/search.
+  const key = `extract:${rateLimitKey(await deps.getUserId().catch(() => null), request.headers)}`;
+  const wait = await retryAfter(deps.limiter, key, deps.now());
+  if (wait !== null) {
+    return error(429, `Too many searches. Try again in ${wait} seconds.`, {
+      "Retry-After": String(wait),
+    });
   }
 
   const extraction = await extractAttributes(
@@ -88,19 +90,4 @@ function toExtractInput(fields: ExtractFields, mediaType?: ImageMediaType) {
   return image && mediaType
     ? { ...typed, image: { data: image, mediaType } }
     : typed;
-}
-
-// Same fail-open rule as /api/search, with its own budget per requester.
-async function checkRateLimit(
-  request: Request,
-  deps: ExtractDeps,
-): Promise<number | null> {
-  try {
-    const key = `extract:${rateLimitKey(await deps.getUserId(), request.headers)}`;
-    const decision = await deps.limiter.hit(key, deps.now());
-    return decision.allowed ? null : decision.retryAfterSeconds;
-  } catch (e) {
-    console.warn("rate limit check failed", e instanceof Error ? e.message : e);
-    return null;
-  }
 }
