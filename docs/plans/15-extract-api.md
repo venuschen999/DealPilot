@@ -60,8 +60,23 @@ Acceptance criteria (issue #15):
 
 ## Done checklist
 
-- [ ] All 4 ACs have tests named `US-1 AC…` / `#15 AC…`
-- [ ] `npm run lint && npm run format:check && npm run typecheck && npm test` pass
-- [ ] `npm audit --audit-level=high` clean
-- [ ] README env row for `ANTHROPIC_API_KEY`; architecture.md route row updated
-- [ ] Findings section added
+- [x] All 4 ACs have tests named `US-1 AC…` / `#15 AC…`
+- [x] `npm run lint && npm run format:check && npm run typecheck && npm test` pass
+- [x] `npm audit --audit-level=high` clean
+- [x] README env row for `ANTHROPIC_API_KEY`; architecture.md route row updated
+- [x] Findings section added
+
+## Findings during implementation
+
+- **No bugs found in existing code.** Every red failed only because the module was missing.
+- **Tests run the real SDK:** the model tests build a real `Anthropic` client whose `fetch` replays the fixtures. Request building (model, adaptive thinking, low effort, structured-output format, `fallbacks: "default"` plus its beta header, base64 image block) and the SDK's `parse` helper are both exercised, not mocked.
+- **Two kinds of invalid output:** the SDK's structured-output parser throws a non-API error on text that isn't JSON, while JSON that breaks our caps passes the SDK and fails `parseModelOutput`. Both count as "invalid" and get the one retry. `Anthropic.APIError` goes straight to the fallback, because the SDK has already retried.
+- **Prompt-injection fence:** shopper fields go into `<shopper_input>` as JSON with `<` escaped to `\u003c`, so typed text can't close the fence. Mutation check: removing the escape fails `CLAUDE.md A03: shopper text is fenced as data…`.
+- **Refactor beyond the plan:** the fail-open rate-limit check was duplicated in `/api/search` and `/api/extract`, so it moved to `retryAfter()` in `src/lib/search/rate-limit.ts`. The extract handler keeps its earlier behavior: a failing session lookup falls back to the guest key instead of throwing.
+- **Fix commit after green:** the handler test's `File` helper needed `Uint8Array<ArrayBuffer>` for TypeScript's Blob types. Vitest passed, but `npm run typecheck` caught it.
+- **Stale Prisma client locally:** `typecheck` failed in `src/lib/db/search-history.ts` until `npx prisma generate` was run after switching branches. That's local only; CI generates the client on `npm ci`.
+- **Open:**
+  - Re-record `tests/fixtures/anthropic/*.json` from a live call once an API key exists.
+  - #16 must downscale photos in the browser (≤ 1568 px) before upload, because of Vercel's 4.5 MB body limit.
+  - Set `ANTHROPIC_API_KEY` in Vercel (Production and Preview); without it extraction always uses the fallback.
+- **Gates:** lint, format, typecheck and audit clean (3 moderate `minimatch` findings, same as `main`). 649 tests with the local `dealpilot_test` database. Coverage 98.3% statements overall; `src/lib/ai` 100% lines, 97.9% branches.
