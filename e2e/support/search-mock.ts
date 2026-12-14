@@ -27,18 +27,26 @@ if (
 export type ApiLog = {
   searchCalls: number;
   weightSaves: number;
+  flagReports: number;
   unexpected: string[];
 };
 
-// Real app routes the browser may reach. Auth.js sign-in/session, and the
-// saved-weights route (#21), which must hit the server and its database.
+// Real app routes the browser may reach: Auth.js sign-in/session, the
+// saved-weights route (#21) and wrong-match reports (#22), which must hit the
+// server and its database.
 function passesThrough(method: string, pathname: string): boolean {
   if (pathname.startsWith("/api/auth/")) return true;
-  return pathname === "/api/me/weights" && method === "PATCH";
+  if (pathname === "/api/me/weights") return method === "PATCH";
+  return pathname === "/api/flags" && method === "POST";
 }
 
 export async function mockSearchApi(page: Page): Promise<ApiLog> {
-  const log: ApiLog = { searchCalls: 0, weightSaves: 0, unexpected: [] };
+  const log: ApiLog = {
+    searchCalls: 0,
+    weightSaves: 0,
+    flagReports: 0,
+    unexpected: [],
+  };
   // Any other API call fails loudly, so a test can never reach a live provider.
   await page.route("**/api/**", async (route) => {
     const req = route.request();
@@ -54,6 +62,7 @@ export async function mockSearchApi(page: Page): Promise<ApiLog> {
     }
     if (passesThrough(req.method(), pathname)) {
       if (pathname === "/api/me/weights") log.weightSaves += 1;
+      if (pathname === "/api/flags") log.flagReports += 1;
       await route.fallback();
       return;
     }
