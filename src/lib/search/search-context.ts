@@ -1,0 +1,57 @@
+// What the Search page (#16) adds to a /results or /compare URL beyond q:
+// the other generated queries (qs, repeated) and the shopper's edited
+// attributes (a, JSON). Values come from the address bar, so they are
+// untrusted and checked with the same rules as /api/search and /api/flags.
+import { flagRequestSchema, type FlagAttributes } from "@/app/api/flags/schema";
+import { MAX_QUERIES, MAX_QUERY_LENGTH } from "@/app/api/search/schema";
+
+export type SearchContext = {
+  extraQueries: string[];
+  attributes: FlagAttributes | null;
+};
+
+export const EMPTY_CONTEXT: SearchContext = {
+  extraQueries: [],
+  attributes: null,
+};
+
+type RawParam = string | string[] | undefined;
+const MAX_ATTRIBUTES_JSON = 4000;
+const attributesSchema = flagRequestSchema.shape.attributes;
+
+export function parseSearchContext(params: {
+  qs?: RawParam;
+  a?: RawParam;
+}): SearchContext {
+  return {
+    extraQueries: parseExtraQueries(params.qs),
+    attributes: parseAttributes(params.a),
+  };
+}
+
+function parseExtraQueries(raw: RawParam): string[] {
+  const values = Array.isArray(raw) ? raw : raw === undefined ? [] : [raw];
+  return values
+    .map((q) => q.replace(/\s+/g, " ").trim())
+    .filter((q) => q !== "" && q.length <= MAX_QUERY_LENGTH)
+    .slice(0, MAX_QUERIES - 1); // q itself is the first query
+}
+
+function parseAttributes(raw: RawParam): FlagAttributes | null {
+  const text = Array.isArray(raw) ? raw[0] : raw;
+  if (!text || text.length > MAX_ATTRIBUTES_JSON) return null;
+  try {
+    const parsed = attributesSchema.safeParse(JSON.parse(text));
+    return parsed.success ? parsed.data : null;
+  } catch {
+    return null;
+  }
+}
+
+export function appendContextParams(
+  params: URLSearchParams,
+  context: SearchContext,
+): void {
+  for (const q of context.extraQueries) params.append("qs", q);
+  if (context.attributes) params.set("a", JSON.stringify(context.attributes));
+}

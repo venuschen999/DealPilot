@@ -15,6 +15,7 @@ describe("parseResultsParams", () => {
       budget: 200,
       weights: null,
       report: null,
+      context: { extraQueries: [], attributes: null }, // a pre-#16 link
     });
   });
 

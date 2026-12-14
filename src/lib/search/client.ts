@@ -11,11 +11,18 @@ type Options = {
   fetchImpl?: typeof fetch;
   // #21: only a shopper's own new search (Results) goes into history.
   recordHistory?: boolean;
+  // #16: the Search page's other generated queries, sent after `query`.
+  extraQueries?: readonly string[];
 };
 
 export async function searchListings(
   query: string,
-  { signal, fetchImpl = fetch, recordHistory = false }: Options = {},
+  {
+    signal,
+    fetchImpl = fetch,
+    recordHistory = false,
+    extraQueries = [],
+  }: Options = {},
 ): Promise<SearchResult> {
   try {
     const res = await fetchImpl("/api/search", {
@@ -23,8 +30,11 @@ export async function searchListings(
       headers: { "content-type": "application/json" },
       body: JSON.stringify(
         recordHistory
-          ? { queries: searchQueriesFor(query), recordHistory: true }
-          : { queries: searchQueriesFor(query) },
+          ? {
+              queries: searchQueriesFor(query, extraQueries),
+              recordHistory: true,
+            }
+          : { queries: searchQueriesFor(query, extraQueries) },
       ),
       signal,
     });
@@ -41,9 +51,12 @@ export async function searchListings(
   }
 }
 
-// The queries Results sends for its `q`. Wrong-match reports send the same
-// array so their search id matches (#22); #16 replaces this with its
-// generated queries.
-export function searchQueriesFor(query: string): string[] {
-  return [query];
+// The queries sent to /api/search: `q` first, then the Search page's other
+// generated queries (#16). Wrong-match reports send the same array so their
+// search id matches (#22).
+export function searchQueriesFor(
+  query: string,
+  extraQueries: readonly string[] = [],
+): string[] {
+  return [query, ...extraQueries];
 }
