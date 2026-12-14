@@ -1,6 +1,5 @@
 // @vitest-environment jsdom
 import {
-  act,
   cleanup,
   fireEvent,
   render,
@@ -668,20 +667,17 @@ describe("ResultsView — Why this rank (#18)", () => {
     },
   };
 
-  afterEach(() => vi.useRealTimers());
+  // Real timers on purpose: the settle delay (1 s) is waited out for real.
+  // Fake timers passed locally but not on CI's Node 24, and a real wait also
+  // proves the request is stable once the page is still.
+  const SETTLED = { timeout: 3000 };
 
   async function renderSettling(explain: Reply = explained) {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
     const fetchMock = stubRoutes([{ body: response }], explain);
     render(<ResultsView query="wireless headphones" initialBudget={200} />);
     await screen.findByRole("list", { name: "Ranked listings" });
     return fetchMock;
   }
-
-  const settle = () =>
-    act(async () => {
-      vi.advanceTimersByTime(1000);
-    });
 
   it("US-6 AC1: every card explains its rank at once, from the template", async () => {
     const fetchMock = await renderReady(200);
@@ -697,8 +693,9 @@ describe("ResultsView — Why this rank (#18)", () => {
   it("US-6 AC1: the model's sentence replaces the template once the weights settle", async () => {
     const fetchMock = await renderSettling();
     expect(callsTo(fetchMock, "/api/explain")).toHaveLength(0);
-    await settle();
-    expect(await within(card(AURA)).findByText(MODEL)).toBeTruthy();
+    expect(
+      await within(card(AURA)).findByText(MODEL, {}, SETTLED),
+    ).toBeTruthy();
 
     const [[, init]] = callsTo(fetchMock, "/api/explain");
     const body = JSON.parse(String(init?.body));
@@ -712,8 +709,7 @@ describe("ResultsView — Why this rank (#18)", () => {
 
   it("US-4 AC1: a slider move shows the templates again at once and asks again after settling", async () => {
     const fetchMock = await renderSettling();
-    await settle();
-    await within(card(AURA)).findByText(MODEL);
+    await within(card(AURA)).findByText(MODEL, {}, SETTLED);
 
     fireEvent.change(screen.getByRole("slider", { name: "Price" }), {
       target: { value: "80" },
@@ -722,8 +718,7 @@ describe("ResultsView — Why this rank (#18)", () => {
     expect(within(card(AURA)).getByText(AURA_TEMPLATE)).toBeTruthy();
     expect(callsTo(fetchMock, "/api/explain")).toHaveLength(1);
 
-    await settle();
-    await within(card(AURA)).findByText(MODEL);
+    await within(card(AURA)).findByText(MODEL, {}, SETTLED);
     const [, init] = callsTo(fetchMock, "/api/explain")[1];
     expect(JSON.parse(String(init?.body)).weights.price).toBe(80);
   });
@@ -733,9 +728,9 @@ describe("ResultsView — Why this rank (#18)", () => {
       body: { error: "Too many requests" },
       status: 429,
     });
-    await settle();
-    await vi.waitFor(() =>
-      expect(callsTo(fetchMock, "/api/explain")).toHaveLength(1),
+    await vi.waitFor(
+      () => expect(callsTo(fetchMock, "/api/explain")).toHaveLength(1),
+      SETTLED,
     );
     expect(within(card(AURA)).getByText(AURA_TEMPLATE)).toBeTruthy();
     expect(screen.queryByRole("alert")).toBeNull();

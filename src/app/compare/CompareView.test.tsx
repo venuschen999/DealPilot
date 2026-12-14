@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../tests/fixtures/search/headphones-results.json";
 import { DEFAULT_WEIGHTS, type Weights } from "@/lib/ranking/score";
@@ -385,8 +385,6 @@ describe("/compare recommendation summary (#18 / US-6 AC2)", () => {
     source: "model",
   });
 
-  afterEach(() => vi.useRealTimers());
-
   const items = () =>
     within(screen.getByRole("list", { name: "Recommendation summary" }))
       .getAllByRole("listitem")
@@ -406,7 +404,6 @@ describe("/compare recommendation summary (#18 / US-6 AC2)", () => {
   });
 
   it("US-6 AC2: the model's reason replaces a template once settled, asking for the summary only", async () => {
-    vi.useFakeTimers({ shouldAdvanceTime: true });
     const fetchMock = vi.fn<
       (url: unknown, init?: RequestInit) => Promise<Response>
     >(async (url) => {
@@ -447,10 +444,8 @@ describe("/compare recommendation summary (#18 / US-6 AC2)", () => {
     vi.stubGlobal("fetch", fetchMock);
     renderCompare(IDS, { budget: 200 });
     await table();
-    await act(async () => {
-      vi.advanceTimersByTime(1000);
-    });
-    await screen.findByText(MODEL_PRICE);
+    // The 1 s settle delay is waited out for real (see ResultsView.test.tsx).
+    await screen.findByText(MODEL_PRICE, {}, { timeout: 3000 });
     expect(items()[1]).toBe(
       `Best price: Vellum H7 Noise Cancelling Headphones (Target). ${MODEL_PRICE}`,
     );
