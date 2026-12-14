@@ -11,13 +11,14 @@ export type SearchState =
 
 // One request per query and per explicit retry. Weights and budget live
 // elsewhere, so re-ranking can never trigger a fetch (PRD US-4 AC1).
-export function useSearch(query: string) {
+// recordHistory: Results passes true; Compare re-runs and never records (#21).
+export function useSearch(query: string, { recordHistory = false } = {}) {
   const [state, setState] = useState<SearchState>({ status: "loading" });
   const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     const controller = new AbortController();
-    searchListings(query, { signal: controller.signal }).then(
+    searchListings(query, { signal: controller.signal, recordHistory }).then(
       (result) =>
         setState(
           result.ok
@@ -27,7 +28,7 @@ export function useSearch(query: string) {
       () => {}, // aborted: a newer search owns the state
     );
     return () => controller.abort();
-  }, [query, attempt]);
+  }, [query, attempt, recordHistory]);
 
   const retry = () => {
     setState({ status: "loading" });

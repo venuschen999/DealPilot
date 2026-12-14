@@ -12,6 +12,8 @@ export type SearchDeps = {
   limiter: RateLimiter;
   // From the server session only; never from the request (CLAUDE.md).
   getUserId: () => Promise<string | null>;
+  // Adds or moves the query to the top of the user's last 10 (#21).
+  recordSearch: (userId: string, query: string) => Promise<void>;
   now: () => Date;
 };
 
@@ -32,7 +34,8 @@ export async function handleSearch(
     return error(503, "Search is not available right now");
   }
 
-  const retryAfter = await checkRateLimit(request, deps);
+  const userId = await deps.getUserId().catch(() => null);
+  const retryAfter = await checkRateLimit(request, userId, deps);
   if (retryAfter !== null) {
     return error(
       429,
@@ -49,7 +52,23 @@ export async function handleSearch(
     cache: deps.cache,
     now: deps.now,
   });
+  if (userId && parsed.data.recordHistory) {
+    await recordHistory(deps, userId, parsed.data.queries[0]);
+  }
   return Response.json(result);
+}
+
+// History is a convenience: a failed write is logged (without the query,
+// which is personal data) and the shopper still gets their results.
+async function recordHistory(deps: SearchDeps, userId: string, query: string) {
+  try {
+    await deps.recordSearch(userId, query.replace(/\s+/g, " "));
+  } catch (e) {
+    console.warn(
+      "search history write failed",
+      e instanceof Error ? e.message : e,
+    );
+  }
 }
 
 // Returns seconds to wait, or null when the search may run. If the counter
@@ -57,10 +76,11 @@ export async function handleSearch(
 // should not take search down with it.
 async function checkRateLimit(
   request: Request,
+  userId: string | null,
   deps: SearchDeps,
 ): Promise<number | null> {
   try {
-    const key = rateLimitKey(await deps.getUserId(), request.headers);
+    const key = rateLimitKey(userId, request.headers);
     const decision = await deps.limiter.hit(key, deps.now());
     return decision.allowed ? null : decision.retryAfterSeconds;
   } catch (e) {

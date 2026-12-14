@@ -10,6 +10,9 @@ export const searchRequestSchema = z.object({
     .array(z.string().trim().min(1).max(MAX_QUERY_LENGTH))
     .min(1)
     .max(MAX_QUERIES),
+  // #21: only Results opts in. Compare re-runs the same search on every load
+  // and must not add history (docs/plans/21-weights-history.md).
+  recordHistory: z.boolean().default(false),
 });
 
 export type SearchRequest = z.infer<typeof searchRequestSchema>;

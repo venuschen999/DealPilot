@@ -33,7 +33,7 @@ function SearchResults({
   query: string;
   initialBudget?: number;
 }) {
-  const { state, retry } = useSearch(query);
+  const { state, retry } = useSearch(query, { recordHistory: true });
   if (state.status === "loading") return <Searching query={query} />;
   if (state.status === "error") {
     return <SearchFailed error={state.error} onRetry={retry} />;
