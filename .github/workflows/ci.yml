@@ -89,7 +89,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     services:
-      # Same throwaway database as the test job: the saved-weights spec signs in
+      # Same throwaway database as the test job (keep the two blocks in sync):
+      # the saved-weights spec signs in
       # and saves through the real app route into it. Not secrets: the
       # container is reachable only from this runner.
       postgres:

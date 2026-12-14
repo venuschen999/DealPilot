@@ -53,15 +53,23 @@ export async function signInWithMagicLink(
     email,
     callbackUrl: "/",
   })}`;
-  // Start where a shopper would ask for the link; callbackUrl "/" then marks
-  // a successful sign-in (a bad token lands on /sign-in?error=Verification).
-  await page.goto("/sign-in");
+  // Start away from / and /sign-in so the wait below only matches the
+  // page the callback redirects to.
+  await page.goto("/compare");
   // evaluate, not goto: the link is a credential and goto's step title (and
   // any error message) would print it into the report.
   await Promise.all([
-    page.waitForURL((url) => url.pathname === "/"),
+    page.waitForURL(
+      (url) => url.pathname === "/" || url.pathname === "/sign-in",
+    ),
     page.evaluate((href) => window.location.assign(href), link),
   ]);
+  // callbackUrl "/" means signed in; Auth.js sends a bad or spent token to
+  // /sign-in?error=…, which fails here fast and without the token in the URL.
+  const { pathname, searchParams } = new URL(page.url());
+  if (pathname !== "/") {
+    throw new Error(`sign-in failed: ${searchParams.get("error") ?? pathname}`);
+  }
 }
 
 // Removes the user and, by cascade, its sessions, accounts and history.

@@ -29,7 +29,7 @@ test.describe("US-4 AC3 (#21): saved default weights", () => {
     "needs DATABASE_URL on a local *_test database",
   );
 
-  let db: PrismaClient;
+  let db: PrismaClient | undefined;
   let email: string;
 
   test.beforeEach(() => {
@@ -40,15 +40,26 @@ test.describe("US-4 AC3 (#21): saved default weights", () => {
     email = testEmail();
   });
 
+  const testDbOrThrow = (): PrismaClient => {
+    if (!db) throw new Error("no test database");
+    return db;
+  };
+
   test.afterEach(async () => {
-    await deleteTestUser(db, email);
-    await db.$disconnect();
+    // A failed guard in beforeEach leaves no client to clean up with.
+    if (!db) return;
+    try {
+      await deleteTestUser(db, email);
+    } finally {
+      await db.$disconnect();
+    }
   });
 
   test("US-4 AC3, #25: Lowest price saved as default is restored on a fresh Results URL", async ({
     page,
     api,
   }, testInfo) => {
+    const db = testDbOrThrow();
     await signInWithMagicLink(page, db, email);
     await expectSignedInAsNewShopper(page, db, email);
 
