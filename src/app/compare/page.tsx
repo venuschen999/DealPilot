@@ -28,15 +28,16 @@ async function CompareFromParams({
   searchParams,
 }: Pick<PageProps<"/compare">, "searchParams">) {
   const params = await searchParams;
-  const { query, budget } = parseResultsParams(params);
+  const { query, budget, context } = parseResultsParams(params);
   // A different query remounts the view so its fetch starts fresh.
   return (
     <CompareView
-      key={query ?? ""}
+      key={`${query ?? ""}|${context.extraQueries.join("|")}`}
       query={query}
       rawIds={params.ids}
       budget={budget}
       weights={parseWeightsParam(params.w)}
+      context={context}
     />
   );
 }

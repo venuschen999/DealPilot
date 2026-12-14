@@ -4,6 +4,7 @@ import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../tests/fixtures/search/headphones-results.json";
 import { installHistorySync } from "../../../tests/helpers/next-navigation";
+import type { SearchContext } from "@/lib/search/search-context";
 import { ResultsView } from "./ResultsView";
 
 vi.mock(
@@ -34,10 +35,20 @@ function stubSearch() {
   return fetchMock;
 }
 
-async function renderAt(search: string, budget?: number) {
+async function renderAt(
+  search: string,
+  budget?: number,
+  context?: SearchContext,
+) {
   window.history.replaceState(null, "", `/results${search}`);
   const fetchMock = stubSearch();
-  render(<ResultsView query="wireless headphones" initialBudget={budget} />);
+  render(
+    <ResultsView
+      query="wireless headphones"
+      initialBudget={budget}
+      context={context}
+    />,
+  );
   await screen.findByRole("list", { name: "Ranked listings" });
   return fetchMock;
 }
@@ -112,6 +123,25 @@ describe("Results compare selection (US-5 AC1 / #19 AC1)", () => {
     expect(
       screen.queryByRole("link", { name: /Compare side by side/ }),
     ).toBeNull();
+  });
+
+  it("#16: the compare link keeps the Search page's queries and attributes", async () => {
+    const user = userEvent.setup();
+    await renderAt("?q=wireless+headphones", undefined, {
+      extraQueries: ["sony headphones"],
+      attributes: { color: "White", features: [] },
+    });
+    await user.click(toggle(AURA));
+    await user.click(toggle(VELLUM));
+    const href = screen
+      .getByRole("link", { name: "Compare selected (2)" })
+      .getAttribute("href");
+    const params = new URL(href ?? "", "http://localhost").searchParams;
+    expect(params.getAll("qs")).toEqual(["sony headphones"]);
+    expect(JSON.parse(params.get("a") ?? "")).toEqual({
+      color: "White",
+      features: [],
+    });
   });
 
   it("US-5 AC2 / #19 AC1: at 2 selections both compare buttons link to /compare with q, ids, budget and weights", async () => {

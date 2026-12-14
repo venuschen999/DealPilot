@@ -17,6 +17,7 @@ import { formatPrice } from "../results/format";
 import { SearchFailed } from "../results/StatusPanels";
 import { PAGE } from "../results/styles";
 import { useSearch } from "../results/use-search";
+import { EMPTY_CONTEXT, type SearchContext } from "@/lib/search/search-context";
 import { CompareEmpty } from "./CompareEmpty";
 import { CompareTable } from "./CompareTable";
 import { Notices } from "./Notices";
@@ -27,6 +28,8 @@ type Props = {
   rawIds: RawIds;
   budget?: number;
   weights: Weights;
+  // #16: the Search page's other generated queries and edited attributes.
+  context?: SearchContext;
 };
 
 const plural = (n: number, one: string, many: string) =>
@@ -39,7 +42,13 @@ const NO_QUERY =
 // /compare?q=…&ids=…&budget=…&w=…: the URL is the whole state. Listings are
 // not stored, so the page re-runs the search (#14 serves it from its 30-minute
 // cache) and ranks it with the shared engine (docs/plans/19-compare.md).
-export function CompareView({ query, rawIds, budget, weights }: Props) {
+export function CompareView({
+  query,
+  rawIds,
+  budget,
+  weights,
+  context = EMPTY_CONTEXT,
+}: Props) {
   // Before the search runs every id counts as known; the real check happens
   // once the listings are loaded.
   const parsed = parseCompareIds(rawIds);
@@ -48,7 +57,9 @@ export function CompareView({ query, rawIds, budget, weights }: Props) {
     return (
       <CompareEmpty
         resultsHref={
-          query === null ? "/results" : resultsHref({ query, budget, ids: [] })
+          query === null
+            ? "/results"
+            : resultsHref({ query, budget, ids: [], context })
         }
         notes={noQuery ? [NO_QUERY] : notesFor(parsed)}
       />
@@ -60,12 +71,15 @@ export function CompareView({ query, rawIds, budget, weights }: Props) {
       rawIds={rawIds}
       budget={budget}
       weights={weights}
+      context={context}
     />
   );
 }
 
 function CompareSearch(props: Props & { query: string }) {
-  const { state, retry } = useSearch(props.query);
+  const { state, retry } = useSearch(props.query, {
+    extraQueries: (props.context ?? EMPTY_CONTEXT).extraQueries,
+  });
   if (state.status === "loading") {
     return (
       <main className={`${PAGE} py-10`}>
@@ -87,6 +101,7 @@ function CompareResults({
   budget,
   weights,
   listings,
+  context = EMPTY_CONTEXT,
 }: Props & { query: string; listings: Listing[] }) {
   const selection = useMemo(() => {
     const known = new Set(listings.map((l) => l.id));
@@ -102,7 +117,7 @@ function CompareResults({
     const again = "Search again to pick new ones.";
     return (
       <CompareEmpty
-        resultsHref={resultsHref({ query, budget, ids: [] })}
+        resultsHref={resultsHref({ query, budget, ids: [], context })}
         notes={
           selection.missing > 0
             ? [`${first} ${again}`, ...rest]
@@ -115,7 +130,13 @@ function CompareResults({
   return (
     <main className={`${PAGE} max-w-[1200px] py-10`}>
       <Link
-        href={resultsHref({ query, budget, ids: selection.ids, weights })}
+        href={resultsHref({
+          query,
+          budget,
+          ids: selection.ids,
+          weights,
+          context,
+        })}
         className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:text-primary-hover"
       >
         <ArrowLeftIcon />

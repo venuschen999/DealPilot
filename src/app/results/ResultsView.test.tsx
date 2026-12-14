@@ -506,6 +506,49 @@ describe("ResultsView — report a wrong match (#22)", () => {
     expect(JSON.parse(String(init.body)).queries).toEqual(searchBody.queries);
   });
 
+  it("#16 US-1 AC3: searches with the Search page's queries and reports them with the edited attributes", async () => {
+    polyfillDialog();
+    const fetchMock = stubSearch({ body: response });
+    render(
+      <ResultsView
+        query="white ANC headphones"
+        context={{
+          extraQueries: ["sony headphones", "travel headphones"],
+          attributes: { color: "White", features: ["ANC"] },
+        }}
+        initialBudget={200}
+        signedIn
+        googleEnabled={false}
+      />,
+    );
+    await screen.findByRole("list", { name: "Ranked listings" });
+    const searchInit = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
+    expect(JSON.parse(String(searchInit.body)).queries).toEqual([
+      "white ANC headphones",
+      "sony headphones",
+      "travel headphones",
+    ]);
+
+    const user = userEvent.setup();
+    await user.click(
+      within(card("AuraSound Q45 Wireless ANC Headphones")).getByRole(
+        "button",
+        { name: "Not what you searched for?" },
+      ),
+    );
+    await user.click(screen.getByRole("radio", { name: "Other" }));
+    await user.click(screen.getByRole("button", { name: "Submit report" }));
+    const [, init] = fetchMock.mock.calls.at(-1) as unknown as [
+      string,
+      RequestInit,
+    ];
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      query: "white ANC headphones",
+      queries: ["white ANC headphones", "sony headphones", "travel headphones"],
+      attributes: { color: "White", features: ["ANC"], budget: 200 },
+    });
+  });
+
   it("US-8: report=<id> reopens the report dialog for that card once signed in", async () => {
     polyfillDialog();
     stubSearch({ body: response });

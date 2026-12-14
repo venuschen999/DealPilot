@@ -3,6 +3,10 @@
 // from the URL, so they are untrusted.
 import { weightsFromParam } from "@/lib/compare/compare-params";
 import { DEFAULT_WEIGHTS, type Weights } from "@/lib/ranking/score";
+import {
+  type SearchContext,
+  parseSearchContext,
+} from "@/lib/search/search-context";
 
 type RawParams = Record<string, string | string[] | undefined>;
 
@@ -37,6 +41,7 @@ export function parseResultsParams(params: RawParams): {
   budget: number | undefined;
   weights: Weights | null;
   report: string | null;
+  context: SearchContext;
 } {
   const q = (first(params.q) ?? "").replace(/\s+/g, " ").trim();
   return {
@@ -44,6 +49,7 @@ export function parseResultsParams(params: RawParams): {
     budget: parseBudget(first(params.budget)),
     weights: weightsFromParam(params.w),
     report: parseReport(first(params.report)),
+    context: parseSearchContext(params),
   };
 }
 

@@ -7,6 +7,7 @@ import { rankListings } from "@/lib/ranking/rank";
 import { DEFAULT_WEIGHTS, type Weights } from "@/lib/ranking/score";
 import { searchQueriesFor } from "@/lib/search/client";
 import type { SearchResponse } from "@/lib/search/response";
+import { EMPTY_CONTEXT, type SearchContext } from "@/lib/search/search-context";
 import type { Listing } from "@/lib/sources/types";
 import { CompareButton, CompareToggle, CompareTray } from "./CompareControls";
 import { ListingCard } from "./ListingCard";
@@ -36,6 +37,8 @@ type Props = {
   googleEnabled?: boolean;
   // Listing id whose report was pending when the shopper left to sign in.
   pendingReport?: string | null;
+  // #16: the Search page's other generated queries and edited attributes.
+  context?: SearchContext;
 };
 
 type Start = Omit<Props, "query">;
@@ -46,7 +49,11 @@ export function ResultsView({ query, ...start }: Props) {
 }
 
 function SearchResults({ query, ...start }: Start & { query: string }) {
-  const { state, retry } = useSearch(query, { recordHistory: true });
+  const extraQueries = (start.context ?? EMPTY_CONTEXT).extraQueries;
+  const { state, retry } = useSearch(query, {
+    recordHistory: true,
+    extraQueries,
+  });
   if (state.status === "loading") return <Searching query={query} />;
   if (state.status === "error") {
     return <SearchFailed error={state.error} onRetry={retry} />;
@@ -70,6 +77,7 @@ function RankedResults({
   signedIn = false,
   googleEnabled = false,
   pendingReport = null,
+  context = EMPTY_CONTEXT,
 }: Start & { query: string; data: SearchResponse }) {
   const [weights, setWeights] = useState<Weights>(initialWeights);
   const saveWeights = useSaveWeights(weights);
@@ -87,20 +95,26 @@ function RankedResults({
   useEffect(() => {
     if (pendingReport) dropPendingReport();
   }, [pendingReport]);
-  // The search's own attributes for wrong-match reports: only the URL budget
-  // until #16 passes the extracted ones (the slider is a ranking preference).
-  // The same array useSearch sent to /api/search, so the report's search id
-  // matches it (#16 contract).
-  const searchQueries = useMemo(() => searchQueriesFor(query), [query]);
-  const attributes = useMemo(() => {
-    const a: Record<string, number> = {};
-    if (initialBudget !== undefined) a.budget = initialBudget;
-    return a;
-  }, [initialBudget]);
+  // The search's own attributes for wrong-match reports: the Search page's
+  // edited attributes (#16) plus the URL budget (the slider is a ranking
+  // preference, not part of the search). The same queries useSearch sent to
+  // /api/search, so the report's search id matches it (#22 contract).
+  const searchQueries = useMemo(
+    () => searchQueriesFor(query, context.extraQueries),
+    [query, context.extraQueries],
+  );
+  const attributes = useMemo(
+    () => ({
+      ...context.attributes,
+      ...(initialBudget === undefined ? {} : { budget: initialBudget }),
+    }),
+    [context.attributes, initialBudget],
+  );
   const trayHeadingRef = useRef<HTMLHeadingElement>(null);
   const dealsHeadingRef = useRef<HTMLHeadingElement>(null);
-  const compare = useCompare({ query, listings, weights, budget }, () =>
-    (trayHeadingRef.current ?? dealsHeadingRef.current)?.focus(),
+  const compare = useCompare(
+    { query, listings, weights, budget, context },
+    () => (trayHeadingRef.current ?? dealsHeadingRef.current)?.focus(),
   );
 
   return (
@@ -213,10 +227,11 @@ function useCompare(
     listings: readonly Listing[];
     weights: Weights;
     budget: number | undefined;
+    context: SearchContext;
   },
   focusAfterRemove: () => void,
 ) {
-  const { query, listings, weights, budget } = search;
+  const { query, listings, weights, budget, context } = search;
   const ids = useMemo(() => listings.map((l) => l.id), [listings]);
   const selection = useCompareSelection(ids);
   const hintId = useId();
@@ -250,6 +265,12 @@ function useCompare(
       const l = byId.get(id);
       return l ? [{ id, title: l.title }] : [];
     }),
-    href: compareHref({ query, ids: selection.selected, budget, weights }),
+    href: compareHref({
+      query,
+      ids: selection.selected,
+      budget,
+      weights,
+      context,
+    }),
   };
 }

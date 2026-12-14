@@ -30,7 +30,7 @@ export default function ResultsPage({ searchParams }: PageProps<"/results">) {
 async function ResultsFromParams({
   searchParams,
 }: Pick<PageProps<"/results">, "searchParams">) {
-  const { query, budget, weights, report } = parseResultsParams(
+  const { query, budget, weights, report, context } = parseResultsParams(
     await searchParams,
   );
   const userId = await sessionUserId();
@@ -39,7 +39,7 @@ async function ResultsFromParams({
   // signedIn only picks the report or sign-in dialog; /api/flags re-checks.
   return (
     <ResultsView
-      key={`${query ?? ""}|${budget ?? ""}`}
+      key={`${query ?? ""}|${budget ?? ""}|${context.extraQueries.join("|")}`}
       query={query}
       initialBudget={budget}
       initialWeights={resolveInitialWeights({ url: weights, saved })}
@@ -47,6 +47,7 @@ async function ResultsFromParams({
       signedIn={userId !== null}
       googleEnabled={isGoogleConfigured}
       pendingReport={report}
+      context={context}
     />
   );
 }

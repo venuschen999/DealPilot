@@ -15,6 +15,7 @@ describe("parseResultsParams", () => {
       budget: 200,
       weights: null,
       report: null,
+      context: { extraQueries: [], attributes: null }, // a pre-#16 link
     });
   });
 
@@ -35,6 +36,22 @@ describe("parseResultsParams", () => {
     expect(
       parseResultsParams({ q: "x", report: "y".repeat(300) }).report,
     ).toBeNull();
+  });
+
+  it("#16: reads the Search page's extra queries and attributes as the search context", () => {
+    const parsed = parseResultsParams({
+      q: "white headphones",
+      qs: ["sony headphones"],
+      a: JSON.stringify({ color: "White", features: [] }),
+    });
+    expect(parsed.context).toEqual({
+      extraQueries: ["sony headphones"],
+      attributes: { color: "White", features: [] },
+    });
+    expect(parseResultsParams({ q: "lamp" }).context).toEqual({
+      extraQueries: [],
+      attributes: null,
+    });
   });
 
   it("uses the first value when a param repeats", () => {
