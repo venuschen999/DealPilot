@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { Page } from "@playwright/test";
+import { searchResponseSchema } from "../../src/lib/search/response";
 
 // #14 (POST /api/search) is not merged, so the browser's search request is
 // answered here with the recorded fixture. Nothing in the app knows about it:
@@ -10,6 +11,18 @@ const FIXTURE_PATH = path.join(
   "../../tests/fixtures/search/headphones-results.json",
 );
 const fixtureBody = readFileSync(FIXTURE_PATH, "utf8");
+
+// Fail fast if the recorded body drifts from the contract the app parses
+// (#14 route: listings, failedSources, cached).
+const fixture: unknown = JSON.parse(fixtureBody);
+searchResponseSchema.parse(fixture);
+if (
+  typeof fixture !== "object" ||
+  fixture === null ||
+  typeof (fixture as { cached?: unknown }).cached !== "boolean"
+) {
+  throw new Error(`${FIXTURE_PATH}: missing boolean "cached" (#14 contract)`);
+}
 
 export type ApiLog = { searchCalls: number; unexpected: string[] };
 
