@@ -39,38 +39,38 @@ Sign-in and sign-up are one step: the first sign-in creates the account. There a
 
 ### Manual check
 
-| Step | Expected |
-| --- | --- |
-| Open `/` signed out | Header shows **Sign in** |
-| Open `/wishlist` signed out | Redirects to `/sign-in?callbackUrl=%2Fwishlist` with a "return to where you were" banner |
-| Submit an email | "Check your email"; the link appears in the terminal |
-| Open the link | Back on `/wishlist`, signed in; header shows Wishlist, initials avatar, Sign out |
-| Open the same link again | "This link no longer works" with Send a new link |
-| Open `/admin` as SHOPPER | 403 page |
-| Set role ADMIN in Prisma Studio, reload | Header shows Admin; `/admin` loads |
-| Sign out | Header shows Sign in; the Session row is gone in Prisma Studio |
+| Step                                    | Expected                                                                                 |
+| --------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Open `/` signed out                     | Header shows **Sign in**                                                                 |
+| Open `/wishlist` signed out             | Redirects to `/sign-in?callbackUrl=%2Fwishlist` with a "return to where you were" banner |
+| Submit an email                         | "Check your email"; the link appears in the terminal                                     |
+| Open the link                           | Back on `/wishlist`, signed in; header shows Wishlist, initials avatar, Sign out         |
+| Open the same link again                | "This link no longer works" with Send a new link                                         |
+| Open `/admin` as SHOPPER                | 403 page                                                                                 |
+| Set role ADMIN in Prisma Studio, reload | Header shows Admin; `/admin` loads                                                       |
+| Sign out                                | Header shows Sign in; the Session row is gone in Prisma Studio                           |
 
 ## Commands
 
-| Command | Purpose |
-| --- | --- |
-| `npm run dev` | Dev server |
-| `npm run lint` / `npm run format:check` / `npm run typecheck` / `npm test` | Checks run before every commit |
-| `npm run format:check` | Prettier check (code and config) |
-| `npm run test:coverage` | Coverage (70% overall, 90% for `src/lib/ranking`) |
-| `npm run db:up` | Start local PostgreSQL |
-| `npx prisma studio` | Browse the database |
+| Command                                                                    | Purpose                                           |
+| -------------------------------------------------------------------------- | ------------------------------------------------- |
+| `npm run dev`                                                              | Dev server                                        |
+| `npm run lint` / `npm run format:check` / `npm run typecheck` / `npm test` | Checks run before every commit                    |
+| `npm run format:check`                                                     | Prettier check (code and config)                  |
+| `npm run test:coverage`                                                    | Coverage (70% overall, 90% for `src/lib/ranking`) |
+| `npm run db:up`                                                            | Start local PostgreSQL                            |
+| `npx prisma studio`                                                        | Browse the database                               |
 
 ## CI
 
 Every pull request to `main` and every push to `main` runs [`.github/workflows/ci.yml`](.github/workflows/ci.yml):
 
-| Job | Checks |
-| --- | --- |
-| Lint, format and typecheck | `npm run lint`, `npm run format:check`, `npm run typecheck` |
-| Tests and coverage | `prisma migrate deploy` on a throwaway `postgres:16` service, then `npm run test:coverage` |
-| npm audit | `npm audit --audit-level=high` |
-| Secrets scan | Gitleaks over the full git history |
+| Job                        | Checks                                                                                     |
+| -------------------------- | ------------------------------------------------------------------------------------------ |
+| Lint, format and typecheck | `npm run lint`, `npm run format:check`, `npm run typecheck`                                |
+| Tests and coverage         | `prisma migrate deploy` on a throwaway `postgres:16` service, then `npm run test:coverage` |
+| npm audit                  | `npm audit --audit-level=high`                                                             |
+| Secrets scan               | Gitleaks over the full git history                                                         |
 
 [`.github/workflows/claude-review.yml`](.github/workflows/claude-review.yml) asks Claude Code to review each PR against `CLAUDE.md`. It needs the `ANTHROPIC_API_KEY` repository secret (added by a repository admin under Settings → Secrets and variables → Actions); without it the job is skipped with a notice.
 
@@ -84,10 +84,10 @@ git config core.hooksPath .githooks
 
 DealPilot deploys with the **Vercel GitHub integration** only (no deploy workflow in GitHub Actions, no Vercel token in GitHub). Strategy and reasoning: [`docs/plans/11-deployment.md`](docs/plans/11-deployment.md).
 
-| Event | Result |
-| --- | --- |
-| Push to a PR branch | Vercel **preview** deployment on the preview database; Vercel posts the URL on the PR |
-| Merge to `main` | Vercel **production** deployment: `prisma migrate deploy` on the production database, then `next build` |
+| Event                                           | Result                                                                                                                                       |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| Push to a PR branch                             | Vercel **preview** deployment on the preview database; Vercel posts the URL on the PR                                                        |
+| Merge to `main`                                 | Vercel **production** deployment: `prisma migrate deploy` on the production database, then `next build`                                      |
 | Build fails (gate, migration, missing variable) | Deployment marked failed; the previous production deployment keeps serving; the PR shows a failing Vercel check with a link to the build log |
 
 `vercel.json` runs [`scripts/vercel-build.mjs`](scripts/vercel-build.mjs), which follows the unit-tested rules in [`src/lib/deploy/build-plan.mts`](src/lib/deploy/build-plan.mts):
@@ -105,16 +105,17 @@ Node is pinned to `24.x` in `package.json` `engines` (matches `.nvmrc` and CI).
 
 Names only; values live in Vercel → Project → Settings → Environment Variables (or your local `.env`), never in git. Use a different `AUTH_SECRET` per environment.
 
-| Name | Needed | Vercel scope | Purpose |
-| --- | --- | --- | --- |
-| `DATABASE_URL` | Required | Production, Preview (separate values) | Runtime connection; on Vercel the Neon **pooled** URL (`-pooler` host) |
-| `DATABASE_URL_UNPOOLED` | Required on Vercel | Production, Preview (separate values) | Direct connection used only by `prisma migrate deploy` during the build |
-| `DEALPILOT_PRODUCTION_DB_HOST` | Required on Vercel | Production and Preview (same value) | Production database host name (not a secret, e.g. `ep-xxxx.us-east-2.aws.neon.tech`); previews refuse to build against it |
-| `AUTH_SECRET` | Required | all (different values) | Auth.js encryption (`openssl rand -base64 32`) |
-| `AUTH_RESEND_KEY`, `EMAIL_FROM` | Required for email sign-in on any deployment | Production; Preview optional | Magic-link email (deployments run with `NODE_ENV=production`, so links are emailed, not logged) |
-| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Optional | Production only | Google sign-in. Redirect URI `https://<production-domain>/api/auth/callback/google`. Google allows no wildcard redirect URIs, so previews hide the Google button |
-| `AUTH_URL` | **Do not set** on Vercel | — | Auth.js trusts the Vercel host automatically (`VERCEL` is set); `AUTH_URL` would send every preview's callbacks to one host |
-| Anthropic and shopping API keys | Future (#14, #15) | Production, Preview | Not read by the code yet; named in those issues |
+| Name                                   | Needed                                       | Vercel scope                          | Purpose                                                                                                                                                          |
+| -------------------------------------- | -------------------------------------------- | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `DATABASE_URL`                         | Required                                     | Production, Preview (separate values) | Runtime connection; on Vercel the Neon **pooled** URL (`-pooler` host)                                                                                           |
+| `DATABASE_URL_UNPOOLED`                | Required on Vercel                           | Production, Preview (separate values) | Direct connection used only by `prisma migrate deploy` during the build                                                                                          |
+| `DEALPILOT_PRODUCTION_DB_HOST`         | Required on Vercel                           | Production and Preview (same value)   | Production database host name (not a secret, e.g. `ep-xxxx.us-east-2.aws.neon.tech`); previews refuse to build against it                                        |
+| `AUTH_SECRET`                          | Required                                     | all (different values)                | Auth.js encryption (`openssl rand -base64 32`)                                                                                                                   |
+| `AUTH_RESEND_KEY`, `EMAIL_FROM`        | Required for email sign-in on any deployment | Production; Preview optional          | Magic-link email (deployments run with `NODE_ENV=production`, so links are emailed, not logged)                                                                  |
+| `AUTH_GOOGLE_ID`, `AUTH_GOOGLE_SECRET` | Optional                                     | Production only                       | Google sign-in. Redirect URI `https://<production-domain>/api/auth/callback/google`. Google allows no wildcard redirect URIs, so previews hide the Google button |
+| `SERPAPI_API_KEY`                      | Required for search                          | Production, Preview                   | Google Shopping results (SerpApi), server-only; without it `POST /api/search` returns 503                                                                        |
+| `AUTH_URL`                             | **Do not set** on Vercel                     | —                                     | Auth.js trusts the Vercel host automatically (`VERCEL` is set); `AUTH_URL` would send every preview's callbacks to one host                                      |
+| Anthropic and shopping API keys        | Future (#14, #15)                            | Production, Preview                   | Not read by the code yet; named in those issues                                                                                                                  |
 
 Local `.env` template:
 
@@ -149,16 +150,16 @@ EMAIL_FROM="DealPilot <no-reply@example.com>"
 
 ### Rollback and troubleshooting
 
-| Situation | What to do |
-| --- | --- |
-| Bad code in production | Vercel → Deployments → previous production deployment → Instant Rollback (does **not** roll back the database) |
-| `prisma migrate deploy` failed | Deployment fails; production keeps the previous version. Read the error in the build log (and `_prisma_migrations.logs`). Fix with a new migration, or mark it `npx prisma migrate resolve --rolled-back <name>` (human, direct URL) and redeploy. Until resolved, later deploys fail too |
-| Schema change must be undone | Prisma has no automatic down migrations: write a new forward migration. Data loss: restore with Neon point-in-time restore |
-| `Refusing to build: ... production database` on a preview | Preview-scoped `DATABASE_URL`/`DATABASE_URL_UNPOOLED` are missing or copied from Production. Fix the scopes in Vercel |
-| `Refusing to build: ... only from main` | A production build from another branch (or CLI). Merge a reviewed PR instead |
-| `P1001 Can't reach database server` | Wrong host, Neon compute suspended past its limits, or the URL lacks `sslmode=require` |
-| `prepared statement "s0" already exists` | A Prisma CLI command used the pooled URL; migrations must use `DATABASE_URL_UNPOOLED` |
-| Magic link email fails on a preview | `AUTH_RESEND_KEY`/`EMAIL_FROM` not set for Preview (expected unless configured) |
+| Situation                                                 | What to do                                                                                                                                                                                                                                                                                |
+| --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bad code in production                                    | Vercel → Deployments → previous production deployment → Instant Rollback (does **not** roll back the database)                                                                                                                                                                            |
+| `prisma migrate deploy` failed                            | Deployment fails; production keeps the previous version. Read the error in the build log (and `_prisma_migrations.logs`). Fix with a new migration, or mark it `npx prisma migrate resolve --rolled-back <name>` (human, direct URL) and redeploy. Until resolved, later deploys fail too |
+| Schema change must be undone                              | Prisma has no automatic down migrations: write a new forward migration. Data loss: restore with Neon point-in-time restore                                                                                                                                                                |
+| `Refusing to build: ... production database` on a preview | Preview-scoped `DATABASE_URL`/`DATABASE_URL_UNPOOLED` are missing or copied from Production. Fix the scopes in Vercel                                                                                                                                                                     |
+| `Refusing to build: ... only from main`                   | A production build from another branch (or CLI). Merge a reviewed PR instead                                                                                                                                                                                                              |
+| `P1001 Can't reach database server`                       | Wrong host, Neon compute suspended past its limits, or the URL lacks `sslmode=require`                                                                                                                                                                                                    |
+| `prepared statement "s0" already exists`                  | A Prisma CLI command used the pooled URL; migrations must use `DATABASE_URL_UNPOOLED`                                                                                                                                                                                                     |
+| Magic link email fails on a preview                       | `AUTH_RESEND_KEY`/`EMAIL_FROM` not set for Preview (expected unless configured)                                                                                                                                                                                                           |
 
 Deployment URLs: not yet created; recorded in `docs/evidence/11-deployment.md` once the Vercel project exists.
 

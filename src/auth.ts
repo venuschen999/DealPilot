@@ -1,7 +1,7 @@
-import { PrismaAdapter } from "@auth/prisma-adapter";
 import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import Resend from "next-auth/providers/resend";
+import { createAuthAdapter } from "@/lib/auth/adapter";
 import { sendMagicLink } from "@/lib/auth/magic-link-email";
 import { prisma } from "@/lib/db/prisma";
 
@@ -14,7 +14,7 @@ export const isGoogleConfigured = Boolean(
 );
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  adapter: PrismaAdapter(prisma),
+  adapter: createAuthAdapter(prisma),
   // Database sessions so signing out deletes the session row (PRD US-8).
   session: { strategy: "database" },
   providers: [

@@ -1,5 +1,5 @@
 {
-  "_note": "Hand-written POST /api/search response in the provisional #17 contract (docs/plans/17-results-page.md). Sample data for tests and local browser checks only; never served by the app.",
+  "_note": "Hand-written POST /api/search 200 body in the #14 contract (PR #37: listings, failedSources, cached). Sample data for tests and mocked browser checks only; never served by the app.",
   "listings": [
     {
       "id": "aura-q45-amazon",
@@ -128,5 +128,6 @@
       "matchType": "SIMILAR"
     }
   ],
-  "failedSources": []
+  "failedSources": [],
+  "cached": false
 }

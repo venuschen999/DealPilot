@@ -41,7 +41,10 @@ export function dealScore(
     weights.price * factors.price +
     weights.quality * factors.quality +
     weights.popularity * factors.popularity;
-  return Math.round((100 * weighted) / total);
+  const raw = (100 * weighted) / total;
+  // Float error can push an exact .5 just below it (58.5 → 58.49999999999999),
+  // which would make weights with equal percentages score differently.
+  return Math.round(Number(raw.toFixed(9)));
 }
 
 export function factorScores(

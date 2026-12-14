@@ -80,7 +80,7 @@ Local React state in `ResultsView` only (`useState` + `useMemo`); no global stor
 
 `useMemo(() => rankListings(listings, { weights, budget }), [listings, weights, budget])`. The component reads `rank`, `badge`, `dealScore`, `factors`, `limitedData`; it never computes scores. New pure helpers in `src/lib/ranking/`: `PRESETS`, `presetFor(weights)`, `clampWeight`, `weightShares(weights)` (percent of score, total 1 when all 0).
 
-## Search API contract (provisional until #14)
+## Search API contract (provisional until #14; checked against PR #37 on 2026-12-13)
 
 Request: `POST /api/search`, body `{ "queries": [q] }` (architecture: "Queries → normalized listings").
 
@@ -89,13 +89,16 @@ Response 200 (validated with Zod in `src/lib/search/response.ts`):
 ```json
 {
   "listings": [Listing],
-  "failedSources": [{ "source": "google-shopping", "reason": "timeout" | "error" }]
+  "failedSources": [{ "source": "google-shopping", "reason": "timeout" | "error" }],
+  "cached": false
 }
 ```
 
+`cached` was added by #14 (PR #37); the client schema accepts and drops it.
+
 Errors: `{ "error": string }` with 400 / 429 / 5xx (CLAUDE.md convention). Client mapping: 429 → "Too many searches…", other non-OK, network error or invalid JSON → "Search is unavailable right now" with **Try again**. A 404 (route not built yet) is an error state, never fake listings. `listings: []` with failed sources = "No source responded"; `listings: []` without failures = empty state. Partial success = listings shown + notice.
 
-**Integration pending:** #14 must return this shape (or this schema is updated in #14's PR). Fixtures live only in `src/**/*.test.tsx` and `tests/fixtures/search/`; browser checks mock `/api/search` at the network layer (Playwright `page.route`), never in app code.
+**Checked against #14 (PR #37, `2bfb3bd`, still open):** the request (`{ queries: [q] }`, 1–3 trimmed strings ≤ 200 chars, which `/results` already caps at 200), the 200 body, `failedSources` ids/reasons and the error statuses (400 `{error}` for bad JSON or input, 429 `{error}` + `Retry-After`, 503 `{error}` when no provider key is configured) all match this client. Differences, none breaking: the extra `cached` flag; the client ignores the error message and `Retry-After` and shows its own copy; with one configured source and one query, a _partial_ failure cannot come back from the real route (#14 names a source as failed if any of its query calls fails, so partial needs a second source or a second query) — the Results partial-failure notice is exercised by component tests and a mocked browser check. Verified in a temporary integration worktree (`tmp/17-37-integration`, never pushed) with a contract test that wires `searchListings` to the real `handleSearch`; that test lands in #30 once #37 is merged. Fixtures live only in `src/**/*.test.tsx` and `tests/fixtures/search/`; browser checks mock `/api/search` at the network layer (Playwright `page.route`), never in app code.
 
 Navigation contract for #16: `/results?q=<text>&budget=<dollars>`; no `q` → "Start a search" state linking to `/`. Refresh / direct navigation repeat the search (served from the 30-minute cache once #14 lands).
 
