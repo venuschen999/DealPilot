@@ -10,6 +10,11 @@ vi.mock(
   "next/navigation",
   () => import("../../../tests/helpers/next-navigation"),
 );
+// The cards' report action (#22) imports the sign-in server actions (Auth.js).
+vi.mock("@/app/sign-in/actions", () => ({
+  emailSignIn: vi.fn(),
+  googleSignIn: vi.fn(),
+}));
 
 const SAVED: Weights = { price: 15, quality: 65, popularity: 20 };
 const SAVE = { name: "Save as my default" };
