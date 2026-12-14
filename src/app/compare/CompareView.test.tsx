@@ -12,7 +12,9 @@ const KESTREL = "Kestrel Studio ANC Pro";
 const Q = "wireless headphones";
 
 function stubSearch(body: unknown = fixture, status = 200) {
-  const fetchMock = vi.fn(
+  const fetchMock = vi.fn<
+    (url: unknown, init?: RequestInit) => Promise<Response>
+  >(
     async () =>
       new Response(JSON.stringify(body), {
         status,
@@ -22,6 +24,10 @@ function stubSearch(body: unknown = fixture, status = 200) {
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
+
+// Counts only search requests: #18's debounced /api/explain call may also run.
+const searchCalls = (fetchMock: ReturnType<typeof stubSearch>) =>
+  fetchMock.mock.calls.filter(([url]) => url === "/api/search");
 
 function renderCompare(
   ids: string,
@@ -175,7 +181,7 @@ describe("/compare table (#19 AC2 / US-5 AC2)", () => {
       budget: 200,
     });
     const t = await table();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(searchCalls(fetchMock)).toHaveLength(1);
     expect(
       screen.getByRole("heading", { level: 1, name: "Compare 3 products" }),
     ).toBeTruthy();
@@ -353,7 +359,7 @@ describe("/compare and search history (#21)", () => {
     const fetchMock = stubSearch();
     renderCompare("aura-q45-amazon,vellum-h7-target");
     await table();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(searchCalls(fetchMock)).toHaveLength(1);
     const init = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
     expect(JSON.parse(String(init.body))).toEqual({
       queries: ["wireless headphones"],
