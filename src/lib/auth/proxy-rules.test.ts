@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { hasSessionCookie, signInRedirect } from "./proxy-rules";
 
 describe("signInRedirect", () => {
-  it.each(["/wishlist", "/admin", "/admin/flags/abc"])(
+  it.each(["/wishlist", "/admin", "/admin/flags/abc", "/account"])(
     "US-8 AC: sends a guest on protected route %s to sign-in",
     (path) => {
       expect(signInRedirect(path, "", false)).toBe(
@@ -24,6 +24,7 @@ describe("signInRedirect", () => {
     "/sign-in",
     "/wishlistings",
     "/administrator",
+    "/account-deleted", // #27: shown after deletion, when no one is signed in
   ])("leaves public route %s alone", (path) => {
     expect(signInRedirect(path, "", false)).toBeNull();
   });
