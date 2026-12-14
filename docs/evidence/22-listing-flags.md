@@ -276,6 +276,12 @@ How each finding was handled:
 - Nit: stale plan line → fixed.
 - Nit: old-hash flags on a preview DB → none exist; recreate the preview branch if any do.
 
+### PR and CI
+
+- PR #36 retargeted from `feat/17-results-page` to `main` after `e2696fa`. It stays Draft with "Refs #22".
+- `git diff --name-only origin/main...HEAD` lists 51 files, all #22.
+- CI only fires on `pull_request` opened, synchronize or reopened, so the retarget alone started no run. This commit is the first push after the retarget. The CI result for its exact SHA is in the PR description, because recording it here would need yet another push.
+
 ### Still pending
 
 - **#16:** full extracted search attributes and the generated `queries`. PR stays Draft with "Refs #22".
