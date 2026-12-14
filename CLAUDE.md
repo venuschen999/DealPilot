@@ -17,12 +17,12 @@ AI-powered shopping assistant: a shopper searches by product name or photo, Deal
 - `npm run test:watch`: Vitest in watch mode
 - Single file: `npx vitest run src/lib/ranking/score.test.ts`; single test: `npx vitest run -t "US-3 AC1"`
 - `npm run test:coverage`: Vitest with coverage (CI fails below 70% overall or below 90% for `src/lib/ranking`; both thresholds live in `vitest.config.ts`)
+- `npm run test:mutation`: Stryker on `src/lib/ranking` (on demand, not in CI; fails below a 90% mutation score; HTML report in `reports/mutation/`)
 - `npm audit --audit-level=high`: dependency scan (CI fails on high or critical)
 - `git config core.hooksPath .githooks`: once per clone, enables the Gitleaks pre-commit secrets scan
 
 Added together with the feature that needs them (not in `package.json` yet):
 - `npm run test:e2e`: Playwright
-- `npm run test:mutation`: Stryker on `src/lib/ranking`
 - `npx prisma migrate dev --name <name>`: create and apply a migration
 - `npx prisma studio`: browse the local database
 - `docker compose up -d db`: start local PostgreSQL (connection string in `.env`, template in `.env.example`)
