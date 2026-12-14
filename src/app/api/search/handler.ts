@@ -34,7 +34,7 @@ export async function handleSearch(
     return error(503, "Search is not available right now");
   }
 
-  const userId = await deps.getUserId().catch(() => null);
+  const userId = await sessionUser(deps);
   const retryAfter = await checkRateLimit(request, userId, deps);
   if (retryAfter !== null) {
     return error(
@@ -56,6 +56,17 @@ export async function handleSearch(
     await recordHistory(deps, userId, parsed.data.queries[0]);
   }
   return Response.json(result);
+}
+
+// A broken session lookup must not take search down: fall back to the guest
+// path (IP rate limit, no history), but say so in the logs.
+async function sessionUser(deps: SearchDeps): Promise<string | null> {
+  try {
+    return await deps.getUserId();
+  } catch (e) {
+    console.warn("session lookup failed", e instanceof Error ? e.message : e);
+    return null;
+  }
 }
 
 // History is a convenience: a failed write is logged (without the query,
