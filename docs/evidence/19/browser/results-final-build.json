@@ -1,0 +1,153 @@
+{
+  "_note": "Verbatim return values of the Playwright MCP runs on the final build (after e16db62; `npm run build` then `next start -p 3000`), only /api/search mocked with tests/fixtures/search/headphones-results.json via page.route. check-desktop.js reads state immediately after key presses without waiting for React to re-render, so its afterOne.pressed, atFour.novaDisabled/tray and afterRemove.focused are read-before-render timing artefacts; check-interactions.js waits and is authoritative for those.",
+  "check-interactions.js": {
+    "desktop": {
+      "firstToggleRenderMs": 35,
+      "oneSelected": {
+        "trayButtonDisabled": true,
+        "headerDisabled": true
+      },
+      "atFour": {
+        "novaDisabled": true,
+        "renewedDisabled": true,
+        "hint": "You can compare up to 4 products.",
+        "url": "http://localhost:3000/results?q=wireless+headphones&budget=200&ids=aura-q45-amazon,vellum-h7-target,brio-lite-amazon,vellum-h7-openbox-bestbuy",
+        "headerLink": "/compare?q=wireless+headphones&ids=aura-q45-amazon,vellum-h7-target,brio-lite-amazon,vellum-h7-openbox-bestbuy&budget=200&w=30-45-25"
+      },
+      "resultsDocScrollWithTray": [1425, 1440],
+      "afterFifthClickUrl": "http://localhost:3000/results?q=wireless+headphones&budget=200&ids=aura-q45-amazon,vellum-h7-target,brio-lite-amazon,vellum-h7-openbox-bestbuy",
+      "afterKeyboardRemove": {
+        "url": "http://localhost:3000/results?q=wireless+headphones&budget=200&ids=aura-q45-amazon,vellum-h7-target,vellum-h7-openbox-bestbuy",
+        "focused": "H2: 3 selected for comparison",
+        "brioPressed": "false"
+      },
+      "afterReloadPressed": [
+        "Compare AuraSound Q45 Wireless ANC Headphones",
+        "Compare Vellum H7 Noise Cancelling Headphones",
+        "Compare Vellum H7 Noise Cancelling Headphones (Open Box)"
+      ],
+      "compareUrl": "http://localhost:3000/compare?q=wireless+headphones&ids=aura-q45-amazon,vellum-h7-target,vellum-h7-openbox-bestbuy&budget=200&w=30-45-25",
+      "tableScroll": {
+        "table": 1190,
+        "box": 1190,
+        "overflow": "auto",
+        "docScroll": 1440,
+        "vw": 1440
+      },
+      "backUrl": "http://localhost:3000/results?q=wireless+headphones&budget=200&ids=aura-q45-amazon,vellum-h7-target,vellum-h7-openbox-bestbuy",
+      "afterClearUrl": "http://localhost:3000/results?q=wireless+headphones&budget=200",
+      "emptyDocScroll": [1440, 1440]
+    },
+    "mobile": {
+      "firstToggleRenderMs": 33,
+      "oneSelected": {
+        "trayButtonDisabled": true,
+        "headerDisabled": true
+      },
+      "atFour": {
+        "novaDisabled": true,
+        "renewedDisabled": true,
+        "hint": "You can compare up to 4 products.",
+        "url": "http://localhost:3000/results?q=wireless+headphones&budget=200&ids=aura-q45-amazon,vellum-h7-target,brio-lite-amazon,vellum-h7-openbox-bestbuy",
+        "headerLink": "/compare?q=wireless+headphones&ids=aura-q45-amazon,vellum-h7-target,brio-lite-amazon,vellum-h7-openbox-bestbuy&budget=200&w=30-45-25"
+      },
+      "resultsDocScrollWithTray": [375, 390],
+      "afterFifthClickUrl": "http://localhost:3000/results?q=wireless+headphones&budget=200&ids=aura-q45-amazon,vellum-h7-target,brio-lite-amazon,vellum-h7-openbox-bestbuy",
+      "afterKeyboardRemove": {
+        "url": "http://localhost:3000/results?q=wireless+headphones&budget=200&ids=aura-q45-amazon,vellum-h7-target,vellum-h7-openbox-bestbuy",
+        "focused": "H2: 3 selected for comparison",
+        "brioPressed": "false"
+      },
+      "afterReloadPressed": [
+        "Compare AuraSound Q45 Wireless ANC Headphones",
+        "Compare Vellum H7 Noise Cancelling Headphones",
+        "Compare Vellum H7 Noise Cancelling Headphones (Open Box)"
+      ],
+      "compareUrl": "http://localhost:3000/compare?q=wireless+headphones&ids=aura-q45-amazon,vellum-h7-target,vellum-h7-openbox-bestbuy&budget=200&w=30-45-25",
+      "tableScroll": {
+        "table": 640,
+        "box": 325,
+        "overflow": "auto",
+        "docScroll": 375,
+        "vw": 390
+      },
+      "backUrl": "http://localhost:3000/results?q=wireless+headphones&budget=200&ids=aura-q45-amazon,vellum-h7-target,vellum-h7-openbox-bestbuy",
+      "afterClearUrl": "http://localhost:3000/results?q=wireless+headphones&budget=200",
+      "emptyDocScroll": [375, 390]
+    }
+  },
+  "check-desktop.js": {
+    "emptyCalls": 0,
+    "headerDisabled0": true,
+    "afterOne": {
+      "pressed": "false",
+      "trayDisabled": true,
+      "url": "http://localhost:3000/results?q=wireless+headphones&budget=200&ids=aura-q45-amazon"
+    },
+    "atFour": {
+      "novaDisabled": false,
+      "tray": "3 selected for comparison",
+      "url": "http://localhost:3000/results?q=wireless+headphones&budget=200&ids=aura-q45-amazon,vellum-h7-target,brio-lite-amazon,vellum-h7-openbox-bestbuy"
+    },
+    "toggleBox": {
+      "x": 1027.5,
+      "y": 1068,
+      "width": 116.421875,
+      "height": 44
+    },
+    "removeBox": {
+      "x": 502.796875,
+      "y": 944,
+      "width": 44,
+      "height": 44
+    },
+    "afterRemove": {
+      "url": "http://localhost:3000/results?q=wireless+headphones&budget=200&ids=aura-q45-amazon,vellum-h7-target",
+      "focused": ""
+    },
+    "afterReload": {
+      "aura": "true",
+      "vellum": "true"
+    },
+    "compareHref": "/compare?q=wireless+headphones&ids=aura-q45-amazon,vellum-h7-target&budget=200&w=30-45-25",
+    "compare": {
+      "url": "http://localhost:3000/compare?q=wireless+headphones&ids=aura-q45-amazon,vellum-h7-target&budget=200&w=30-45-25",
+      "h1": "Compare 2 products",
+      "searchCallsForCompare": 1,
+      "best": [
+        "Price: $139.50 BEST",
+        "Rating: 4.6 BEST",
+        "Reviews: 12,840 BEST"
+      ]
+    },
+    "direct": {
+      "cols": [
+        "AuraSound Q45 Wireless ANC Headphones",
+        "Vellum H7 Noise Cancelling Headphones",
+        "Kestrel Studio ANC Pro"
+      ],
+      "tags": ["BEST OVERALL · #1", "#2", "OVER BUDGET"],
+      "best": [
+        "Price: $139.50 BEST",
+        "Return window: 90 days BEST",
+        "Rating: 4.8 BEST",
+        "Reviews: 12,840 BEST"
+      ],
+      "deal": ["61", "54", "49"]
+    },
+    "notices": [
+      "1 selected listing is no longer in these results.",
+      "1 duplicate was ignored.",
+      "Only 4 products can be compared; 1 more was ignored."
+    ],
+    "back": {
+      "url": "http://localhost:3000/results?q=wireless+headphones&ids=aura-q45-amazon,vellum-h7-target,kestrel-studio-walmart,brio-lite-amazon",
+      "pressed": 4
+    }
+  },
+  "review-fix-check (inline)": {
+    "unknownIdsTray": "2 selected for comparison",
+    "focusAfterClear": "H2: Best deals for you",
+    "emptyNotice": "1 duplicate was ignored."
+  }
+}

@@ -1,0 +1,334 @@
+// @vitest-environment jsdom
+import { cleanup, render, screen, within } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import fixture from "../../../tests/fixtures/search/headphones-results.json";
+import { DEFAULT_WEIGHTS, type Weights } from "@/lib/ranking/score";
+import { CompareView } from "./CompareView";
+
+const AURA = "AuraSound Q45 Wireless ANC Headphones";
+const VELLUM = "Vellum H7 Noise Cancelling Headphones";
+const KESTREL = "Kestrel Studio ANC Pro";
+const Q = "wireless headphones";
+
+function stubSearch(body: unknown = fixture, status = 200) {
+  const fetchMock = vi.fn(
+    async () =>
+      new Response(JSON.stringify(body), {
+        status,
+        headers: { "content-type": "application/json" },
+      }),
+  );
+  vi.stubGlobal("fetch", fetchMock);
+  return fetchMock;
+}
+
+function renderCompare(
+  ids: string,
+  opts: { query?: string | null; budget?: number; weights?: Weights } = {},
+) {
+  const { query = Q, budget, weights = DEFAULT_WEIGHTS } = opts;
+  return render(
+    <CompareView
+      query={query}
+      rawIds={ids}
+      budget={budget}
+      weights={weights}
+    />,
+  );
+}
+
+const table = () =>
+  screen.findByRole("table", { name: /Side-by-side comparison/ });
+
+// Column titles, in order, from the header row. Titles are plain text in the
+// header cell, so match the longest known title each header contains.
+const KNOWN_TITLES = [
+  ...fixture.listings.map((l) => l.title),
+  "Listing x",
+  "Listing y",
+  "Listing z",
+].sort((a, b) => b.length - a.length);
+
+function columnTitles(t: HTMLElement) {
+  return within(t)
+    .getAllByRole("columnheader")
+    .slice(1)
+    .map(
+      (th) =>
+        KNOWN_TITLES.find((title) => th.textContent?.includes(title)) ?? null,
+    );
+}
+
+function row(t: HTMLElement, name: string) {
+  const header = within(t).getByRole("rowheader", { name });
+  const tr = header.closest("tr");
+  if (!tr) throw new Error(`no row ${name}`);
+  return within(tr).getAllByRole("cell");
+}
+
+// Titles of the columns whose cell in this row carries the BEST tag.
+function bestIn(t: HTMLElement, name: string) {
+  const titles = columnTitles(t);
+  return row(t, name).flatMap((cell, i) =>
+    within(cell).queryByText("BEST") ? [titles[i]] : [],
+  );
+}
+
+const cellText = (t: HTMLElement, name: string) =>
+  row(t, name).map((c) => c.textContent);
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+describe("/compare empty state (#19 AC3 / US-5 AC2)", () => {
+  it("#19 AC3: no ids shows the empty state and searches nothing", () => {
+    const fetchMock = stubSearch();
+    renderCompare("");
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Compare products" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "No products selected yet" }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        "Pick at least 2 products from your results to see their price, quality and popularity side by side.",
+      ),
+    ).toBeTruthy();
+    const steps = screen.getByRole("list", { name: "How to compare" });
+    expect(within(steps).getAllByRole("listitem")).toHaveLength(3);
+    expect(
+      screen
+        .getByRole("link", { name: "Choose from results" })
+        .getAttribute("href"),
+    ).toBe("/results?q=wireless+headphones");
+    expect(
+      screen
+        .getByRole("link", { name: "Start a new search" })
+        .getAttribute("href"),
+    ).toBe("/");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("#19 AC3: a single id also shows the empty state (fewer than 2)", () => {
+    const fetchMock = stubSearch();
+    renderCompare("aura-q45-amazon");
+    expect(
+      screen.getByRole("heading", { name: "No products selected yet" }),
+    ).toBeTruthy();
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("#19: ids without a search query show the empty state pointing at /results", () => {
+    const fetchMock = stubSearch();
+    renderCompare("aura-q45-amazon,vellum-h7-target", { query: null });
+    expect(
+      screen.getByRole("heading", { name: "No products selected yet" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe(
+      "This compare link doesn't say which search it came from. Choose products from your results again.",
+    );
+    expect(
+      screen
+        .getByRole("link", { name: "Choose from results" })
+        .getAttribute("href"),
+    ).toBe("/results");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("#19 AC3 (review finding 8): the empty state still reports ignored duplicate ids", () => {
+    stubSearch();
+    renderCompare("aura-q45-amazon,aura-q45-amazon");
+    expect(
+      screen.getByRole("heading", { name: "No products selected yet" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe(
+      "1 duplicate was ignored.",
+    );
+  });
+
+  it("#19: when every selected id is stale, the empty state says so", async () => {
+    stubSearch();
+    renderCompare("gone-1,gone-2");
+    expect(
+      await screen.findByRole("heading", { name: "No products selected yet" }),
+    ).toBeTruthy();
+    expect(screen.getByRole("status").textContent).toBe(
+      "2 selected listings are no longer in these results. Search again to pick new ones.",
+    );
+  });
+});
+
+describe("/compare table (#19 AC2 / US-5 AC2)", () => {
+  it("US-5 AC2: re-runs the search once and shows the selected listings side by side, top pick first", async () => {
+    const fetchMock = stubSearch();
+    renderCompare("kestrel-studio-walmart,vellum-h7-target,aura-q45-amazon", {
+      budget: 200,
+    });
+    const t = await table();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(
+      screen.getByRole("heading", { level: 1, name: "Compare 3 products" }),
+    ).toBeTruthy();
+    // In-budget columns by rank, then over-budget ones.
+    expect(columnTitles(t)).toEqual([AURA, VELLUM, KESTREL]);
+    const headers = within(t).getAllByRole("columnheader").slice(1);
+    expect(within(headers[0]).getByText("BEST OVERALL · #1")).toBeTruthy();
+    expect(within(headers[1]).getByText("#2")).toBeTruthy();
+    expect(within(headers[2]).getByText("OVER BUDGET")).toBeTruthy();
+  });
+
+  it("#19 AC2: marks the best value per comparable row", async () => {
+    stubSearch();
+    renderCompare("aura-q45-amazon,vellum-h7-target,kestrel-studio-walmart", {
+      budget: 200,
+    });
+    const t = await table();
+    // Scores come from rankListings with the URL weights (hand-checked in
+    // docs/plans/19-compare.md): 61, 54, 49.
+    expect(cellText(t, "Deal score")).toEqual(["61", "54", "49"]);
+    expect(bestIn(t, "Price")).toEqual([VELLUM]);
+    expect(bestIn(t, "Return window")).toEqual([KESTREL]);
+    expect(bestIn(t, "Rating")).toEqual([KESTREL]);
+    expect(bestIn(t, "Reviews")).toEqual([AURA]);
+    // Free-text and label rows are shown but not ranked.
+    expect(bestIn(t, "Shipping")).toEqual([]);
+    expect(bestIn(t, "Image match")).toEqual([]);
+    expect(cellText(t, "Image match")).toEqual([
+      "Exact match",
+      "Similar",
+      "Similar",
+    ]);
+  });
+
+  it("#19 AC2 ties and missing data: tied best values are all marked, missing never wins", async () => {
+    const base = fixture.listings[0];
+    const listing = (id: string, over: Record<string, unknown>) => ({
+      ...base,
+      id,
+      title: `Listing ${id}`,
+      url: `https://example.test/${id}`,
+      ...over,
+    });
+    stubSearch({
+      failedSources: [],
+      listings: [
+        listing("x", {
+          price: 100,
+          rating: null,
+          reviewCount: null,
+          returnDays: 30,
+        }),
+        listing("y", {
+          price: 100,
+          rating: 4.5,
+          reviewCount: 2000,
+          returnDays: 30,
+        }),
+        listing("z", {
+          price: 120,
+          rating: 4.5,
+          reviewCount: 5000,
+          returnDays: 14,
+        }),
+      ],
+    });
+    renderCompare("x,y,z");
+    const t = await table();
+    const byTitle = (names: (string | null)[]) => [...names].sort();
+    expect(byTitle(bestIn(t, "Price"))).toEqual(["Listing x", "Listing y"]);
+    expect(byTitle(bestIn(t, "Return window"))).toEqual([
+      "Listing x",
+      "Listing y",
+    ]);
+    // Present ratings all tie and x has none: nothing stands out.
+    expect(bestIn(t, "Rating")).toEqual([]);
+    expect(bestIn(t, "Reviews")).toEqual(["Listing z"]);
+    const titles = columnTitles(t);
+    const x = titles.indexOf("Listing x");
+    expect(cellText(t, "Rating")[x]).toBe("No rating");
+    expect(cellText(t, "Reviews")[x]).toBe("Not listed");
+  });
+
+  it("#19: the weights from the URL drive scores and order, and are stated", async () => {
+    stubSearch();
+    renderCompare("aura-q45-amazon,vellum-h7-target", {
+      weights: { price: 70, quality: 20, popularity: 10 },
+    });
+    const t = await table();
+    expect(columnTitles(t)).toEqual([VELLUM, AURA]);
+    expect(cellText(t, "Deal score")).toEqual(["53", "42"]);
+    expect(
+      screen.getByText(
+        "Scored with your weights: Price 70% · Quality 20% · Popularity 10%",
+      ),
+    ).toBeTruthy();
+  });
+
+  it("#19: states weights and budget, links back to results with the selection, and links each listing", async () => {
+    stubSearch();
+    renderCompare("aura-q45-amazon,vellum-h7-target", { budget: 200 });
+    await table();
+    expect(
+      screen.getByText(
+        "Scored with your weights: Price 30% · Quality 45% · Popularity 25% · Budget $200.00",
+      ),
+    ).toBeTruthy();
+    expect(
+      screen
+        .getByRole("link", { name: "Back to results" })
+        .getAttribute("href"),
+    ).toBe(
+      "/results?q=wireless+headphones&budget=200&w=30-45-25&ids=aura-q45-amazon,vellum-h7-target",
+    );
+    const view = screen.getByRole("link", { name: /^View on Amazon/ });
+    expect(view.getAttribute("href")).toBe(fixture.listings[0].url);
+    expect(view.getAttribute("target")).toBe("_blank");
+    expect(screen.queryByText(/Sample listings/)).toBeNull();
+  });
+
+  it("#19: stale, duplicate, invalid and extra ids are reported and the rest compared", async () => {
+    stubSearch();
+    renderCompare(
+      `aura-q45-amazon,gone,aura-q45-amazon,vellum-h7-target,${"x".repeat(600)},kestrel-studio-walmart,brio-lite-amazon,nova-anc-other`,
+    );
+    const t = await table();
+    // Review finding 4: the stale id does not take one of the 4 columns.
+    expect(columnTitles(t)).toHaveLength(4);
+    const notes = within(screen.getByRole("status"))
+      .getAllByRole("listitem")
+      .map((li) => li.textContent);
+    expect(notes).toEqual([
+      "1 selected listing is no longer in these results.",
+      "1 duplicate was ignored.",
+      "1 invalid id was ignored.",
+      "Only 4 products can be compared; 1 more was ignored.",
+    ]);
+  });
+
+  it("#19: a failed search shows the error panel with Try again", async () => {
+    stubSearch({ error: "boom" }, 500);
+    renderCompare("aura-q45-amazon,vellum-h7-target");
+    expect(
+      await screen.findByRole("heading", {
+        name: "Search is unavailable right now",
+      }),
+    ).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Try again" })).toBeTruthy();
+  });
+});
+
+describe("/compare and search history (#21)", () => {
+  it("#21 AC2: re-running the search on load never asks to record history", async () => {
+    const fetchMock = stubSearch();
+    renderCompare("aura-q45-amazon,vellum-h7-target");
+    await table();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const init = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toEqual({
+      queries: ["wireless headphones"],
+    });
+  });
+});

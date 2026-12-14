@@ -1,7 +1,12 @@
 import { describe, expect, it } from "vitest";
 import fixture from "../../../tests/fixtures/google-shopping/headphones.json";
 import { normalizeShoppingResults } from "../sources/google-shopping/normalize";
-import { activePresetId, WEIGHT_PRESETS } from "./presets";
+import {
+  activePresetId,
+  clampWeight,
+  WEIGHT_PRESETS,
+  weightShares,
+} from "./presets";
 import { rankListings } from "./rank";
 import { DEFAULT_WEIGHTS } from "./score";
 
@@ -68,5 +73,49 @@ describe("weight presets", () => {
     for (const order of orders) expect(order).toHaveLength(listings.length);
     // Presets exist to change the order; identical orders would make them inert.
     expect(new Set(orders.map((o) => o.join())).size).toBeGreaterThan(1);
+  });
+});
+
+describe("clampWeight", () => {
+  it.each([
+    [0, 0],
+    [45, 45],
+    [100, 100],
+    [-5, 0],
+    [130, 100],
+    [42, 40],
+    [43, 45],
+    [Number.NaN, 0],
+    [Number.POSITIVE_INFINITY, 0],
+  ])("DESIGN §4.2: maps %s to %s (0–100, step 5)", (input, expected) => {
+    expect(clampWeight(input)).toBe(expected);
+  });
+});
+
+describe("weightShares", () => {
+  it("DESIGN §4.2: shows each weight as a rounded % of the score", () => {
+    expect(weightShares(DEFAULT_WEIGHTS)).toEqual({
+      price: 30,
+      quality: 45,
+      popularity: 25,
+    });
+    expect(weightShares({ price: 50, quality: 50, popularity: 0 })).toEqual({
+      price: 50,
+      quality: 50,
+      popularity: 0,
+    });
+    expect(weightShares({ price: 10, quality: 10, popularity: 10 })).toEqual({
+      price: 33,
+      quality: 33,
+      popularity: 33,
+    });
+  });
+
+  it("DESIGN §6: all-zero weights give 0% each instead of dividing by zero", () => {
+    expect(weightShares({ price: 0, quality: 0, popularity: 0 })).toEqual({
+      price: 0,
+      quality: 0,
+      popularity: 0,
+    });
   });
 });

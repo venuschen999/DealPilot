@@ -1,0 +1,101 @@
+import { type RateLimiter, rateLimitKey } from "@/lib/search/rate-limit";
+import {
+  type SearchCacheStore,
+  searchListings,
+} from "@/lib/search/search-listings";
+import type { ProductSource } from "@/lib/sources/types";
+import { searchRequestSchema } from "./schema";
+
+export type SearchDeps = {
+  sources: readonly ProductSource[];
+  cache: SearchCacheStore;
+  limiter: RateLimiter;
+  // From the server session only; never from the request (CLAUDE.md).
+  getUserId: () => Promise<string | null>;
+  // Adds or moves the query to the top of the user's last 10 (#21).
+  recordSearch: (userId: string, query: string) => Promise<void>;
+  now: () => Date;
+};
+
+const error = (status: number, message: string, headers?: HeadersInit) =>
+  Response.json({ error: message }, { status, headers });
+
+export async function handleSearch(
+  request: Request,
+  deps: SearchDeps,
+): Promise<Response> {
+  const body = await request.json().catch(() => undefined);
+  if (body === undefined) return error(400, "Request body must be JSON");
+  const parsed = searchRequestSchema.safeParse(body);
+  if (!parsed.success) {
+    return error(400, "Provide 1 to 3 search queries of up to 200 characters");
+  }
+  if (deps.sources.length === 0) {
+    return error(503, "Search is not available right now");
+  }
+
+  const userId = await sessionUser(deps);
+  const retryAfter = await checkRateLimit(request, userId, deps);
+  if (retryAfter !== null) {
+    return error(
+      429,
+      `Too many searches. Try again in ${retryAfter} seconds.`,
+      {
+        "Retry-After": String(retryAfter),
+      },
+    );
+  }
+
+  const result = await searchListings({
+    queries: parsed.data.queries,
+    sources: deps.sources,
+    cache: deps.cache,
+    now: deps.now,
+  });
+  if (userId && parsed.data.recordHistory) {
+    await recordHistory(deps, userId, parsed.data.queries[0]);
+  }
+  return Response.json(result);
+}
+
+// A broken session lookup must not take search down: fall back to the guest
+// path (IP rate limit, no history), but say so in the logs.
+async function sessionUser(deps: SearchDeps): Promise<string | null> {
+  try {
+    return await deps.getUserId();
+  } catch (e) {
+    console.warn("session lookup failed", e instanceof Error ? e.message : e);
+    return null;
+  }
+}
+
+// History is a convenience: a failed write is logged (without the query,
+// which is personal data) and the shopper still gets their results.
+async function recordHistory(deps: SearchDeps, userId: string, query: string) {
+  try {
+    await deps.recordSearch(userId, query.replace(/\s+/g, " "));
+  } catch (e) {
+    console.warn(
+      "search history write failed",
+      e instanceof Error ? e.message : e,
+    );
+  }
+}
+
+// Returns seconds to wait, or null when the search may run. If the counter
+// store is down the search is allowed (and logged): a broken limiter table
+// should not take search down with it.
+async function checkRateLimit(
+  request: Request,
+  userId: string | null,
+  deps: SearchDeps,
+): Promise<number | null> {
+  try {
+    const key = rateLimitKey(userId, request.headers);
+    const decision = await deps.limiter.hit(key, deps.now());
+    return decision.allowed ? null : decision.retryAfterSeconds;
+  } catch (e) {
+    console.warn("rate limit check failed", e instanceof Error ? e.message : e);
+    return null;
+  }
+}

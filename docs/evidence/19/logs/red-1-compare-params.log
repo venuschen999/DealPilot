@@ -1,0 +1,29 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+
+ RUN  v4.1.12 /Users/collinscao/Documents/ai coding/project3/DealPilot-19-compare
+
+ ❯ src/lib/compare/compare-params.test.ts (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/lib/compare/compare-params.test.ts [ src/lib/compare/compare-params.test.ts ]
+Error: Cannot find module './compare-params' imported from /Users/collinscao/Documents/ai coding/project3/DealPilot-19-compare/src/lib/compare/compare-params.test.ts
+ ❯ src/lib/compare/compare-params.test.ts:4:1
+      2| import { describe, expect, it } from "vitest";
+      3| import { DEFAULT_WEIGHTS } from "../ranking/score";
+      4| import {
+       | ^
+      5|   MAX_COMPARE,
+      6|   compareHref,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  13:47:17
+   Duration  158ms (transform 16ms, setup 0ms, import 0ms, tests 0ms, environment 0ms)
+

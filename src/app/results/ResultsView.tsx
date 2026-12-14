@@ -1,0 +1,216 @@
+"use client";
+
+import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { compareHref } from "@/lib/compare/compare-params";
+import { clampWeight } from "@/lib/ranking/presets";
+import { rankListings } from "@/lib/ranking/rank";
+import { DEFAULT_WEIGHTS, type Weights } from "@/lib/ranking/score";
+import type { SearchResponse } from "@/lib/search/response";
+import type { Listing } from "@/lib/sources/types";
+import { CompareButton, CompareToggle, CompareTray } from "./CompareControls";
+import { ListingCard } from "./ListingCard";
+import { OverBudgetList } from "./OverBudgetList";
+import { PrioritiesPanel } from "./PrioritiesPanel";
+import { QuerySummary } from "./QuerySummary";
+import { parseBudget } from "./results-params";
+import { SourceFailureNotice } from "./SourceFailureNotice";
+import { NoListings, NoQuery, SearchFailed, Searching } from "./StatusPanels";
+import { PAGE } from "./styles";
+import { useSaveWeights } from "./save-weights";
+import { useCompareSelection } from "./use-compare-selection";
+import { useSearch } from "./use-search";
+
+type Props = {
+  query: string | null;
+  initialBudget?: number;
+  // URL w=, else the shopper's saved defaults, else 30/45/25 (#21; page.tsx).
+  initialWeights?: Weights;
+  // Signed in: show "Save as my default" (#21).
+  canSaveWeights?: boolean;
+};
+
+type Start = Omit<Props, "query">;
+
+export function ResultsView({ query, ...start }: Props) {
+  if (!query) return <NoQuery />;
+  return <SearchResults query={query} {...start} />;
+}
+
+function SearchResults({ query, ...start }: Start & { query: string }) {
+  const { state, retry } = useSearch(query, { recordHistory: true });
+  if (state.status === "loading") return <Searching query={query} />;
+  if (state.status === "error") {
+    return <SearchFailed error={state.error} onRetry={retry} />;
+  }
+  if (state.data.listings.length === 0) {
+    return (
+      <NoListings query={query} failedSources={state.data.failedSources} />
+    );
+  }
+  return <RankedResults query={query} data={state.data} {...start} />;
+}
+
+// Weights and budget are local state; every change re-ranks in memory with the
+// shared pure ranking engine (CLAUDE.md: ranking runs in the browser).
+function RankedResults({
+  query,
+  data: { listings, failedSources },
+  initialBudget,
+  initialWeights = DEFAULT_WEIGHTS,
+  canSaveWeights = false,
+}: Start & { query: string; data: SearchResponse }) {
+  const [weights, setWeights] = useState<Weights>(initialWeights);
+  const saveWeights = useSaveWeights(weights);
+  const [budgetText, setBudgetText] = useState(
+    initialBudget === undefined ? "" : String(initialBudget),
+  );
+  const budget = parseBudget(budgetText);
+  const { ranked, overBudget } = useMemo(
+    () => rankListings(listings, { weights, budget }),
+    [listings, weights, budget],
+  );
+  const prices = listings.map((l) => l.price);
+  const trayHeadingRef = useRef<HTMLHeadingElement>(null);
+  const dealsHeadingRef = useRef<HTMLHeadingElement>(null);
+  const compare = useCompare({ query, listings, weights, budget }, () =>
+    (trayHeadingRef.current ?? dealsHeadingRef.current)?.focus(),
+  );
+
+  return (
+    <main className="flex-1">
+      <QuerySummary query={query} listings={listings} />
+      <div className={`${PAGE} flex flex-wrap items-start gap-6 py-8`}>
+        <PrioritiesPanel
+          weights={weights}
+          onPreset={setWeights}
+          onWeight={(key, value) =>
+            setWeights((w) => ({ ...w, [key]: clampWeight(value) }))
+          }
+          save={canSaveWeights ? saveWeights : undefined}
+          budget={{
+            text: budgetText,
+            value: budget,
+            invalid: budgetText.trim() !== "" && budget === undefined,
+            min: Math.floor(Math.min(...prices) / 10) * 10,
+            max: Math.ceil(Math.max(...prices) / 10) * 10,
+            onChange: setBudgetText,
+          }}
+        />
+        <section aria-labelledby="deals-heading" className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2
+                id="deals-heading"
+                ref={dealsHeadingRef}
+                tabIndex={-1}
+                className="font-display text-[28px] font-bold"
+              >
+                Best deals for you
+              </h2>
+              <p aria-live="polite" className="text-sm text-muted">
+                {budget === undefined
+                  ? `${ranked.length} listings · no budget set`
+                  : `${ranked.length} within budget · ${overBudget.length} over budget`}
+              </p>
+            </div>
+            <CompareButton
+              count={compare.items.length}
+              href={compare.href}
+              label={`Compare selected (${compare.items.length})`}
+              disabledLabel="Select at least 2"
+              tone="light"
+            />
+          </div>
+          <SourceFailureNotice sources={failedSources} />
+          <ol aria-label="Ranked listings" className="mt-4 flex flex-col gap-4">
+            {/* Off-screen cards skip layout and paint on each re-rank (PRD: ≤ 100 ms
+                after a slider change); "auto" remembers each card's real height. */}
+            {ranked.map((l) => (
+              <li
+                key={l.id}
+                className="[contain-intrinsic-size:auto_220px] [content-visibility:auto] max-sm:[contain-intrinsic-size:auto_460px] print:[content-visibility:visible]"
+              >
+                <ListingCard
+                  listing={l}
+                  actions={
+                    <CompareToggle
+                      title={l.title}
+                      selected={compare.isSelected(l.id)}
+                      disabled={compare.full && !compare.isSelected(l.id)}
+                      hintId={compare.hintId}
+                      onToggle={() => compare.toggle(l.id)}
+                    />
+                  }
+                />
+              </li>
+            ))}
+          </ol>
+          {budget !== undefined && (
+            <OverBudgetList budget={budget} listings={overBudget} />
+          )}
+          <p id={compare.hintId} hidden={!compare.full} className="sr-only">
+            You can compare up to 4 products.
+          </p>
+        </section>
+      </div>
+      {compare.items.length > 0 && (
+        <CompareTray
+          items={compare.items}
+          href={compare.href}
+          headingRef={trayHeadingRef}
+          onRemove={compare.remove}
+          onClear={compare.clear}
+        />
+      )}
+    </main>
+  );
+}
+
+// Compare selection (#19) on top of the URL-backed hook: titles for the tray,
+// the /compare link, and where focus goes after a removal.
+function useCompare(
+  search: {
+    query: string;
+    listings: readonly Listing[];
+    weights: Weights;
+    budget: number | undefined;
+  },
+  focusAfterRemove: () => void,
+) {
+  const { query, listings, weights, budget } = search;
+  const ids = useMemo(() => listings.map((l) => l.id), [listings]);
+  const selection = useCompareSelection(ids);
+  const hintId = useId();
+  const pendingFocus = useRef(false);
+  const count = selection.selected.length;
+
+  // The URL write re-renders asynchronously; once the removed chip is gone,
+  // keep focus in the same region instead of dropping it on <body>.
+  useEffect(() => {
+    if (!pendingFocus.current) return;
+    pendingFocus.current = false;
+    focusAfterRemove();
+  }, [count, focusAfterRemove]);
+
+  const byId = new Map(listings.map((l) => [l.id, l]));
+  return {
+    hintId,
+    full: selection.full,
+    isSelected: (id: string) => selection.selected.includes(id),
+    toggle: selection.toggle,
+    // Clear removes the tray (and the focused Clear button) too.
+    clear: () => {
+      pendingFocus.current = true;
+      selection.clear();
+    },
+    remove: (id: string) => {
+      pendingFocus.current = true;
+      selection.remove(id);
+    },
+    items: selection.selected.flatMap((id) => {
+      const l = byId.get(id);
+      return l ? [{ id, title: l.title }] : [];
+    }),
+    href: compareHref({ query, ids: selection.selected, budget, weights }),
+  };
+}

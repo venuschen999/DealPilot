@@ -45,3 +45,21 @@ export function activePresetId(weights: Weights): PresetId | null {
   );
   return match?.id ?? null;
 }
+
+// Slider helpers from #17 (DESIGN §4.2): 0–100 in steps of 5.
+export function clampWeight(value: number): number {
+  if (!Number.isFinite(value)) return 0;
+  const stepped = Math.round(value / 5) * 5;
+  return Math.max(0, Math.min(100, stepped));
+}
+
+export function weightShares(weights: Weights): Weights {
+  const total = weights.price + weights.quality + weights.popularity;
+  const share = (w: number) =>
+    total === 0 ? 0 : Math.round((100 * w) / total);
+  return {
+    price: share(weights.price),
+    quality: share(weights.quality),
+    popularity: share(weights.popularity),
+  };
+}
