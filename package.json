@@ -21,6 +21,7 @@
     "db:up": "docker compose up -d db"
   },
   "dependencies": {
+    "@anthropic-ai/sdk": "1.14.0",
     "@auth/prisma-adapter": "^2.11.3",
     "@prisma/client": "^6.19.3",
     "next": "16.4.6",
