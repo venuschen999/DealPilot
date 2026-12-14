@@ -1,4 +1,5 @@
 import { requireUserForApi } from "@/lib/auth/guards";
+import { readLimitedJson } from "@/lib/http/limited-json";
 import { prisma } from "@/lib/db/prisma";
 import { listItems, saveItem } from "@/lib/db/wishlist";
 import { saveRequestSchema } from "./schema";
@@ -22,20 +23,14 @@ export async function POST(request: Request) {
   const user = await requireUserForApi();
   if (!user) return error("Sign in to save a listing", 401);
 
-  if (Number(request.headers.get("content-length")) > MAX_BODY_BYTES) {
-    return error("Request is too large", 413);
+  const body = await readLimitedJson(request, MAX_BODY_BYTES);
+  if (!body.ok) {
+    return body.reason === "too-large"
+      ? error("Request is too large", 413)
+      : error("Invalid JSON body", 400);
   }
-  const text = await request.text();
-  if (new TextEncoder().encode(text).length > MAX_BODY_BYTES) {
-    return error("Request is too large", 413);
-  }
-  let json: unknown;
-  try {
-    json = JSON.parse(text);
-  } catch {
-    return error("Invalid JSON body", 400);
-  }
-  const parsed = saveRequestSchema.safeParse(json);
+
+  const parsed = saveRequestSchema.safeParse(body.json);
   if (!parsed.success) return error("Invalid listing", 400);
 
   const { id, created } = await saveItem(prisma, user.id, {
