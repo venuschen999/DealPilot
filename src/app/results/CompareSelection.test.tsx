@@ -24,7 +24,9 @@ const BRIO = "Brio Lite ANC Over-Ear";
 const NOVA = "Nova ANC Headphones";
 
 function stubSearch() {
-  const fetchMock = vi.fn(
+  const fetchMock = vi.fn<
+    (url: unknown, init?: RequestInit) => Promise<Response>
+  >(
     async () =>
       new Response(JSON.stringify(fixture), {
         status: 200,
@@ -34,6 +36,10 @@ function stubSearch() {
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
+
+// Counts only search requests: #18's debounced /api/explain call may also run.
+const searchCalls = (fetchMock: ReturnType<typeof stubSearch>) =>
+  fetchMock.mock.calls.filter(([url]) => url === "/api/search");
 
 async function renderAt(
   search: string,
@@ -262,7 +268,7 @@ describe("Results compare selection (US-5 AC1 / #19 AC1)", () => {
         name: "2 selected for comparison",
       }),
     ).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(searchCalls(fetchMock)).toHaveLength(1);
   });
 
   it("#19: a back/forward URL change updates the selection", async () => {

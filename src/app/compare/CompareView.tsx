@@ -10,15 +10,18 @@ import {
   resultsHref,
 } from "@/lib/compare/compare-params";
 import { selectForCompare } from "@/lib/compare/select";
+import { compareSummary } from "@/lib/explain/summary";
 import { weightShares } from "@/lib/ranking/presets";
 import type { Weights } from "@/lib/ranking/score";
 import type { Listing } from "@/lib/sources/types";
-import { formatPrice } from "../results/format";
+import { formatPrice } from "@/lib/format/listing-text";
 import { SearchFailed } from "../results/StatusPanels";
 import { PAGE } from "../results/styles";
+import { useExplanations } from "../results/use-explanations";
 import { useSearch } from "../results/use-search";
 import { EMPTY_CONTEXT, type SearchContext } from "@/lib/search/search-context";
 import { CompareEmpty } from "./CompareEmpty";
+import { CompareSummary } from "./CompareSummary";
 import { CompareTable } from "./CompareTable";
 import { Notices } from "./Notices";
 
@@ -111,8 +114,9 @@ function CompareResults({
     () => selectForCompare(listings, selection.ids, { weights, budget }),
     [listings, selection.ids, weights, budget],
   );
+  const summary = useSummary(listings, selection.ids, columns, weights, budget);
 
-  if (columns.length < 2) {
+  if (columns.length < 2 || !summary) {
     const [first, ...rest] = notesFor(selection);
     const again = "Search again to pick new ones.";
     return (
@@ -147,13 +151,37 @@ function CompareResults({
       </h1>
       <p className="mt-1 text-muted">{weightsLine(weights, budget)}</p>
       <Notices notes={notesFor(selection)} />
-      {/* The 3-bullet recommendation summary is #18 (explanations). */}
+      <CompareSummary summary={summary} />
       <CompareTable columns={columns} />
       <p className="mt-4 text-sm text-muted">
         Prices refresh each time results are loaded.
       </p>
     </main>
   );
+}
+
+// Template bullets at once, then the model's (checked on the server) once the
+// page has been still for a moment (#18). Summary only: no card sentences.
+function useSummary(
+  listings: Listing[],
+  ids: string[],
+  columns: ReturnType<typeof selectForCompare>,
+  weights: Weights,
+  budget: number | undefined,
+) {
+  const body = useMemo(
+    () =>
+      columns.length < 2
+        ? null
+        : { listings, weights, budget, explainIds: [], compareIds: ids },
+    [listings, ids, columns.length, weights, budget],
+  );
+  const answer = useExplanations(body);
+  const template = useMemo(
+    () => (columns.length < 2 ? null : compareSummary(columns)),
+    [columns],
+  );
+  return answer?.summary ?? template;
 }
 
 function weightsLine(weights: Weights, budget: number | undefined): string {

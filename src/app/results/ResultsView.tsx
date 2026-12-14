@@ -2,8 +2,10 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { compareHref } from "@/lib/compare/compare-params";
+import { cardFacts } from "@/lib/explain/facts";
+import { cardTemplate } from "@/lib/explain/templates";
 import { clampWeight } from "@/lib/ranking/presets";
-import { rankListings } from "@/lib/ranking/rank";
+import { rankListings, type RankedListing } from "@/lib/ranking/rank";
 import { DEFAULT_WEIGHTS, type Weights } from "@/lib/ranking/score";
 import { searchQueriesFor } from "@/lib/search/client";
 import type { SearchResponse } from "@/lib/search/response";
@@ -22,6 +24,7 @@ import { NoListings, NoQuery, SearchFailed, Searching } from "./StatusPanels";
 import { PAGE } from "./styles";
 import { useSaveWeights } from "./save-weights";
 import { useCompareSelection } from "./use-compare-selection";
+import { useExplanations } from "./use-explanations";
 import { useSearch } from "./use-search";
 
 type Props = {
@@ -90,6 +93,7 @@ function RankedResults({
     [listings, weights, budget],
   );
   const prices = listings.map((l) => l.price);
+  const whyFor = useWhyThisRank(listings, ranked, weights, budget);
   // Once the results are here, the pending report has had its one chance to
   // reopen (its card may be over budget); never reopen it on reload.
   useEffect(() => {
@@ -173,6 +177,7 @@ function RankedResults({
               >
                 <ListingCard
                   listing={l}
+                  why={whyFor(l)}
                   actions={
                     <CompareToggle
                       title={l.title}
@@ -217,6 +222,38 @@ function RankedResults({
       )}
     </main>
   );
+}
+
+// Cards explaining at once from templates (DESIGN §6), then in the model's
+// words for the top 10 once the weights settle (#18). The template is rebuilt
+// on every re-rank, so a slider move never shows text for old weights.
+const EXPLAINED_CARDS = 10;
+
+function useWhyThisRank(
+  listings: readonly Listing[],
+  ranked: readonly RankedListing[],
+  weights: Weights,
+  budget: number | undefined,
+): (listing: RankedListing) => string {
+  const body = useMemo(
+    () =>
+      ranked.length === 0
+        ? null
+        : {
+            listings,
+            weights,
+            budget,
+            explainIds: ranked.slice(0, EXPLAINED_CARDS).map((l) => l.id),
+          },
+    [listings, ranked, weights, budget],
+  );
+  const answer = useExplanations(body);
+  const modelText = useMemo(
+    () => new Map(answer?.cards.map((c) => [c.id, c.text])),
+    [answer],
+  );
+  return (l) =>
+    modelText.get(l.id) ?? cardTemplate(l, cardFacts(l.factors, weights));
 }
 
 // Compare selection (#19) on top of the URL-backed hook: titles for the tray,

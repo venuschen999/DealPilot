@@ -34,9 +34,21 @@ const jsonResponse = (body: unknown, status = 200) =>
     headers: { "content-type": "application/json" },
   });
 
-function stubSearch(...bodies: { body: unknown; status?: number }[]) {
-  const queue = [...bodies];
-  const fetchMock = vi.fn(async () => {
+type Reply = { body: unknown; status?: number };
+
+// /api/search replies come from the queue; /api/explain (#18) has its own
+// reply (templates by default) so the debounced call never eats a search reply.
+function stubSearch(...bodies: Reply[]) {
+  return stubRoutes(bodies, { body: { error: "off" }, status: 503 });
+}
+
+function stubRoutes(searches: Reply[], explain: Reply) {
+  const queue = [...searches];
+  const fetchMock = vi.fn<
+    (url: unknown, init?: RequestInit) => Promise<Response>
+  >(async (url) => {
+    if (url === "/api/explain")
+      return jsonResponse(explain.body, explain.status);
     const next = queue.length > 1 ? queue.shift() : queue[0];
     if (!next) throw new Error("no stubbed response");
     return jsonResponse(next.body, next.status);
@@ -44,6 +56,9 @@ function stubSearch(...bodies: { body: unknown; status?: number }[]) {
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
+
+const callsTo = (fetchMock: ReturnType<typeof stubSearch>, path: string) =>
+  fetchMock.mock.calls.filter(([url]) => url === path);
 
 async function renderReady(budget?: number) {
   const fetchMock = stubSearch({ body: response });
@@ -356,7 +371,7 @@ describe("ResultsView — network (AC2)", () => {
   it("US-4 AC1: sliders, presets and budget never send another search request", async () => {
     const user = userEvent.setup();
     const fetchMock = await renderReady(200);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(callsTo(fetchMock, "/api/search")).toHaveLength(1);
 
     fireEvent.change(screen.getByRole("slider", { name: "Price" }), {
       target: { value: "80" },
@@ -364,7 +379,7 @@ describe("ResultsView — network (AC2)", () => {
     await user.click(screen.getByRole("button", { name: "Most popular" }));
     await user.type(screen.getByLabelText("Max budget in dollars"), "0");
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(callsTo(fetchMock, "/api/search")).toHaveLength(1);
   });
 });
 
@@ -431,7 +446,7 @@ describe("ResultsView — sources and states (AC4)", () => {
     expect(alert.textContent).toContain("Search is unavailable right now");
     await user.click(screen.getByRole("button", { name: "Try again" }));
     await screen.findByRole("list", { name: "Ranked listings" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(callsTo(fetchMock, "/api/search")).toHaveLength(2);
   });
 
   it("explains rate limiting", async () => {
@@ -487,8 +502,8 @@ describe("ResultsView — report a wrong match (#22)", () => {
     await user.click(screen.getByRole("radio", { name: "Other" }));
     await user.click(screen.getByRole("button", { name: "Submit report" }));
 
-    const [url, init] = fetchMock.mock.calls.at(-1) as unknown as [
-      string,
+    const [url, init] = callsTo(fetchMock, "/api/flags").at(-1) as [
+      unknown,
       RequestInit,
     ];
     expect(url).toBe("/api/flags");
@@ -538,8 +553,8 @@ describe("ResultsView — report a wrong match (#22)", () => {
     );
     await user.click(screen.getByRole("radio", { name: "Other" }));
     await user.click(screen.getByRole("button", { name: "Submit report" }));
-    const [, init] = fetchMock.mock.calls.at(-1) as unknown as [
-      string,
+    const [, init] = callsTo(fetchMock, "/api/flags").at(-1) as [
+      unknown,
       RequestInit,
     ];
     expect(JSON.parse(String(init.body))).toMatchObject({
@@ -627,11 +642,97 @@ describe("ResultsView — pending report and the budget (#22 review 1)", () => {
 describe("ResultsView — search history (#21)", () => {
   it("#21 AC2: the Results search asks the server to record it in history", async () => {
     const fetchMock = await renderReady();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(callsTo(fetchMock, "/api/search")).toHaveLength(1);
     const init = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
     expect(JSON.parse(String(init.body))).toEqual({
       queries: ["wireless headphones"],
       recordHistory: true,
     });
+  });
+});
+
+describe("ResultsView — Why this rank (#18)", () => {
+  // Worked out from the PRD formula: AuraSound adds most through quality
+  // (45·0.6) and popularity (25·1); its price score (0.29) is the trade-off.
+  const AURA = "AuraSound Q45 Wireless ANC Headphones";
+  const AURA_TEMPLATE =
+    "Scores highest on quality (rated 4.6) and popularity (12,840 reviews) under your current weights. Trade-off: weaker on price ($179.99). Exact match for your search.";
+  const MODEL =
+    "A 4.6 rating and 12,840 reviews carry it under your weights, though the price is a trade-off. Exact match for your search.";
+  const explained = {
+    body: {
+      cards: [{ id: "aura-q45-amazon", text: MODEL, source: "model" }],
+      summary: null,
+      source: "model",
+    },
+  };
+
+  // Real timers on purpose: the settle delay (1 s) is waited out for real.
+  // Fake timers passed locally but not on CI's Node 24, and a real wait also
+  // proves the request is stable once the page is still.
+  const SETTLED = { timeout: 3000 };
+
+  async function renderSettling(explain: Reply = explained) {
+    const fetchMock = stubRoutes([{ body: response }], explain);
+    render(<ResultsView query="wireless headphones" initialBudget={200} />);
+    await screen.findByRole("list", { name: "Ranked listings" });
+    return fetchMock;
+  }
+
+  it("US-6 AC1: every card explains its rank at once, from the template", async () => {
+    const fetchMock = await renderReady(200);
+    const c = within(card(AURA));
+    expect(c.getByText("Why this rank")).toBeTruthy();
+    expect(c.getByText(AURA_TEMPLATE)).toBeTruthy();
+    for (const article of screen.getAllByRole("article")) {
+      expect(within(article).getByText("Why this rank")).toBeTruthy();
+    }
+    expect(callsTo(fetchMock, "/api/explain")).toHaveLength(0);
+  });
+
+  it("US-6 AC1: the model's sentence replaces the template once the weights settle", async () => {
+    const fetchMock = await renderSettling();
+    expect(callsTo(fetchMock, "/api/explain")).toHaveLength(0);
+    expect(
+      await within(card(AURA)).findByText(MODEL, {}, SETTLED),
+    ).toBeTruthy();
+
+    const [[, init]] = callsTo(fetchMock, "/api/explain");
+    const body = JSON.parse(String(init?.body));
+    expect(body.weights).toEqual({ price: 30, quality: 45, popularity: 25 });
+    expect(body.budget).toBe(200);
+    expect(body.listings).toHaveLength(response.listings.length);
+    expect(body.explainIds[0]).toBe("aura-q45-amazon");
+    expect(body.explainIds.length).toBeLessThanOrEqual(10);
+    expect(body.compareIds).toBeUndefined();
+  });
+
+  it("US-4 AC1: a slider move shows the templates again at once and asks again after settling", async () => {
+    const fetchMock = await renderSettling();
+    await within(card(AURA)).findByText(MODEL, {}, SETTLED);
+
+    fireEvent.change(screen.getByRole("slider", { name: "Price" }), {
+      target: { value: "80" },
+    });
+    expect(within(card(AURA)).queryByText(MODEL)).toBeNull();
+    expect(within(card(AURA)).getByText(AURA_TEMPLATE)).toBeTruthy();
+    expect(callsTo(fetchMock, "/api/explain")).toHaveLength(1);
+
+    await within(card(AURA)).findByText(MODEL, {}, SETTLED);
+    const [, init] = callsTo(fetchMock, "/api/explain")[1];
+    expect(JSON.parse(String(init?.body)).weights.price).toBe(80);
+  });
+
+  it("#18 AC3: a failed explain request keeps the templates and shows no error", async () => {
+    const fetchMock = await renderSettling({
+      body: { error: "Too many requests" },
+      status: 429,
+    });
+    await vi.waitFor(
+      () => expect(callsTo(fetchMock, "/api/explain")).toHaveLength(1),
+      SETTLED,
+    );
+    expect(within(card(AURA)).getByText(AURA_TEMPLATE)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
   });
 });

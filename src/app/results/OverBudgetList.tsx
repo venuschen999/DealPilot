@@ -1,5 +1,5 @@
 import type { ScoredListing } from "@/lib/ranking/rank";
-import { formatPrice, platformLabel } from "./format";
+import { formatPrice, platformLabel } from "@/lib/format/listing-text";
 
 // US-4 AC2: over-budget listings leave the ranking but stay visible.
 export function OverBudgetList({
