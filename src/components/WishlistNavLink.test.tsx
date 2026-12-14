@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen } from "@testing-library/react";
+import { act, cleanup, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
+import { announceWishlistChange } from "@/lib/wishlist/count-events";
 import { WishlistNavLink } from "./WishlistNavLink";
 
 const { pathname } = vi.hoisted(() => ({ pathname: { current: "/" } }));
@@ -38,5 +39,27 @@ describe("WishlistNavLink (DESIGN §2, §4.6)", () => {
     cleanup();
     render(<WishlistNavLink count={1} />);
     expect(link().getAttribute("aria-current")).toBeNull();
+  });
+
+  it("DESIGN §2: a save or removal elsewhere on the page moves the count at once", () => {
+    const view = render(<WishlistNavLink count={0} />);
+    act(() => announceWishlistChange(1));
+    expect(link().textContent).toBe("Wishlist (1)");
+    expect(heartFill()).toBe("currentColor");
+    act(() => announceWishlistChange(-1));
+    expect(link().textContent).toBe("Wishlist (0)");
+    act(() => announceWishlistChange(1));
+    // A fresh count from the server replaces the local adjustments.
+    view.rerender(<WishlistNavLink count={5} />);
+    expect(link().textContent).toBe("Wishlist (5)");
+  });
+
+  it("#20: announcements never push the count below zero or into a failed lookup", () => {
+    const view = render(<WishlistNavLink count={0} />);
+    act(() => announceWishlistChange(-1));
+    expect(link().textContent).toBe("Wishlist (0)");
+    view.rerender(<WishlistNavLink count={null} />);
+    act(() => announceWishlistChange(1));
+    expect(link().textContent).toBe("Wishlist");
   });
 });

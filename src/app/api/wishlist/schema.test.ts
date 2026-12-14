@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import fixture from "../../../../tests/fixtures/search/headphones-results.json";
-import { saveRequestSchema } from "./schema";
+import { itemIdSchema, saveRequestSchema } from "./schema";
 
 const listing = fixture.listings[0];
 
@@ -28,5 +28,13 @@ describe("saveRequestSchema", () => {
   it("CLAUDE.md: never takes a user id from the body", () => {
     const parsed = saveRequestSchema.parse({ listing, userId: "someone-else" });
     expect(parsed).not.toHaveProperty("userId");
+  });
+});
+
+describe("itemIdSchema (DELETE /api/wishlist/:id)", () => {
+  it("#20: accepts an id and rejects empty or oversized ones", () => {
+    expect(itemIdSchema.safeParse("cmabc123").success).toBe(true);
+    expect(itemIdSchema.safeParse("").success).toBe(false);
+    expect(itemIdSchema.safeParse("x".repeat(65)).success).toBe(false);
   });
 });

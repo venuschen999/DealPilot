@@ -13,6 +13,8 @@ import fixture from "../../../tests/fixtures/search/headphones-results.json";
 import { searchResponseSchema } from "@/lib/search/response";
 import { polyfillDialog } from "../../../tests/helpers/dialog";
 import { routerRefresh } from "../../../tests/helpers/next-navigation";
+import { onWishlistChange } from "@/lib/wishlist/count-events";
+import { parseResultsParams } from "./results-params";
 import { ResultsView } from "./ResultsView";
 
 // ReportMatch (#22) imports the sign-in server actions (Auth.js, Prisma).
@@ -794,8 +796,10 @@ describe("ResultsView — wishlist hearts (#20)", () => {
     expect(body.dealScore).toBe(61);
   });
 
-  it("DESIGN §2: a save or a removal refreshes the header's wishlist count", async () => {
+  it("DESIGN §2: a save or a removal tells the header, without refreshing the route", async () => {
     routerRefresh.mockClear();
+    const changes: number[] = [];
+    const stop = onWishlistChange((delta) => changes.push(delta));
     const user = userEvent.setup();
     renderSignedIn({
       "/api/wishlist": { body: { id: "w1" }, status: 201 },
@@ -803,13 +807,17 @@ describe("ResultsView — wishlist hearts (#20)", () => {
     });
     await screen.findByRole("list", { name: "Ranked listings" });
     await user.click(heart(AURA));
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(changes).toEqual([1]));
     await user.click(heart(AURA));
-    await waitFor(() => expect(routerRefresh).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(changes).toEqual([1, -1]));
+    stop();
+    // A route refresh would re-render the page and re-run the search (#20 review).
+    expect(routerRefresh).not.toHaveBeenCalled();
   });
 
-  it("#20: a failed save does not refresh the header", async () => {
-    routerRefresh.mockClear();
+  it("#20: a failed save does not change the header count", async () => {
+    const changes: number[] = [];
+    const stop = onWishlistChange((delta) => changes.push(delta));
     const user = userEvent.setup();
     renderSignedIn({
       "/api/wishlist": { body: { error: "boom" }, status: 500 },
@@ -817,7 +825,67 @@ describe("ResultsView — wishlist hearts (#20)", () => {
     await screen.findByRole("list", { name: "Ranked listings" });
     await user.click(heart(AURA));
     await within(card(AURA)).findByRole("alert");
-    expect(routerRefresh).not.toHaveBeenCalled();
+    stop();
+    expect(changes).toEqual([]);
+  });
+
+  it("#20: a tap while a removal is in flight is ignored", async () => {
+    let finishDelete: (r: Response) => void = () => {};
+    const fetchMock = stubRoutes(
+      [{ body: response }],
+      { body: { error: "off" }, status: 503 },
+      {},
+    );
+    const routed = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (url, init) =>
+      url === "/api/wishlist/w1"
+        ? new Promise<Response>((resolve) => (finishDelete = resolve))
+        : (routed as NonNullable<typeof routed>)(url, init),
+    );
+    const user = userEvent.setup();
+    render(
+      <ResultsView
+        query="wireless headphones"
+        initialBudget={200}
+        signedIn
+        userEmail="you@example.com"
+        savedItems={{ [AURA_URL]: "w1" }}
+      />,
+    );
+    await screen.findByRole("list", { name: "Ranked listings" });
+    await user.click(heart(AURA)); // DELETE starts and hangs
+    await user.click(heart(AURA)); // must not POST a new save
+    expect(callsTo(fetchMock, "/api/wishlist")).toHaveLength(0);
+    finishDelete(jsonResponse(null, 204));
+    await waitFor(() =>
+      expect(heart(AURA).getAttribute("aria-pressed")).toBe("false"),
+    );
+  });
+
+  it("#20 review: a server re-render with equal props does not search again", async () => {
+    const fetchMock = stubRoutes(
+      [{ body: response }, { body: response }],
+      { body: { error: "off" }, status: 503 },
+      {},
+    );
+    // What page.tsx renders: a fresh context object on every server render.
+    const page = () => {
+      const p = parseResultsParams({ q: "wireless headphones", budget: "200" });
+      return (
+        <ResultsView
+          query={p.query}
+          initialBudget={p.budget}
+          context={p.context}
+          signedIn
+          userEmail="you@example.com"
+        />
+      );
+    };
+    const view = render(page());
+    await screen.findByRole("list", { name: "Ranked listings" });
+    view.rerender(page());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(callsTo(fetchMock, "/api/search")).toHaveLength(1);
   });
 
   it("US-7: a saved listing starts pressed, and tapping removes it", async () => {

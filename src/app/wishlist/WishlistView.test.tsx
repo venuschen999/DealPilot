@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../tests/fixtures/search/headphones-results.json";
 import { DEFAULT_WEIGHTS } from "@/lib/ranking/score";
 import type { WishlistRow } from "@/lib/wishlist/rows";
+import { onWishlistChange } from "@/lib/wishlist/count-events";
 import { WishlistView } from "./WishlistView";
 
 const { refresh } = vi.hoisted(() => ({ refresh: vi.fn() }));
@@ -157,8 +158,10 @@ describe("WishlistView — sort (DESIGN §4.5)", () => {
 });
 
 describe("WishlistView — remove", () => {
-  it("US-7: Remove deletes the item, drops the row and refreshes the header count", async () => {
+  it("US-7: Remove deletes the item, drops the row and lowers the header count", async () => {
     const user = userEvent.setup();
+    const changes: number[] = [];
+    const stop = onWishlistChange((d) => changes.push(d));
     const fetchMock = stubFetch({
       "/api/wishlist/w1": { body: null, status: 204 },
     });
@@ -168,10 +171,11 @@ describe("WishlistView — remove", () => {
         name: `Remove ${aura.title}`,
       }),
     );
+    stop();
     expect(fetchMock.mock.calls[0][1]?.method).toBe("DELETE");
     expect(screen.queryByRole("article", { name: aura.title })).toBeNull();
     expect(screen.getByText(/^1 saved product ·/)).toBeTruthy();
-    expect(refresh).toHaveBeenCalled();
+    expect(changes).toEqual([-1]);
   });
 
   it("#20: a failed remove keeps the row and says so", async () => {
@@ -252,5 +256,27 @@ describe("WishlistView — empty state (US-7 AC4, DESIGN §4.6)", () => {
     const post = fetchMock.mock.calls.find(([u]) => u === "/api/wishlist");
     expect(JSON.parse(String(post?.[1]?.body)).dealScore).toBe(61);
     expect(refresh).toHaveBeenCalled();
+  });
+});
+
+describe("WishlistView — top picks re-renders (#20 review)", () => {
+  it("#20: a server re-render with equal weights does not search again", async () => {
+    const fetchMock = stubFetch({ "/api/search": { body: fixture } });
+    const view = renderView([], { lastQuery: "wireless headphones" });
+    await screen.findByRole("list", {
+      name: "Top picks from your last search",
+    });
+    view.rerender(
+      <WishlistView
+        items={[]}
+        initialSort="recent"
+        lastQuery="wireless headphones"
+        weights={{ ...DEFAULT_WEIGHTS }}
+      />,
+    );
+    await new Promise((r) => setTimeout(r, 50));
+    expect(
+      fetchMock.mock.calls.filter(([u]) => u === "/api/search"),
+    ).toHaveLength(1);
   });
 });
