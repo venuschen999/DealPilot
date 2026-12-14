@@ -3,22 +3,22 @@
 > next build
 
 ▲ Next.js 16.4.6 (Turbopack)
-✓ Running next.config.ts took 46ms
+✓ Running next.config.ts took 701ms
 - Cache Components enabled
 - Partial Prefetching enabled
 - Experiments (use with caution):
   ✓ authInterrupts
 
   Creating an optimized production build ...
-✓ Compiled successfully in 386ms
+✓ Compiled successfully in 1042ms
   Running TypeScript ...
-  Finished TypeScript in 1213ms ...
+  Finished TypeScript in 1823ms ...
   Collecting page data using 9 workers ...
-  Generating static pages using 9 workers (0/9) ...
-  Generating static pages using 9 workers (2/9) 
-  Generating static pages using 9 workers (4/9) 
-  Generating static pages using 9 workers (6/9) 
-✓ Generating static pages using 9 workers (9/9) in 140ms
+  Generating static pages using 9 workers (0/10) ...
+  Generating static pages using 9 workers (2/10) 
+  Generating static pages using 9 workers (4/10) 
+  Generating static pages using 9 workers (7/10) 
+✓ Generating static pages using 9 workers (10/10) in 163ms
   Finalizing page optimization ...
 
 Route (app)
@@ -26,6 +26,7 @@ Route (app)
 ├ ◐ /_not-found
 ├ ◐ /admin
 ├ ƒ /api/auth/[...nextauth]
+├ ƒ /api/search
 ├ ◐ /compare
 ├ ◐ /results
 ├ ◐ /sign-in

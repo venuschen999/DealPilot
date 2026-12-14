@@ -11,17 +11,17 @@ The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths r
       Coverage enabled with v8
 
 
- Test Files  23 passed (23)
-      Tests  396 passed (396)
-   Start at  12:29:01
-   Duration  1.57s (transform 526ms, setup 0ms, import 1.80s, tests 1.70s, environment 1.43s)
+ Test Files  33 passed | 1 skipped (34)
+      Tests  475 passed | 5 skipped (480)
+   Start at  17:33:08
+   Duration  2.00s (transform 1.88s, setup 0ms, import 4.23s, tests 2.08s, environment 1.27s)
 
  % Coverage report from v8
 -------------------|---------|----------|---------|---------|-------------------
 File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
 -------------------|---------|----------|---------|---------|-------------------
-All files          |   96.51 |    95.83 |   98.71 |   97.38 |                   
- auth              |   94.91 |      100 |    92.3 |   94.33 |                   
+All files          |   94.44 |    94.62 |    93.8 |   94.67 |                   
+ auth              |   95.58 |      100 |   93.75 |   95.08 |                   
   callback-url.ts  |   92.85 |      100 |     100 |    90.9 | 13                
   session.ts       |       0 |      100 |       0 |       0 | 7-8               
  compare           |     100 |    97.67 |     100 |     100 |                   
@@ -30,13 +30,17 @@ All files          |   96.51 |    95.83 |   98.71 |   97.38 |
   prisma.ts        |       0 |        0 |     100 |       0 | 5-9               
  deploy            |   94.64 |    94.33 |     100 |   97.95 |                   
   build-plan.mts   |   94.64 |    94.33 |     100 |   97.95 | 32                
+ search            |   88.34 |    89.36 |   82.35 |   86.95 |                   
+  ...ng-fixture.ts |     100 |    66.66 |     100 |     100 | 5                 
+  prisma-stores.ts |       0 |        0 |       0 |       0 | 6-37              
+  ...h-listings.ts |      95 |    84.61 |   83.33 |   94.44 | 36                
  ...oogle-shopping |   97.36 |    94.73 |     100 |     100 |                   
   normalize.ts     |      95 |    93.33 |     100 |     100 | 18,26             
 -------------------|---------|----------|---------|---------|-------------------
 
 =============================== Coverage summary ===============================
-Statements   : 96.51% ( 305/316 )
-Branches     : 95.83% ( 230/240 )
-Functions    : 98.71% ( 77/78 )
-Lines        : 97.38% ( 261/268 )
+Statements   : 94.44% ( 391/414 )
+Branches     : 94.62% ( 264/279 )
+Functions    : 93.8% ( 106/113 )
+Lines        : 94.67% ( 338/357 )
 ================================================================================

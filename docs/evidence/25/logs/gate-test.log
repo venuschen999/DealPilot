@@ -10,8 +10,8 @@ The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths r
  RUN  v4.1.12 /Users/collinscao/Documents/ai coding/project3/DealPilot-25-playwright-e2e
 
 
- Test Files  23 passed (23)
-      Tests  396 passed (396)
-   Start at  12:29:03
-   Duration  1.25s (transform 700ms, setup 0ms, import 1.70s, tests 1.42s, environment 1.11s)
+ Test Files  33 passed | 1 skipped (34)
+      Tests  475 passed | 5 skipped (480)
+   Start at  17:33:07
+   Duration  1.51s (transform 1.05s, setup 0ms, import 2.85s, tests 1.67s, environment 1.48s)
 
