@@ -18,7 +18,7 @@ Running 1 test using 1 worker
       118 |   await expectNoCriticalAxeViolations(page, testInfo, "compare-empty");
       119 | });
       120 |
-        at /Users/collinscao/Documents/ai coding/project3/DealPilot-25-playwright-e2e/e2e/compare.spec.ts:117:27
+        at <repo>/e2e/compare.spec.ts:117:27
 
     Error Context: test-results/compare-US-5-AC2-25-AC1-co-d7374-pty-state-without-searching-desktop-1440/error-context.md
 

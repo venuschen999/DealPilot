@@ -7,11 +7,11 @@
 Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
 The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
 
- RUN  v4.1.12 /Users/collinscao/Documents/ai coding/project3/DealPilot-25-playwright-e2e
+ RUN  v4.1.12 <repo>
 
 
- Test Files  33 passed | 1 skipped (34)
-      Tests  475 passed | 5 skipped (480)
-   Start at  17:33:07
-   Duration  1.51s (transform 1.05s, setup 0ms, import 2.85s, tests 1.67s, environment 1.48s)
+ Test Files  37 passed | 2 skipped (39)
+      Tests  513 passed | 14 skipped (527)
+   Start at  20:26:43
+   Duration  1.95s (transform 1.51s, setup 0ms, import 3.92s, tests 3.27s, environment 1.97s)
 

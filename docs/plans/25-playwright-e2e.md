@@ -111,7 +111,7 @@ From step 3 on, everything is the app's own code:
 - Auth.js sets the HttpOnly `authjs.session-token` cookie.
 - `auth()` reads the cookie on every request.
 
-What this does not cover: the sign-in form's "Send link" request and the email delivery.
+What this does not cover: the sign-in form's "Send link" request (Auth.js's `sendToken`: its `signIn` callback, token generation and `PrismaAdapter.createVerificationToken`, all bypassed because the test writes the row) and the email delivery. The test copies Auth.js's hashing; if upstream changes it, sign-in fails with `Verification` instead of passing falsely.
 
 ### Database
 
@@ -132,7 +132,7 @@ Each run uses a unique random email, and the user row is deleted afterwards (cas
 
 ### Artifacts
 
-The signed-in spec sets `trace: "off"`, so no cookies, callback URL or network log reach `playwright-report/`. The token is spent by the time any screenshot or error could be produced.
+The signed-in spec sets `trace: "off"`, so no cookies, callback URL or network log reach `playwright-report/`. A sign-in error from Auth.js redirects to `/sign-in?error=…` without the token, and the helper fails there with only the error code. If the callback route itself crashed and rendered a page, the timeout's call log could contain the (single-use, 10-minute, random-user) link; accepted, since the database is discarded with the job.
 
 ### CI
 

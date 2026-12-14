@@ -105,7 +105,7 @@ Project agent `ci-reviewer` (read-only, `.claude/agents/ci-reviewer.md`) reviewe
 | search → results → compare   | **Partial.** Results → Compare verified; the Search step starts at `/results?q=…` because `/` is still a placeholder (#16 open, no PR). `/api/search` exists on `main` (#14) but E2E uses the recorded fixture by design. |
 | sign in → save → wishlist    | **Pending #20** (no heart, no save, no wishlist list, no guest sign-in dialog).                                                                                                                                           |
 | both empty states            | **Partial.** Compare empty state verified; Wishlist empty state pending #20.                                                                                                                                              |
-| 0 critical axe on every page | **Partial.** 3 page states × 2 viewports scanned, 0 critical. `/`, `/sign-in`, `/wishlist`, sign-in dialog, `/admin` not scanned.                                                                                         |
+| 0 critical axe on every page | **Partial.** 4 page states × 2 viewports scanned (incl. signed-in Results, §12), 0 critical. `/`, `/sign-in`, `/wishlist`, sign-in dialog, `/admin` not scanned.                                                          |
 | Runs in CI                   | Job added; PR #35 targets `main` since 2026-12-14; result of the run on the published head is in the PR #35 description.                                                                                                  |
 
 ## 10. Update 2026-12-14: rebased onto `main` by merge
@@ -116,6 +116,103 @@ Project agent `ci-reviewer` (read-only, `.claude/agents/ci-reviewer.md`) reviewe
 - Fixture check: `main`'s `tests/fixtures/search/headphones-results.json` already carries `cached: false`. `searchResponseSchema` accepts and drops `cached`. The E2E mock now validates the fixture at load (schema + boolean `cached`), so contract drift fails the suite instead of passing silently.
 - Rebuilt (`npm ci`, `npm run build`, no server running), then `npm run test:e2e`: **8 passed** (4.7 s). axe: 0 violations of any impact on `/results?…&ids=aura-q45-amazon,vellum-h7-target`, `/compare?…ids=…` and `/compare`, at 1440 and 390 px.
 - Flows exercised (each at 1440 and 390 px): `/results?q=wireless+headphones&budget=200` → select AuraSound Q45 + Vellum H7 → tray "Compare side by side" → `/compare`; reload of the comparison URL → "Back to results"; `/compare` with no ids (empty state, 0 search calls); `/results` with search answered 503 (no sample listings).
+
+## 12. Update 2026-12-14: saved-weights scenario after PRs #40 and #41 merged
+
+**Sync.**
+
+- PR #40 (#21, `450d606`) and PR #41 (`c40c22c`) are merged into `main`.
+- `git merge origin/main` produced `662118d`, a normal merge with no force-push.
+- Five files conflicted:
+  - `package.json` and `package-lock.json`: kept both dev-dependency pairs (Playwright/axe and Stryker). `npm ci` installed them cleanly.
+  - `eslint.config.mjs`: kept both ignore sets.
+  - `CLAUDE.md`: both commands moved under Commands.
+  - `docs/project3-rubric.md`: took `main`'s version and re-applied the #25 rows.
+- The existing compare and axe specs are unchanged.
+
+**Plan.** The addendum in `docs/plans/25-playwright-e2e.md`, committed as `2e01932` before the spec.
+
+**Scenario.** `e2e/saved-weights.spec.ts`, run at 1440 and 390 px:
+
+1. **Sign in.** Sign-in goes through Auth.js's own magic-link callback (`/api/auth/callback/resend`). The helper `e2e/support/test-auth.ts`:
+   - stores a hashed `VerificationToken` for a random `e2e-<uuid>@example.test` address;
+   - opens the link with `page.evaluate(location.assign)`.
+
+   Auth.js then consumes the token, creates the SHOPPER user and its `Session` row, and sets the HttpOnly `authjs.session-token` cookie. The test checks the cookie's flags only, never its value, and checks the database row: SHOPPER, 1 session, no saved weights.
+
+2. **Save.** On `/results?q=wireless+headphones`, the weights start at 30/45/25. The test clicks the "Lowest price" preset (70/20/10), then "Save as my default":
+   - the real `PATCH /api/me/weights` returns 200;
+   - "Saved as your default." appears;
+   - `User.defaultWeights` reads `{price:70, quality:20, popularity:10}`, polled from Postgres.
+3. **Restore.** A fresh `page.goto` to the same URL, without `w=`, shows sliders at 70/20/10 with "Lowest price" `aria-pressed=true`. axe then runs on the signed-in Results page: `results-signed-in`, 0 violations.
+4. **Request counts.** Exactly 1 weights save went to the server. Both searches were answered by the recorded fixture; the search mock lets only `PATCH /api/me/weights` and `/api/auth/*` through.
+
+**Isolated database.**
+
+- `DATABASE_URL` must be a local `*_test` database. The spec skips locally without one and fails in CI.
+- Locally: my own throwaway container `dealpilot-25-e2e-pg` (`postgres:16`, `127.0.0.1:54425`, `prisma migrate deploy`).
+- In CI: a job-local `postgres:16` service.
+- After the runs, `User`, `Session` and `VerificationToken` each have 0 rows.
+
+**Coverage gap (stated honestly).** Under `next start`, the "Send link" request is not exercised. That covers Auth.js `sendToken`: its `signIn` callback, token generation, `createVerificationToken` and the Resend email. A production build only emails the link, so the test writes the token row itself.
+
+**Credentials kept out of artifacts.**
+
+- `trace: "off"` for this spec, and the cookie value is never read.
+- The link never appears as a step title.
+- A bad token fails fast with `sign-in failed: Verification`. The URL has no token in it.
+- Decoded `playwright-report/index.html` (embedded zip) and grepped `test-results/` and the logs for `callback/resend`, `session-token`, `token=` and the test email: 0 hits.
+- Residual risk, accepted: if the callback route itself crashed and rendered a page, the `waitForURL` timeout's call log could include the single-use link. It expires after 10 minutes, belongs to a random user, and the database is discarded.
+
+**Negative checks.**
+
+- With the save step removed, the test fails with `Expected: "70" / Received: "30"` (`logs/negative-check-saved-weights.log`).
+- With a wrong token hash, it fails with `sign-in failed: Verification` (`logs/negative-check-bad-token.log`).
+
+**Local results.** Run after `npm ci` and `npm run build`, with no server running. Logs are in `docs/evidence/25/logs/`.
+
+| Check                                     | Result                                                                        |
+| ----------------------------------------- | ----------------------------------------------------------------------------- |
+| lint, format:check, typecheck             | exit 0                                                                        |
+| `npm test` (no database)                  | 37 files passed, 2 skipped; 513 tests passed, 14 skipped                      |
+| `test:coverage` with the `_test` database | 39 files, 527 tests passed; 96.99% statements                                 |
+| `npm audit --audit-level=high`            | exit 0. 3 moderate advisories (minimatch via Stryker, from `main`), none high |
+| `npm run build`                           | exit 0                                                                        |
+| `npm run test:e2e`                        | **10 passed**: 4 compare/axe tests and 1 saved-weights test, × 2 viewports    |
+
+axe ran 8 scans, all with 0 violations:
+
+- `/results?…&ids=…` (guest)
+- `/compare?…ids=…`
+- `/compare`
+- `/results?q=…` signed in
+
+Each of these ran at 1440 and 390 px.
+
+**CI.** The `e2e` job now has:
+
+- a `postgres:16` service, the same block as the `test` job;
+- `DATABASE_URL`;
+- `prisma migrate deploy` before the build.
+
+It still has `contents: read`, `pull_request` only, no secrets, and no gate changes. The run on the published head, with its link and test count, is in the PR #35 description.
+
+**Independent review.** The `ci-reviewer` agent returned APPROVE WITH NITS, with no Critical, High or Medium findings. Its six findings and what was done:
+
+| #   | Finding                                                          | Severity | Done                                                                                                |
+| --- | ---------------------------------------------------------------- | -------- | --------------------------------------------------------------------------------------------------- |
+| 1   | `CLAUDE.md` said the `e2e` job had no database                   | Low      | Fixed: corrected the line, and noted the `DATABASE_URL` need under the `test:e2e` command           |
+| 2   | Token could reach a timeout log if sign-in hung                  | Low      | Fixed: the helper now also stops on `/sign-in` and fails with the error code; plan wording softened |
+| 3   | `afterEach` added a second, confusing error after a failed guard | Nit      | Fixed: guarded, with `try/finally` around the disconnect                                            |
+| 4   | Duplicated service block                                         | Nit      | Fixed: "keep in sync" comment added                                                                 |
+| 5   | Coverage-gap wording was imprecise                               | Nit      | Fixed: plan now names everything `sendToken` covers                                                 |
+| 6   | Commit `12380b1` uses `ci(e2e):`, which is not a CLAUDE.md type  | Nit      | Not rewritten, since history is never force-pushed; later commits use `chore(ci)` or `test(e2e)`    |
+
+**Still outstanding for #25:**
+
+- Homepage search: blocked on #16.
+- Sign in → save → wishlist and the Wishlist empty state: blocked on #20.
+- axe on `/`, `/sign-in`, `/wishlist`, the sign-in dialog and `/admin`.
 
 ## 11. AI disclosure
 
