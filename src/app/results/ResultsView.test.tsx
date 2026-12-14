@@ -28,8 +28,9 @@ vi.mock(
 // fixture (price range $59–$229); see docs/plans/17-results-page.md.
 const response = searchResponseSchema.parse(fixture);
 
+// A null body stays null: a 204 may not carry one (Fetch spec).
 const jsonResponse = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
+  new Response(body === null ? null : JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json" },
   });
