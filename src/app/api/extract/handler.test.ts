@@ -49,8 +49,11 @@ function form(fields: Record<string, string | Blob>, headers?: HeadersInit) {
   });
 }
 
-const file = (bytes: Uint8Array, name = "photo.jpg", type = "image/jpeg") =>
-  new File([bytes], name, { type });
+const file = (
+  bytes: Uint8Array<ArrayBuffer>,
+  name = "photo.jpg",
+  type = "image/jpeg",
+) => new File([bytes], name, { type });
 
 describe("POST /api/extract", () => {
   it("US-1 AC3: returns extracted attributes and queries for a product name", async () => {
