@@ -52,7 +52,8 @@ describe("toDraft / fromDraft", () => {
       features: "Active noise cancelling\nLong battery life",
       queries: ["over-ear wireless ANC headphones black bluetooth", "", ""],
     });
-    const { budget: _budget, ...withoutBudget } = EXTRACTION.attributes;
+    const { budget, ...withoutBudget } = EXTRACTION.attributes;
+    expect(budget).toBe(200); // travels as budget=, not inside the attributes
     expect(fromDraft(draft)).toEqual({
       ok: true,
       attributes: withoutBudget,
