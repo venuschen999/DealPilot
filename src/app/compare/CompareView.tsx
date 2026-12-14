@@ -115,7 +115,7 @@ function CompareResults({
   return (
     <main className={`${PAGE} max-w-[1200px] py-10`}>
       <Link
-        href={resultsHref({ query, budget, ids: selection.ids })}
+        href={resultsHref({ query, budget, ids: selection.ids, weights })}
         className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:text-primary-hover"
       >
         <ArrowLeftIcon />
