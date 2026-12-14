@@ -3,8 +3,8 @@ import path from "node:path";
 import type { Page } from "@playwright/test";
 import { searchResponseSchema } from "../../src/lib/search/response";
 
-// #14 (POST /api/search) is not merged, so the browser's search request is
-// answered here with the recorded fixture. Nothing in the app knows about it:
+// The browser's POST /api/search is answered here with the recorded fixture,
+// so no test reaches the shopping provider. Nothing in the app knows about it:
 // the production build never serves sample listings.
 const FIXTURE_PATH = path.join(
   __dirname,
@@ -24,10 +24,21 @@ if (
   throw new Error(`${FIXTURE_PATH}: missing boolean "cached" (#14 contract)`);
 }
 
-export type ApiLog = { searchCalls: number; unexpected: string[] };
+export type ApiLog = {
+  searchCalls: number;
+  weightSaves: number;
+  unexpected: string[];
+};
+
+// Real app routes the browser may reach. Auth.js sign-in/session, and the
+// saved-weights route (#21), which must hit the server and its database.
+function passesThrough(method: string, pathname: string): boolean {
+  if (pathname.startsWith("/api/auth/")) return true;
+  return pathname === "/api/me/weights" && method === "PATCH";
+}
 
 export async function mockSearchApi(page: Page): Promise<ApiLog> {
-  const log: ApiLog = { searchCalls: 0, unexpected: [] };
+  const log: ApiLog = { searchCalls: 0, weightSaves: 0, unexpected: [] };
   // Any other API call fails loudly, so a test can never reach a live provider.
   await page.route("**/api/**", async (route) => {
     const req = route.request();
@@ -41,7 +52,8 @@ export async function mockSearchApi(page: Page): Promise<ApiLog> {
       });
       return;
     }
-    if (pathname.startsWith("/api/auth/")) {
+    if (passesThrough(req.method(), pathname)) {
+      if (pathname === "/api/me/weights") log.weightSaves += 1;
       await route.fallback();
       return;
     }

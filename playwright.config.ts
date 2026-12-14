@@ -5,6 +5,11 @@ import { defineConfig, devices } from "@playwright/test";
 const PORT = Number(process.env.E2E_PORT ?? 3100);
 const baseURL = `http://localhost:${PORT}`;
 
+// Throwaway secret unless one is set. Set here so the test workers (which
+// sign in by storing a hashed magic-link token, e2e/support/test-auth.ts) and
+// the server share it.
+process.env.AUTH_SECRET ??= "e2e-throwaway-secret-not-used-for-real-sessions";
+
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
@@ -42,10 +47,9 @@ export default defineConfig({
     env: {
       // `next start` off Vercel: Auth.js must be told to trust localhost.
       AUTH_TRUST_HOST: "true",
-      // Throwaway secret: guests never get a session in these tests.
-      AUTH_SECRET:
-        process.env.AUTH_SECRET ??
-        "e2e-throwaway-secret-not-used-for-real-sessions",
+      // The server also inherits DATABASE_URL: signed-in specs need it on a
+      // local *_test database (see e2e/support/test-auth.ts).
+      AUTH_SECRET: process.env.AUTH_SECRET,
     },
   },
 });
