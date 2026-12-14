@@ -24,7 +24,9 @@ function stubExtract(
   ...replies: { status?: number; body: unknown; headers?: HeadersInit }[]
 ) {
   const queue = [...replies];
-  const fetchMock = vi.fn(async (_url: unknown, _init?: RequestInit) => {
+  const fetchMock = vi.fn<
+    (url: unknown, init?: RequestInit) => Promise<Response>
+  >(async () => {
     const next = queue.length > 1 ? queue.shift() : queue[0];
     if (!next) throw new Error("no stubbed response");
     return new Response(JSON.stringify(next.body), {
