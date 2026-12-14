@@ -1,157 +1,30 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useEffect, useId, useRef, useState } from "react";
-import {
-  type Draft,
-  fromDraft,
-  resultsHrefFor,
-  toDraft,
-} from "@/lib/search-form/attributes";
-import {
-  type ExtractResult,
-  type Extraction,
-  type TypedFields,
-  requestExtraction,
-} from "@/lib/search-form/extract-client";
-import {
-  type SearchErrors,
-  checkImageFile,
-  validateSearch,
-} from "@/lib/search-form/validate";
+import { useId } from "react";
+import type { TypedFields } from "@/lib/search-form/extract-client";
+import type { SearchErrors } from "@/lib/search-form/validate";
 import { AttributesPanel } from "./AttributesPanel";
-import { ImagePicker, type PickedImage } from "./ImagePicker";
+import { ImagePicker } from "./ImagePicker";
 import { prepareUpload } from "./prepare-upload";
 import { FIELD_ERROR, INPUT, LABEL } from "./search-styles";
 import { PRIMARY_BUTTON } from "./results/styles";
+import { useSearchFlow } from "./use-search-flow";
 
 type Props = {
   // Injected in tests: jsdom has no canvas to shrink photos with.
   prepareImage?: (file: File) => Promise<Blob>;
 };
 
-type Phase =
-  | { kind: "idle" }
-  | { kind: "extracting" }
-  | {
-      kind: "ready";
-      extraction: Extraction;
-      draft: Draft;
-      editing: boolean;
-      stale: boolean;
-    };
-
-const EMPTY_FIELDS: TypedFields = {
-  product: "",
-  features: "",
-  budget: "",
-  brand: "",
-  size: "",
-  color: "",
-};
-
-// Two presses of one button (docs/plans/16-search-page.md): the first reads
-// the item and shows editable attributes; the second opens Results with them.
+// DESIGN.md §4.1 search card. State and the two-press flow live in
+// useSearchFlow; this component only renders.
 export function SearchForm({ prepareImage = prepareUpload }: Props) {
-  const router = useRouter();
   const ids = useIds();
-  const [fields, setFields] = useState<TypedFields>(EMPTY_FIELDS);
-  const [image, setImage] = useState<PickedImage | null>(null);
-  const [imageError, setImageError] = useState<string | null>(null);
-  const [errors, setErrors] = useState<SearchErrors>({});
-  const [message, setMessage] = useState<string | null>(null);
-  const [phase, setPhase] = useState<Phase>({ kind: "idle" });
-  usePreviewCleanup(image);
-
-  const markStale = () =>
-    setPhase((p) => (p.kind === "ready" ? { ...p, stale: true } : p));
-
-  const setField = (name: keyof TypedFields, value: string) => {
-    setFields((f) => ({ ...f, [name]: value }));
-    markStale();
-  };
-
-  const pickImage = (file: File) => {
-    const problem = checkImageFile(file);
-    setImageError(problem);
-    if (problem) return;
-    setImage({ file, previewUrl: URL.createObjectURL(file) });
-    setErrors((e) => ({ ...e, product: undefined }));
-    markStale();
-  };
-
-  const removeImage = () => {
-    setImage(null);
-    setImageError(null);
-    markStale();
-  };
-
-  async function extract() {
-    setPhase({ kind: "extracting" });
-    let upload: Blob | undefined;
-    try {
-      upload = image ? await prepareImage(image.file) : undefined;
-    } catch (e) {
-      setImageError(e instanceof Error ? e.message : "Try another photo.");
-      setPhase({ kind: "idle" });
-      return;
-    }
-    const result = await requestExtraction({ fields, image: upload });
-    if (result.ok) {
-      setPhase({
-        kind: "ready",
-        extraction: result.data,
-        draft: toDraft(result.data),
-        editing: false,
-        stale: false,
-      });
-      return;
-    }
-    setPhase({ kind: "idle" });
-    showFailure(result, image !== null);
-  }
-
-  function showFailure(
-    result: Exclude<ExtractResult, { ok: true }>,
-    hadImage: boolean,
-  ) {
-    if (
-      result.error === "invalid" &&
-      hadImage &&
-      /image/i.test(result.message)
-    ) {
-      setImageError(result.message);
-    } else {
-      setMessage(failureMessage(result));
-    }
-  }
-
-  function goToResults(ready: Extract<Phase, { kind: "ready" }>) {
-    const edited = fromDraft(ready.draft);
-    if (!edited.ok) {
-      setMessage(edited.error);
-      return;
-    }
-    const budget =
-      fields.budget.trim() === "" ? undefined : Number(fields.budget);
-    router.push(resultsHrefFor({ ...edited, budget }));
-  }
-
-  function onSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    setMessage(null);
-    const found = validateSearch({ ...fields, hasImage: image !== null });
-    setErrors(found);
-    if (found.product || found.budget || imageError) return;
-    if (phase.kind === "ready" && !phase.stale) goToResults(phase);
-    else void extract();
-  }
-
-  const busy = phase.kind === "extracting";
+  const flow = useSearchFlow(prepareImage);
+  const { fields, errors, phase, setField } = flow;
   return (
     <form
       noValidate
-      onSubmit={onSubmit}
+      onSubmit={flow.onSubmit}
       aria-labelledby={ids.heading}
       className="rounded-card border border-border bg-surface p-4 sm:p-7"
     >
@@ -168,7 +41,7 @@ export function SearchForm({ prepareImage = prepareUpload }: Props) {
             placeholder="e.g. Over-ear wireless headphones"
             onChange={(v) => {
               setField("product", v);
-              setErrors((x) => ({ ...x, product: undefined }));
+              flow.clearProductError();
             }}
           />
           <div>
@@ -193,10 +66,10 @@ export function SearchForm({ prepareImage = prepareUpload }: Props) {
           />
         </div>
         <ImagePicker
-          image={image}
-          error={imageError}
-          onPick={pickImage}
-          onRemove={removeImage}
+          image={flow.image}
+          error={flow.imageError}
+          onPick={flow.pickImage}
+          onRemove={flow.removeImage}
         />
       </div>
       {phase.kind === "ready" && (
@@ -207,22 +80,22 @@ export function SearchForm({ prepareImage = prepareUpload }: Props) {
             editing={phase.editing}
             stale={phase.stale}
             budget={phase.extraction.attributes.budget}
-            onToggleEdit={() => setPhase({ ...phase, editing: !phase.editing })}
-            onDraftChange={(draft) => setPhase({ ...phase, draft })}
+            onToggleEdit={flow.toggleEdit}
+            onDraftChange={flow.setDraft}
           />
         </div>
       )}
       <div className="mt-6 flex flex-wrap items-center justify-end gap-4">
         <p role="status" className="mr-auto text-sm text-muted">
-          {busy ? "Reading your item…" : ""}
+          {flow.busy ? "Reading your item…" : ""}
         </p>
-        <button type="submit" className={PRIMARY_BUTTON} disabled={busy}>
+        <button type="submit" className={PRIMARY_BUTTON} disabled={flow.busy}>
           Find deals <span aria-hidden="true">→</span>
         </button>
       </div>
-      {message && (
+      {flow.message && (
         <p role="alert" className={`${FIELD_ERROR} text-right`}>
-          {message}
+          {flow.message}
         </p>
       )}
     </form>
@@ -342,41 +215,4 @@ function useIds() {
     size: id("size"),
     color: id("color"),
   };
-}
-
-// Object URLs hold the photo in memory until revoked; drop each one as soon
-// as it is replaced or removed, and on leaving the page.
-function usePreviewCleanup(image: PickedImage | null) {
-  const current = useRef<string | null>(null);
-  useEffect(() => {
-    const previous = current.current;
-    current.current = image?.previewUrl ?? null;
-    if (previous && previous !== current.current) URL.revokeObjectURL(previous);
-  }, [image]);
-  useEffect(
-    () => () => {
-      if (current.current) URL.revokeObjectURL(current.current);
-    },
-    [],
-  );
-}
-
-function failureMessage(result: Exclude<ExtractResult, { ok: true }>): string {
-  switch (result.error) {
-    case "invalid":
-      return result.message;
-    case "needs-product":
-      return "We couldn't read that photo. Type a product name to search.";
-    case "rate-limited":
-      return `Too many searches. Try again in ${waitText(result.retryAfterSeconds)}.`;
-    case "unavailable":
-      return "We couldn't reach DealPilot. Check your connection and try again.";
-  }
-}
-
-function waitText(seconds?: number): string {
-  if (!seconds) return "a few minutes";
-  if (seconds < 60) return `${seconds} seconds`;
-  const minutes = Math.ceil(seconds / 60);
-  return minutes === 1 ? "1 minute" : `${minutes} minutes`;
 }
