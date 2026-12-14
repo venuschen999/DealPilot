@@ -1,10 +1,10 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ScoredListing } from "@/lib/ranking/rank";
 import { type Listing, listingSchema } from "@/lib/sources/types";
 import { removeFromWishlist, saveToWishlist } from "@/lib/wishlist/client";
+import { announceWishlistChange } from "@/lib/wishlist/count-events";
 import { dropPending } from "./pending-action";
 
 // The banner after a save that was pending through sign-in (DESIGN §4.2).
@@ -31,48 +31,45 @@ export function useWishlist({
   scored,
   pendingSave,
 }: Options) {
-  // A refresh re-reads the header's wishlist count (DESIGN §2); client state
-  // here survives it.
-  const { refresh } = useRouter();
   const [saved, setSaved] = useState(initial);
+  // URLs whose DELETE is in flight; taps on them wait (see toggle).
+  const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<string | null>(null);
   const [signInFor, setSignInFor] = useState<ScoredListing | null>(null);
   const [banner, setBanner] = useState<SaveBanner>(null);
 
-  const save = useCallback(
-    async (l: ScoredListing) => {
-      setFailed(null);
-      setSaved((s) => ({ ...s, [l.url]: "" })); // optimistic, id unknown yet
-      const res = await saveToWishlist(toListing(l), l.dealScore);
-      if (res.ok) {
-        setSaved((s) => ({ ...s, [l.url]: res.id }));
-        refresh();
-        return true;
-      }
-      setSaved((s) => without(s, l.url));
-      if (res.reason === "signed-out") setSignInFor(l);
-      else setFailed(l.id);
-      return false;
-    },
-    [refresh],
-  );
+  const save = useCallback(async (l: ScoredListing) => {
+    setFailed(null);
+    setSaved((s) => ({ ...s, [l.url]: "" })); // optimistic, id unknown yet
+    const res = await saveToWishlist(toListing(l), l.dealScore);
+    if (res.ok) {
+      setSaved((s) => ({ ...s, [l.url]: res.id }));
+      announceWishlistChange(1);
+      return true;
+    }
+    setSaved((s) => without(s, l.url));
+    if (res.reason === "signed-out") setSignInFor(l);
+    else setFailed(l.id);
+    return false;
+  }, []);
 
-  const remove = useCallback(
-    async (l: ScoredListing, id: string) => {
-      setFailed(null);
-      setSaved((s) => without(s, l.url));
-      if (await removeFromWishlist(id)) return refresh();
-      setSaved((s) => ({ ...s, [l.url]: id }));
-      setFailed(l.id);
-    },
-    [refresh],
-  );
+  const remove = useCallback(async (l: ScoredListing, id: string) => {
+    setFailed(null);
+    setSaved((s) => without(s, l.url));
+    setRemoving((r) => new Set(r).add(l.url));
+    const ok = await removeFromWishlist(id);
+    setRemoving((r) => new Set([...r].filter((u) => u !== l.url)));
+    if (ok) return announceWishlistChange(-1);
+    setSaved((s) => ({ ...s, [l.url]: id }));
+    setFailed(l.id);
+  }, []);
 
   const toggle = (l: ScoredListing) => {
     if (!signedIn) return setSignInFor(l);
     const id = saved[l.url];
-    // "" is a save still in flight; a second tap waits for it.
-    if (id === "") return;
+    // "" is a save still in flight; a second tap waits for it, and so does a
+    // tap during a removal (a save racing the DELETE could end up deleted).
+    if (id === "" || removing.has(l.url)) return;
     if (id === undefined) void save(l);
     else void remove(l, id);
   };

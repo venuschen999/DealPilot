@@ -1,9 +1,7 @@
 import { requireUserForApi } from "@/lib/auth/guards";
 import { prisma } from "@/lib/db/prisma";
 import { removeItem } from "@/lib/db/wishlist";
-
-// cuid ids are 25 characters; anything much longer can't be one of ours.
-const MAX_ID_LENGTH = 64;
+import { itemIdSchema } from "../schema";
 
 const notFound = () => Response.json({ error: "Not found" }, { status: 404 });
 
@@ -20,8 +18,8 @@ export async function DELETE(
       { status: 401 },
     );
   }
-  const { id } = await ctx.params;
-  if (id.length === 0 || id.length > MAX_ID_LENGTH) return notFound();
-  const removed = await removeItem(prisma, user.id, id);
+  const id = itemIdSchema.safeParse((await ctx.params).id);
+  if (!id.success) return notFound();
+  const removed = await removeItem(prisma, user.id, id.data);
   return removed ? new Response(null, { status: 204 }) : notFound();
 }

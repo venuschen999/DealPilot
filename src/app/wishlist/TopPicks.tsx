@@ -30,13 +30,17 @@ export function TopPicks({
   const headingId = useId();
   const [picks, setPicks] = useState<RankedListing[] | null>(null);
 
+  // Keyed by the weight values: a server re-render passes an equal but new
+  // object, which must not search again (#20 review).
+  const { price, quality, popularity } = weights;
   useEffect(() => {
     const controller = new AbortController();
+    const w = { price, quality, popularity };
     searchListings(query, { signal: controller.signal }).then(
       (result) =>
         setPicks(
           result.ok
-            ? rankListings(result.data.listings, { weights }).ranked.slice(
+            ? rankListings(result.data.listings, { weights: w }).ranked.slice(
                 0,
                 PICKS,
               )
@@ -45,7 +49,7 @@ export function TopPicks({
       () => {}, // aborted on unmount
     );
     return () => controller.abort();
-  }, [query, weights]);
+  }, [query, price, quality, popularity]);
 
   if (picks !== null && picks.length === 0) return null;
   return (

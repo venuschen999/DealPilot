@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useId, useState } from "react";
 import type { Weights } from "@/lib/ranking/score";
 import {
@@ -9,6 +8,7 @@ import {
   sortItems,
   type WishlistRow,
 } from "@/lib/wishlist/rows";
+import { announceWishlistChange } from "@/lib/wishlist/count-events";
 import { INPUT } from "../search-styles";
 import { EmptyWishlist } from "./EmptyWishlist";
 import { WishlistItem } from "./WishlistItem";
@@ -23,8 +23,8 @@ const countText = (n: number) =>
   `${n} saved ${n === 1 ? "product" : "products"}`;
 
 // /wishlist (US-7, DESIGN §4.5–§4.6). Removed ids are kept apart from the
-// server's items, so a router.refresh() after a save brings new rows in
-// without undoing a removal.
+// server's items, so the router.refresh() after a top-pick save (TopPicks)
+// brings new rows in without undoing a removal.
 export function WishlistView({
   items,
   initialSort,
@@ -36,7 +36,6 @@ export function WishlistView({
   lastQuery: string | null;
   weights: Weights;
 }) {
-  const router = useRouter();
   const [sort, setSort] = useState(initialSort);
   const [removed, setRemoved] = useState<ReadonlySet<string>>(new Set());
   const visible = sortItems(
@@ -56,7 +55,7 @@ export function WishlistView({
   };
   const onRemoved = (id: string) => {
     setRemoved((prev) => new Set(prev).add(id));
-    router.refresh(); // the header count
+    announceWishlistChange(-1);
   };
 
   return (

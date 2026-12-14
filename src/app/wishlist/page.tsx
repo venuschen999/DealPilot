@@ -36,18 +36,38 @@ async function WishlistContent({
   searchParams,
 }: Pick<PageProps<"/wishlist">, "searchParams">) {
   const user = await requireUser("/wishlist");
-  const [params, items, history, weights] = await Promise.all([
+  const [params, items, lastQuery, weights] = await Promise.all([
     searchParams,
     listItems(prisma, user.id),
-    listRecentSearches(prisma, user.id),
-    loadDefaultWeights(prisma, user.id),
+    softly("last search", async () => {
+      const [last] = await listRecentSearches(prisma, user.id);
+      return last?.query ?? null;
+    }),
+    softly("default weights", () => loadDefaultWeights(prisma, user.id)),
   ]);
   return (
     <WishlistView
       items={items}
       initialSort={parseSort(params.sort)}
-      lastQuery={history[0]?.query ?? null}
+      lastQuery={lastQuery}
       weights={weights ?? DEFAULT_WEIGHTS}
     />
   );
+}
+
+// The top picks and their weights are extras: if either lookup fails, the
+// saved list still renders (the picks are left out or use 30/45/25).
+async function softly<T>(
+  what: string,
+  load: () => Promise<T | null>,
+): Promise<T | null> {
+  try {
+    return await load();
+  } catch (err) {
+    console.warn(
+      `wishlist ${what} lookup failed`,
+      err instanceof Error ? err.message : err,
+    );
+    return null;
+  }
 }

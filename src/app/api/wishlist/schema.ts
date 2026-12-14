@@ -10,3 +10,7 @@ export const saveRequestSchema = z.object({
 });
 
 export type SaveRequest = z.infer<typeof saveRequestSchema>;
+
+// DELETE /api/wishlist/:id. Ids are cuids; the cap only stops oversized input
+// before it reaches the database.
+export const itemIdSchema = z.string().min(1).max(64);
