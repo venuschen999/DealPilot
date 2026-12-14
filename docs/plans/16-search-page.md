@@ -62,8 +62,17 @@ Then a browser check at 390 px and 1440 px against the screenshot (Playwright MC
 
 ## Done checklist
 
-- [ ] Each AC has tests named `US-1 AC…` / `#16 AC…`
-- [ ] `npm run lint && npm run format:check && npm run typecheck && npm test` pass
-- [ ] Browser check at 390 px and 1440 px
-- [ ] Contract note added to `docs/evidence/22-listing-flags.md`'s pending line, or the plan findings
-- [ ] Findings section added
+- [x] Each AC has tests named `US-1 AC…` / `#16 AC…`
+- [x] `npm run lint && npm run format:check && npm run typecheck && npm test` pass
+- [x] Browser check at 390 px and 1440 px
+- [x] Contract note added to `docs/evidence/22-listing-flags.md`'s pending line, or the plan findings
+- [x] Findings section added
+
+## Findings
+
+- **Browser check** (`next build && next start`, no API keys, Playwright at 390×844 and 1440×900): the layout matches `01-search.png` apart from the Platforms row (left out, see above). There's no horizontal scroll at 390 px, and Budget/Brand/Size stack to one column. Submitting empty shows "Enter a product name or upload a photo." on Product. Typing a product, budget 200 and color Black, then pressing Find deals shows the fallback note with Color and Budget chips and the product as the query. A second press navigates to `/results?q=Over-ear+wireless+headphones&budget=200&a={"features":[],"color":"Black"}`. Without `SERPAPI_API_KEY`, `/api/search` returns 503 and Results shows "Search is unavailable right now" with Try again.
+- **Fixed during the check:** `PRIMARY_BUTTON` is `inline-flex`, which collapsed the space before the arrow in "Find deals →". The Search button now adds `gap-2`; the shared class is unchanged.
+- **Fallback has no Category chip:** the fallback keeps typed fields as entered (PRD), and Product becomes the query rather than a category. With a key, the model fills Category.
+- **Not yet checked live:** a real photo extraction (needs `ANTHROPIC_API_KEY`, and the fixtures in `tests/fixtures/anthropic/` are hand-written) and the 4.5 MB Vercel body limit on a preview deploy.
+- **Local-only noise:** `next start` on localhost logs Auth.js `UntrustedHost` for `/api/auth/session`, because `AUTH_TRUST_HOST` isn't set locally. Vercel trusts its own host, so production is unaffected and this isn't caused by #16.
+- **Follow-up:** a platform filter on Results (issue opened with this PR).
