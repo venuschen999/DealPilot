@@ -1,4 +1,4 @@
-import { afterAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, describe, expect, it } from "vitest";
 import fixture from "../../../tests/fixtures/search/headphones-results.json";
 import {
   hasTestDatabase,
@@ -49,14 +49,10 @@ describe.skipIf(!hasTestDatabase)("createMatchFlag (integration)", () => {
     return prisma.user.create({ data: { email } });
   }
 
-  beforeEach(() => {
-    emails.length = 0;
-  });
-
+  // Only this file's users: other DB test files (#21) run in parallel on the
+  // same database, and deleting their users cascades to their rows mid-test.
   afterAll(async () => {
-    await prisma.user.deleteMany({
-      where: { email: { endsWith: "@example.test" } },
-    });
+    await prisma.user.deleteMany({ where: { email: { in: emails } } });
     await prisma.$disconnect();
   });
 
