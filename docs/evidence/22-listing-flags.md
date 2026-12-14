@@ -261,6 +261,21 @@ All three have `query` "wireless headphones", attributes `{"budget": 200}`, stat
 
 Console: only the two intentional 500s.
 
+### Independent review (`feature-reviewer`, merge + contract commits)
+
+**APPROVE WITH NITS.** The reviewer found:
+
+- the merge kept everything from #17, #19 and #22;
+- `queryHash` is unchanged versus `origin/main` (0 mismatches over 21 query/source combinations);
+- a source-independent id is the right design for #24.
+
+How each finding was handled:
+
+- Low: one-query flags vs. #16's generated queries → pending below.
+- Nit: the arity test proved little → replaced with a pinned known-answer `searchHash` test.
+- Nit: stale plan line → fixed.
+- Nit: old-hash flags on a preview DB → none exist; recreate the preview branch if any do.
+
 ### Still pending
 
 - **#16:** full extracted search attributes and the generated `queries`. PR stays Draft with "Refs #22".

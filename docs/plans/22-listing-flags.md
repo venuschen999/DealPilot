@@ -42,7 +42,7 @@ Responses: `201 { id, status: "OPEN" }` new; `200 { id, status }` duplicate; `40
 ## Files
 
 - `src/lib/auth/guards.ts`: `requireUserForApi()` returns the session user or null (route handlers answer 401 instead of redirecting).
-- `src/lib/search/query-hash.ts`: pure `normalizeQuery`, `queryHash`.
+- `src/lib/search/query-hash.ts`: pure `searchHash(queries)` next to #14's cache-key `queryHash(queries, sourceIds)` (originally `normalizeQuery`/`queryHash`; changed after #14 merged, evidence §10).
 - `src/app/api/flags/schema.ts`, `route.ts`; `src/lib/db/match-flags.ts` (`createMatchFlag`, idempotent).
 - `src/lib/flags/client.ts`: browser `reportListing()` → `{ ok } | { ok: false, error: "unauthenticated" | "invalid" | "unavailable" }`.
 - `src/components/SignInDialog.tsx` (shared), `src/app/results/ReportMatch.tsx` (trigger, dialog, confirmation).

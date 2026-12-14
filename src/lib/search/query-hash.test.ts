@@ -72,11 +72,12 @@ describe("searchHash (shared with #24 overrides)", () => {
     );
   });
 
-  it("US-9 AC3: does not depend on which sources are enabled", () => {
-    expect(queryHash(["headphones"], ["a"])).not.toBe(
-      queryHash(["headphones"], ["a", "b"]),
-    );
-    // The id has no sources input at all; this pins the one-argument contract.
-    expect(searchHash.length).toBe(1);
+  it("US-9 AC3: pins the stored id, which #24 must reproduce from /api/search's queries", () => {
+    // node -e 'console.log(require("crypto").createHash("sha256")
+    //   .update(JSON.stringify({queries:["wireless headphones"]})).digest("hex"))'
+    const id =
+      "cb824d4a97e59b3245f646cf7a6992a99d49c1851caaf441794aa96cea3703b9";
+    expect(searchHash(["wireless headphones"])).toBe(id);
+    expect(searchHash(["  Wireless   HEADPHONES "])).toBe(id);
   });
 });
