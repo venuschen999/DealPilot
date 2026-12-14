@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,6 +12,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../tests/fixtures/search/headphones-results.json";
 import { searchResponseSchema } from "@/lib/search/response";
 import { polyfillDialog } from "../../../tests/helpers/dialog";
+import { routerRefresh } from "../../../tests/helpers/next-navigation";
 import { ResultsView } from "./ResultsView";
 
 // ReportMatch (#22) imports the sign-in server actions (Auth.js, Prisma).
@@ -790,6 +792,32 @@ describe("ResultsView — wishlist hearts (#20)", () => {
     const body = JSON.parse(String(init?.body));
     expect(body.listing.id).toBe("aura-q45-amazon");
     expect(body.dealScore).toBe(61);
+  });
+
+  it("DESIGN §2: a save or a removal refreshes the header's wishlist count", async () => {
+    routerRefresh.mockClear();
+    const user = userEvent.setup();
+    renderSignedIn({
+      "/api/wishlist": { body: { id: "w1" }, status: 201 },
+      "/api/wishlist/w1": { body: null, status: 204 },
+    });
+    await screen.findByRole("list", { name: "Ranked listings" });
+    await user.click(heart(AURA));
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalledTimes(1));
+    await user.click(heart(AURA));
+    await waitFor(() => expect(routerRefresh).toHaveBeenCalledTimes(2));
+  });
+
+  it("#20: a failed save does not refresh the header", async () => {
+    routerRefresh.mockClear();
+    const user = userEvent.setup();
+    renderSignedIn({
+      "/api/wishlist": { body: { error: "boom" }, status: 500 },
+    });
+    await screen.findByRole("list", { name: "Ranked listings" });
+    await user.click(heart(AURA));
+    await within(card(AURA)).findByRole("alert");
+    expect(routerRefresh).not.toHaveBeenCalled();
   });
 
   it("US-7: a saved listing starts pressed, and tapping removes it", async () => {
