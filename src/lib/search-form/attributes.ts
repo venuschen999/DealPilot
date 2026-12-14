@@ -34,26 +34,34 @@ export const DRAFT_FIELDS = TEXT_FIELDS;
 
 export type Chip = { label: string; value: string };
 
-// DESIGN.md §4.1 chips: Category, Color, Feature, Connectivity, Use case, Budget.
+// DESIGN.md §4.1 chip order: the item's identity, then its features, then
+// how it's used, then the budget.
+const BEFORE_FEATURES: TextKey[] = ["category", "brand", "color", "size"];
+const AFTER_FEATURES: TextKey[] = ["connectivity", "useCase"];
+const LABEL = Object.fromEntries(
+  TEXT_FIELDS.map(({ key, label }) => [key, label]),
+) as Record<TextKey, string>;
+
 export function chips(attributes: ExtractAttributes): Chip[] {
-  const out: Chip[] = [];
-  for (const { key, label } of TEXT_FIELDS.slice(0, 4)) {
-    const value = attributes[key];
-    if (value) out.push({ label, value });
-  }
-  for (const value of attributes.features)
-    out.push({ label: "Feature", value });
-  for (const { key, label } of TEXT_FIELDS.slice(4)) {
-    const value = attributes[key];
-    if (value) out.push({ label, value });
-  }
-  if (attributes.budget !== undefined) {
-    out.push({
-      label: "Budget",
-      value: `≤ ${formatDollars(attributes.budget)}`,
+  const text = (keys: TextKey[]) =>
+    keys.flatMap((key) => {
+      const value = attributes[key];
+      return value ? [{ label: LABEL[key], value }] : [];
     });
-  }
-  return out;
+  const features = attributes.features.map((value) => ({
+    label: "Feature",
+    value,
+  }));
+  const budget =
+    attributes.budget === undefined
+      ? []
+      : [{ label: "Budget", value: `≤ ${formatDollars(attributes.budget)}` }];
+  return [
+    ...text(BEFORE_FEATURES),
+    ...features,
+    ...text(AFTER_FEATURES),
+    ...budget,
+  ];
 }
 
 function formatDollars(n: number): string {
