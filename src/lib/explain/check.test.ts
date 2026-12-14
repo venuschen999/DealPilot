@@ -152,3 +152,75 @@ describe("templates pass their own check", () => {
     );
   });
 });
+
+describe("check holes found in review (#18)", () => {
+  const l = {
+    ...makeListing({ price: 149, rating: 4.2, reviewCount: 850 }),
+    dealScore: 62,
+    rank: 3,
+  };
+  const f = {
+    top: ["quality" as const, "price" as const],
+    tradeOff: "popularity" as const,
+  };
+
+  it.each([
+    "A perfect 5-star quality rating and a fair price of $149, though weaker on popularity.",
+    "Top quality and a great price of $149, with 100 reviews it is weaker on popularity.",
+    "Strong quality and price ($45), though weaker on popularity with 25 reviews.",
+    "Strong quality and price, though weaker on popularity with a thousand reviews.",
+  ])(
+    "#18 AC3: rejects a scale number, weight share or number word used as a listing value: %s",
+    (text) => {
+      expect(checkCardText(text, l, f, weights)).toBe(false);
+    },
+  );
+
+  it("#18 AC3: still allows scale phrases and weight shares written as percentages", () => {
+    const text =
+      "Rated 4.2 out of 5, quality (45%) and price lead, though popularity is weaker.";
+    expect(checkCardText(text, l, f, weights)).toBe(true);
+    expect(
+      checkCardText(
+        "Deal score 62/100: quality and price lead, though popularity is weaker.",
+        l,
+        f,
+        weights,
+      ),
+    ).toBe(true);
+  });
+
+  it("US-6 AC3: rejects text that praises the trade-off factor", () => {
+    const text =
+      "Excellent quality, a great price and very popular with shoppers.";
+    expect(checkCardText(text, l, f, weights)).toBe(false);
+  });
+
+  it("US-6 AC3: a Best quality reason can't claim a rating the listing doesn't have", () => {
+    expect(
+      checkBulletText(
+        "Highest rating at 5.0 from 850 reviews.",
+        l,
+        "bestQuality",
+      ),
+    ).toBe(false);
+  });
+
+  it("US-6 AC3: Best overall for an over-budget listing must still say it's over budget", () => {
+    const over = { ...l, rank: null };
+    expect(
+      checkBulletText(
+        "Highest deal score, 62, and well within your budget.",
+        over,
+        "bestOverall",
+      ),
+    ).toBe(false);
+    expect(
+      checkBulletText(
+        "Highest deal score, 62, though it's over your budget.",
+        over,
+        "bestOverall",
+      ),
+    ).toBe(true);
+  });
+});
