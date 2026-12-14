@@ -249,3 +249,26 @@ describe("POST /api/search history (#21)", () => {
     warn.mockRestore();
   });
 });
+
+describe("POST /api/search session lookup (#21 review)", () => {
+  it("#21 AC2: a failed session lookup is logged, the search still runs and nothing is recorded", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const recordSearch = vi.fn<SearchDeps["recordSearch"]>(async () => {});
+    const res = await handleSearch(
+      post({ queries: ["headphones"], recordHistory: true }),
+      deps({
+        getUserId: async () => {
+          throw new Error("session store down");
+        },
+        recordSearch,
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(warn).toHaveBeenCalledWith(
+      "session lookup failed",
+      "session store down",
+    );
+    expect(recordSearch).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
