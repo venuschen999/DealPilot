@@ -89,7 +89,11 @@ export function SearchForm({ prepareImage = prepareUpload }: Props) {
         <p role="status" className="mr-auto text-sm text-muted">
           {flow.busy ? "Reading your item…" : ""}
         </p>
-        <button type="submit" className={PRIMARY_BUTTON} disabled={flow.busy}>
+        <button
+          type="submit"
+          className={`${PRIMARY_BUTTON} gap-2`}
+          disabled={flow.busy}
+        >
           Find deals <span aria-hidden="true">→</span>
         </button>
       </div>
