@@ -52,8 +52,22 @@ Then a browser check at 390 px and 1440 px (without keys, templates only) and th
 
 ## Done checklist
 
-- [ ] Each AC has tests named `US-6 AC…` / `#18 AC…`
-- [ ] `npm run lint && npm run format:check && npm run typecheck && npm test` pass, plus coverage with the test DB
-- [ ] Browser check at 390 px and 1440 px
-- [ ] `docs/architecture.md` `/api/explain` row updated
-- [ ] Findings section added
+- [x] Each AC has tests named `US-6 AC…` / `#18 AC…`
+- [x] `npm run lint && npm run format:check && npm run typecheck && npm test` pass, plus coverage with the test DB
+- [x] Browser check at 390 px and 1440 px
+- [x] `docs/architecture.md` `/api/explain` row updated
+- [x] Findings section added
+
+## Findings
+
+- **Browser check** (`next build && next start`, no API keys; Playwright served the recorded search fixture for `/api/search`, while `/api/explain` ran for real): every Results card shows a "Why this rank" box (`primary-tint`) above "Not what you searched for?". AuraSound reads "Scores highest on quality (rated 4.6) and popularity (12,840 reviews) under your current weights. Trade-off: weaker on price ($179.99). Exact match for your search." `/api/explain` was called once after the page settled and returned 200 with templates. `/compare` shows the three bullets above the table: Best overall AuraSound (61), Best price Vellum Target ($139.50), Best quality Kestrel (4.8, over budget). No horizontal scroll at 390 px on either page.
+- **Listing cap raised from 60 to 300** (its own red/green). Search has no listing cap, and the price score needs every listing's price, so the client sends them all. The model prompt still only gets the ≤ 10 explained or ≤ 4 compared listings, so the cap doesn't drive token cost.
+- **Summary-only requests:** Compare sends `explainIds: []` with `compareIds`, so no card sentences are generated that nobody sees. The schema needs at least one of the two.
+- **Existing tests count fetch calls by URL** now. Several Results and Compare tests counted every `fetch` call or took the last one, which the debounced `/api/explain` call could make flaky.
+- **Independent review (feature-reviewer): request changes, now fixed.**
+  - Medium: 5, 100 and the weight percentages were allowed anywhere, so "a perfect 5-star rating" or "100 reviews" passed. Now scale numbers count only inside "out of 5" or "/100", weight shares only as percentages, and number words ("a thousand reviews") are rejected.
+  - Low: the trade-off only had to be mentioned. Now it must be in a clause that calls it weak.
+  - Low: an over-budget Best overall could drop "over your budget". Now that's required.
+  - Nit: the summary `<section>` is now a named landmark.
+- **Known limits of the check:** it's a keyword heuristic. It can't catch every negative claim without a weakness word (for example "its price is high"); anything it can't verify falls back to the template rather than showing. Best quality can name an over-budget listing (it has the highest rating among the columns), the same way the Compare table marks the best value in every column.
+- **Not checked live:** real model wording (needs `ANTHROPIC_API_KEY`; the `explain-*` fixtures are hand-written). Each explain call uses one of the requester's 20 per 10 minutes on the `explain:` key; a 429 quietly keeps the templates.
