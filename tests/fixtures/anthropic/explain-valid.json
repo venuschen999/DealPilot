@@ -1,0 +1,26 @@
+{
+  "id": "msg_fixture_explain_01",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "EqQBCkgIBxABGAIiQFixture-not-a-real-signature"
+    },
+    {
+      "type": "text",
+      "text": "{\"cards\": [{\"id\": \"b\", \"text\": \"At $99.00 with 12,400 reviews, it leads on price and popularity under your weights; the 4.2 rating is its weaker side.\"}, {\"id\": \"a\", \"text\": \"A 4.7 rating makes quality its strength under your weights, though price is a trade-off.\"}], \"summary\": {\"bestOverall\": \"Top deal score here, 64.\", \"bestPrice\": \"The lowest price, $99.00.\", \"bestQuality\": \"Highest rating, 4.7 from 850 reviews.\"}}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "stop_details": null,
+  "usage": {
+    "input_tokens": 1420,
+    "output_tokens": 180,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  }
+}
