@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { Listing } from "../sources/types";
-import { searchListings } from "./client";
+import { searchListings, searchQueriesFor } from "./client";
 import { searchResponseSchema, sourceLabel } from "./response";
 
 const listing: Listing = {
@@ -95,6 +95,29 @@ describe("searchListings", () => {
       ok: true,
       data: { listings: [listing], failedSources: [] },
     });
+  });
+
+  it("#16 US-1 AC3: sends the Search page's generated queries after q", async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({ listings: [listing], failedSources: [] }),
+    );
+    await searchListings("white headphones", {
+      fetchImpl,
+      extraQueries: ["sony headphones", "anc headphones"],
+    });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "/api/search",
+      expect.objectContaining({
+        body: JSON.stringify({
+          queries: ["white headphones", "sony headphones", "anc headphones"],
+        }),
+      }),
+    );
+  });
+
+  it("#16 / #22: searchQueriesFor is the exact array /api/search and wrong-match reports use", () => {
+    expect(searchQueriesFor("a")).toEqual(["a"]);
+    expect(searchQueriesFor("a", ["b", "c"])).toEqual(["a", "b", "c"]);
   });
 
   it("#21 AC2: asks the server to record history only when the caller opts in", async () => {
