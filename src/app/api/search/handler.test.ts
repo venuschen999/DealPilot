@@ -190,7 +190,10 @@ describe("POST /api/search history (#21)", () => {
   it("#21 AC2: a cached search is still a search and records it", async () => {
     const recordSearch = recorder();
     const d = deps({ ...signedIn, recordSearch });
-    await handleSearch(post({ queries: ["headphones"], recordHistory: true }), d);
+    await handleSearch(
+      post({ queries: ["headphones"], recordHistory: true }),
+      d,
+    );
     const res = await handleSearch(
       post({ queries: ["headphones"], recordHistory: true }),
       d,
