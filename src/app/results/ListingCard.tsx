@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { ExternalIcon, ImageIcon, StarIcon } from "@/components/icons";
 import type { RankedListing, ScoredListing } from "@/lib/ranking/rank";
 import {
@@ -14,9 +14,15 @@ import {
 } from "./format";
 
 // Presentational only: rank, badge, score and factors come from rankListings.
-// Compare (#19), wishlist (#20) and report (#22) controls join the actions row
-// in their own issues; none is rendered before it works.
-export function ListingCard({ listing: l }: { listing: RankedListing }) {
+// The compare toggle (#19) arrives through `actions`; wishlist (#20) and
+// report (#22) controls join the actions row in their own issues.
+export function ListingCard({
+  listing: l,
+  actions,
+}: {
+  listing: RankedListing;
+  actions?: ReactNode;
+}) {
   const titleId = useId();
   const platform = platformLabel(l.platform, l.storeName);
   return (
@@ -64,16 +70,19 @@ export function ListingCard({ listing: l }: { listing: RankedListing }) {
           </p>
         </div>
         <FactorBars listing={l} />
-        <a
-          href={l.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-control bg-ink px-4 text-[15px] font-semibold text-white hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          {`View on ${platform}`}
-          <span className="sr-only">{`: ${l.title} (opens in a new tab)`}</span>
-          <ExternalIcon />
-        </a>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {actions}
+          <a
+            href={l.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-2 rounded-control bg-ink px-4 text-[15px] font-semibold text-white hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            {`View on ${platform}`}
+            <span className="sr-only">{`: ${l.title} (opens in a new tab)`}</span>
+            <ExternalIcon />
+          </a>
+        </div>
       </div>
     </article>
   );
