@@ -90,7 +90,10 @@ describe("POST /api/explain", () => {
     ["not JSON", "{oops"],
     ["no listings", { ...BODY, listings: [] }],
     ["more than 300 listings", { ...BODY, listings: Array(301).fill(a) }],
-    ["no explainIds", { ...BODY, explainIds: [] }],
+    [
+      "no card ids and no compare ids",
+      { ...BODY, explainIds: [], compareIds: undefined },
+    ],
     [
       "more than 10 explainIds",
       { ...BODY, explainIds: Array.from({ length: 11 }, (_, i) => `id${i}`) },
@@ -114,6 +117,14 @@ describe("POST /api/explain", () => {
     const res = await handleExplain(post(body), deps());
     expect(res.status).toBe(400);
     expect(typeof (await res.json()).error).toBe("string");
+  });
+
+  it("US-6 AC2: a summary-only request (no card ids) returns just the summary", async () => {
+    const res = await handleExplain(post({ ...BODY, explainIds: [] }), deps());
+    expect(res.status).toBe(200);
+    const json = await res.json();
+    expect(json.cards).toEqual([]);
+    expect(json.summary.bestPrice.listingId).toBe("b");
   });
 
   it("#18: accepts as many listings as a large multi-query search returns", async () => {
