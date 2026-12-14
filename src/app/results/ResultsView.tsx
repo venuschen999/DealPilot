@@ -18,29 +18,34 @@ import { parseBudget } from "./results-params";
 import { SourceFailureNotice } from "./SourceFailureNotice";
 import { NoListings, NoQuery, SearchFailed, Searching } from "./StatusPanels";
 import { PAGE } from "./styles";
+import { useSaveWeights } from "./save-weights";
 import { useCompareSelection } from "./use-compare-selection";
 import { useSearch } from "./use-search";
 
-// Who is looking, for the #22 report action. Read on the server (page.tsx);
-// the API re-checks the session, so this only picks which dialog to show.
-type Viewer = {
+type Props = {
+  query: string | null;
+  initialBudget?: number;
+  // URL w=, else the shopper's saved defaults, else 30/45/25 (#21; page.tsx).
+  initialWeights?: Weights;
+  // Signed in: show "Save as my default" (#21).
+  canSaveWeights?: boolean;
+  // Who is looking, for the #22 report action. Read on the server (page.tsx);
+  // /api/flags re-checks the session, so this only picks which dialog to show.
   signedIn?: boolean;
   googleEnabled?: boolean;
   // Listing id whose report was pending when the shopper left to sign in.
   pendingReport?: string | null;
 };
 
-type Props = { query: string | null; initialBudget?: number } & Viewer;
+type Start = Omit<Props, "query">;
 
-export function ResultsView({ query, ...rest }: Props) {
+export function ResultsView({ query, ...start }: Props) {
   if (!query) return <NoQuery />;
-  return <SearchResults query={query} {...rest} />;
+  return <SearchResults query={query} {...start} />;
 }
 
-type SearchProps = { query: string; initialBudget?: number } & Viewer;
-
-function SearchResults({ query, ...rest }: SearchProps) {
-  const { state, retry } = useSearch(query);
+function SearchResults({ query, ...start }: Start & { query: string }) {
+  const { state, retry } = useSearch(query, { recordHistory: true });
   if (state.status === "loading") return <Searching query={query} />;
   if (state.status === "error") {
     return <SearchFailed error={state.error} onRetry={retry} />;
@@ -50,7 +55,7 @@ function SearchResults({ query, ...rest }: SearchProps) {
       <NoListings query={query} failedSources={state.data.failedSources} />
     );
   }
-  return <RankedResults query={query} data={state.data} {...rest} />;
+  return <RankedResults query={query} data={state.data} {...start} />;
 }
 
 // Weights and budget are local state; every change re-ranks in memory with the
@@ -59,11 +64,14 @@ function RankedResults({
   query,
   data: { listings, failedSources },
   initialBudget,
+  initialWeights = DEFAULT_WEIGHTS,
+  canSaveWeights = false,
   signedIn = false,
   googleEnabled = false,
   pendingReport = null,
-}: SearchProps & { data: SearchResponse }) {
-  const [weights, setWeights] = useState<Weights>(DEFAULT_WEIGHTS);
+}: Start & { query: string; data: SearchResponse }) {
+  const [weights, setWeights] = useState<Weights>(initialWeights);
+  const saveWeights = useSaveWeights(weights);
   const [budgetText, setBudgetText] = useState(
     initialBudget === undefined ? "" : String(initialBudget),
   );
@@ -101,6 +109,7 @@ function RankedResults({
           onWeight={(key, value) =>
             setWeights((w) => ({ ...w, [key]: clampWeight(value) }))
           }
+          save={canSaveWeights ? saveWeights : undefined}
           budget={{
             text: budgetText,
             value: budget,

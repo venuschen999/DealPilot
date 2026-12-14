@@ -39,6 +39,7 @@ function deps(overrides: Partial<SearchDeps> = {}): SearchDeps {
     cache: memoryCache(),
     limiter: createMemoryRateLimiter(),
     getUserId: async () => null,
+    recordSearch: async () => {},
     now: () => new Date("2026-12-13T12:00:00Z"),
     ...overrides,
   };

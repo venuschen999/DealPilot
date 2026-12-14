@@ -1,5 +1,8 @@
-// /results?q=<text>&budget=<dollars>: the navigation contract with the Search
-// page (#16). Values come from the URL, so they are untrusted.
+// /results?q=<text>&budget=<dollars>&w=<p-q-pop>: the navigation contract with
+// the Search page (#16) and Compare's Back to results (#19, #21). Values come
+// from the URL, so they are untrusted.
+import { weightsFromParam } from "@/lib/compare/compare-params";
+import { DEFAULT_WEIGHTS, type Weights } from "@/lib/ranking/score";
 
 type RawParams = Record<string, string | string[] | undefined>;
 
@@ -32,12 +35,23 @@ function parseReport(value: string | undefined): string | null {
 export function parseResultsParams(params: RawParams): {
   query: string | null;
   budget: number | undefined;
+  weights: Weights | null;
   report: string | null;
 } {
   const q = (first(params.q) ?? "").replace(/\s+/g, " ").trim();
   return {
     query: q === "" ? null : q.slice(0, MAX_QUERY_LENGTH),
     budget: parseBudget(first(params.budget)),
+    weights: weightsFromParam(params.w),
     report: parseReport(first(params.report)),
   };
+}
+
+// docs/plans/21-weights-history.md: weights the shopper was just comparing
+// with (w=) beat their saved defaults, which beat the PRD defaults.
+export function resolveInitialWeights(o: {
+  url: Weights | null;
+  saved: Weights | null;
+}): Weights {
+  return o.url ?? o.saved ?? DEFAULT_WEIGHTS;
 }

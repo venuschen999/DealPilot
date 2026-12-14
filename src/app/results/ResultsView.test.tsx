@@ -574,3 +574,15 @@ describe("ResultsView — pending report and the budget (#22 review 1)", () => {
     expect(window.location.search).toBe("?q=wireless+headphones&budget=60");
   });
 });
+
+describe("ResultsView — search history (#21)", () => {
+  it("#21 AC2: the Results search asks the server to record it in history", async () => {
+    const fetchMock = await renderReady();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const init = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
+    expect(JSON.parse(String(init.body))).toEqual({
+      queries: ["wireless headphones"],
+      recordHistory: true,
+    });
+  });
+});

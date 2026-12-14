@@ -1,6 +1,7 @@
 // URL contract for compare selection (CLAUDE.md: compare selection lives in
 // the URL). Values come from the address bar, so they are untrusted. Pure.
 import { DEFAULT_WEIGHTS, type Weights } from "../ranking/score";
+import { parseWeights } from "../ranking/weights";
 
 export const MAX_COMPARE = 4;
 const MAX_ID_LENGTH = 512;
@@ -67,12 +68,17 @@ export function formatWeightsParam(w: Weights): string {
   return `${w.price}-${w.quality}-${w.popularity}`;
 }
 
-export function parseWeightsParam(raw: RawParam): Weights {
+// null when w= is absent or invalid, so callers can fall back to another
+// source (Results: saved defaults, #21).
+export function weightsFromParam(raw: RawParam): Weights | null {
   const match = WEIGHTS_PATTERN.exec(first(raw) ?? "");
-  if (!match) return DEFAULT_WEIGHTS;
+  if (!match) return null;
   const [price, quality, popularity] = match.slice(1).map(Number);
-  if ([price, quality, popularity].some((n) => n > 100)) return DEFAULT_WEIGHTS;
-  return { price, quality, popularity };
+  return parseWeights({ price, quality, popularity });
+}
+
+export function parseWeightsParam(raw: RawParam): Weights {
+  return weightsFromParam(raw) ?? DEFAULT_WEIGHTS;
 }
 
 // Separators stay literal commas so the URL reads like /compare?ids=a,b,c.
@@ -107,9 +113,11 @@ export function resultsHref(o: {
   query: string;
   ids: readonly string[];
   budget?: number;
+  weights?: Weights;
 }): string {
   const params = new URLSearchParams({ q: o.query });
   if (o.budget !== undefined) params.set("budget", String(o.budget));
+  if (o.weights) params.set("w", formatWeightsParam(o.weights));
   const ids = o.ids.length > 0 ? `&ids=${idsValue(o.ids)}` : "";
   return `/results?${params.toString()}${ids}`;
 }

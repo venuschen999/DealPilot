@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
 import { isGoogleConfigured } from "@/auth";
-import { getSession } from "@/lib/auth/session";
-import { parseResultsParams } from "./results-params";
+import { sessionUserId } from "@/lib/auth/api-session";
+import { prisma } from "@/lib/db/prisma";
+import { loadDefaultWeights } from "@/lib/db/user-weights";
+import { parseResultsParams, resolveInitialWeights } from "./results-params";
 import { ResultsView } from "./ResultsView";
 
 export const metadata: Metadata = { title: "Results · DealPilot" };
@@ -28,8 +30,11 @@ export default function ResultsPage({ searchParams }: PageProps<"/results">) {
 async function ResultsFromParams({
   searchParams,
 }: Pick<PageProps<"/results">, "searchParams">) {
-  const [params, session] = await Promise.all([searchParams, getSession()]);
-  const { query, budget, report } = parseResultsParams(params);
+  const { query, budget, weights, report } = parseResultsParams(
+    await searchParams,
+  );
+  const userId = await sessionUserId();
+  const saved = userId ? await savedWeights(userId) : null;
   // A new query remounts the view, so its fetch and local state start fresh.
   // signedIn only picks the report or sign-in dialog; /api/flags re-checks.
   return (
@@ -37,9 +42,25 @@ async function ResultsFromParams({
       key={`${query ?? ""}|${budget ?? ""}`}
       query={query}
       initialBudget={budget}
-      signedIn={Boolean(session?.user?.id)}
+      initialWeights={resolveInitialWeights({ url: weights, saved })}
+      canSaveWeights={userId !== null}
+      signedIn={userId !== null}
       googleEnabled={isGoogleConfigured}
       pendingReport={report}
     />
   );
+}
+
+// Saved weights only change the starting point: if the database is
+// unreachable, Results still works with the default weights.
+async function savedWeights(userId: string) {
+  try {
+    return await loadDefaultWeights(prisma, userId);
+  } catch (e) {
+    console.warn(
+      "loading saved weights failed",
+      e instanceof Error ? e.message : e,
+    );
+    return null;
+  }
 }

@@ -1,5 +1,6 @@
-import { getSession } from "@/lib/auth/session";
+import { sessionUserId } from "@/lib/auth/api-session";
 import { prisma } from "@/lib/db/prisma";
+import { recordSearch } from "@/lib/db/search-history";
 import {
   createPrismaRateLimiter,
   createPrismaSearchCache,
@@ -12,7 +13,9 @@ export async function POST(request: Request) {
     sources: configuredSources(process.env),
     cache: createPrismaSearchCache(prisma),
     limiter: createPrismaRateLimiter(prisma),
-    getUserId: async () => (await getSession())?.user?.id ?? null,
+    getUserId: sessionUserId,
+    recordSearch: (userId, query) =>
+      recordSearch(prisma, userId, { query, now: new Date() }),
     now: () => new Date(),
   });
 }

@@ -54,6 +54,17 @@ describe("weight presets", () => {
     expect(activePresetId({ price: 0, quality: 0, popularity: 0 })).toBeNull();
   });
 
+  it("US-4 AC1: activePresetId returns null when exactly one weight differs from a preset", () => {
+    // DESIGN §6: pressed only when every weight matches, so matching two of
+    // three (in any position) is not enough.
+    for (const { weights } of WEIGHT_PRESETS) {
+      for (const factor of ["price", "quality", "popularity"] as const) {
+        const nudged = { ...weights, [factor]: weights[factor] + 1 };
+        expect(activePresetId(nudged)).toBeNull();
+      }
+    }
+  });
+
   it("US-4 AC1: each preset re-ranks the recorded fixture locally", () => {
     const listings = normalizeShoppingResults(fixture);
     const orders = WEIGHT_PRESETS.map(({ weights }) =>

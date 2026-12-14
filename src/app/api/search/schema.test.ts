@@ -27,4 +27,12 @@ describe("searchRequestSchema", () => {
   it("#14 AC1: accepts a query of exactly 200 characters", () => {
     expect(parse({ queries: ["x".repeat(200)] }).success).toBe(true);
   });
+
+  it("#21 AC2: recordHistory is optional, defaults to false and must be a boolean", () => {
+    const off = parse({ queries: ["a"] });
+    expect(off.success && off.data.recordHistory).toBe(false);
+    const on = parse({ queries: ["a"], recordHistory: true });
+    expect(on.success && on.data.recordHistory).toBe(true);
+    expect(parse({ queries: ["a"], recordHistory: "yes" }).success).toBe(false);
+  });
 });

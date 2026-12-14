@@ -24,6 +24,8 @@ model User {
   role           Role            @default(SHOPPER)
   defaultWeights Json? // { price, quality, popularity }
   createdAt      DateTime        @default(now())
+  // Also bumped by each recorded search: recordSearch updates this row to
+  // lock it, so concurrent searches by one user prune history in turn (#21).
   updatedAt      DateTime        @updatedAt
   accounts       Account[]
   sessions       Session[]
@@ -125,6 +127,8 @@ model SearchHistory {
   attributes Json
   createdAt  DateTime @default(now())
 
+  // One row per user and query: repeating a search moves it to the top (#21).
+  @@unique([userId, query])
   @@index([userId, createdAt])
 }
 

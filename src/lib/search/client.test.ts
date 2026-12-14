@@ -97,6 +97,19 @@ describe("searchListings", () => {
     });
   });
 
+  it("#21 AC2: asks the server to record history only when the caller opts in", async () => {
+    const fetchImpl = vi.fn(async () =>
+      jsonResponse({ listings: [listing], failedSources: [] }),
+    );
+    await searchListings("headphones", { fetchImpl, recordHistory: true });
+    expect(fetchImpl).toHaveBeenCalledWith(
+      "/api/search",
+      expect.objectContaining({
+        body: JSON.stringify({ queries: ["headphones"], recordHistory: true }),
+      }),
+    );
+  });
+
   it("maps 429 to rate-limited", async () => {
     const fetchImpl = vi.fn(async () =>
       jsonResponse({ error: "Too many searches" }, 429),
