@@ -3,6 +3,7 @@ import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../tests/fixtures/search/headphones-results.json";
 import { DEFAULT_WEIGHTS, type Weights } from "@/lib/ranking/score";
+import type { SearchContext } from "@/lib/search/search-context";
 import { CompareView } from "./CompareView";
 
 const AURA = "AuraSound Q45 Wireless ANC Headphones";
@@ -24,15 +25,21 @@ function stubSearch(body: unknown = fixture, status = 200) {
 
 function renderCompare(
   ids: string,
-  opts: { query?: string | null; budget?: number; weights?: Weights } = {},
+  opts: {
+    query?: string | null;
+    budget?: number;
+    weights?: Weights;
+    context?: SearchContext;
+  } = {},
 ) {
-  const { query = Q, budget, weights = DEFAULT_WEIGHTS } = opts;
+  const { query = Q, budget, weights = DEFAULT_WEIGHTS, context } = opts;
   return render(
     <CompareView
       query={query}
       rawIds={ids}
       budget={budget}
       weights={weights}
+      context={context}
     />,
   );
 }
@@ -265,6 +272,27 @@ describe("/compare table (#19 AC2 / US-5 AC2)", () => {
         "Scored with your weights: Price 70% · Quality 20% · Popularity 10%",
       ),
     ).toBeTruthy();
+  });
+
+  it("#16: re-runs the same multi-query search and links back with it", async () => {
+    const fetchMock = stubSearch();
+    const context = {
+      extraQueries: ["sony headphones"],
+      attributes: { color: "White", features: [] },
+    };
+    renderCompare("aura-q45-amazon,vellum-h7-target", { context });
+    await table();
+    const init = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
+    expect(JSON.parse(String(init.body)).queries).toEqual([
+      Q,
+      "sony headphones",
+    ]);
+    const back = screen
+      .getByRole("link", { name: "Back to results" })
+      .getAttribute("href");
+    const params = new URL(back ?? "", "http://localhost").searchParams;
+    expect(params.getAll("qs")).toEqual(["sony headphones"]);
+    expect(JSON.parse(params.get("a") ?? "")).toEqual(context.attributes);
   });
 
   it("#19: states weights and budget, links back to results with the selection, and links each listing", async () => {
