@@ -1,10 +1,10 @@
-// Weight presets and slider helpers (PRD Ranking; DESIGN §4.2, §6). Pure: no I/O.
+// Weight presets (PRD §Ranking, US-4 AC1; DESIGN §4.2, §6). Pure: no I/O.
 
 import type { Weights } from "./score";
 
-// The four PRD presets only: the 30/45/25 defaults are not a preset, so no chip
-// is pressed until the shopper picks one (DESIGN §6 screenshot).
-export const PRESETS = [
+// DESIGN §4.2 button order. Default (30/45/25) is a starting point, not a
+// button, so it stays as DEFAULT_WEIGHTS in score.ts.
+export const WEIGHT_PRESETS = [
   {
     id: "balanced",
     label: "Balanced",
@@ -25,20 +25,28 @@ export const PRESETS = [
     label: "Most popular",
     weights: { price: 15, quality: 25, popularity: 60 },
   },
-] as const satisfies readonly { id: string; label: string; weights: Weights }[];
+] as const satisfies readonly {
+  id: string;
+  label: string;
+  weights: Weights;
+}[];
 
-export type PresetId = (typeof PRESETS)[number]["id"];
+// Derived from the list so the id type can't drift from the presets.
+export type PresetId = (typeof WEIGHT_PRESETS)[number]["id"];
+export type WeightPreset = (typeof WEIGHT_PRESETS)[number];
 
-export function presetFor(weights: Weights): PresetId | null {
-  const match = PRESETS.find(
-    (p) =>
-      p.weights.price === weights.price &&
-      p.weights.quality === weights.quality &&
-      p.weights.popularity === weights.popularity,
+// DESIGN §6: a preset shows as pressed only when every weight matches exactly.
+export function activePresetId(weights: Weights): PresetId | null {
+  const match = WEIGHT_PRESETS.find(
+    ({ weights: w }) =>
+      w.price === weights.price &&
+      w.quality === weights.quality &&
+      w.popularity === weights.popularity,
   );
-  return match ? match.id : null;
+  return match?.id ?? null;
 }
 
+// Slider helpers from #17 (DESIGN §4.2): 0–100 in steps of 5.
 export function clampWeight(value: number): number {
   if (!Number.isFinite(value)) return 0;
   const stepped = Math.round(value / 5) * 5;

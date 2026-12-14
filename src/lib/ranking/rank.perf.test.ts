@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Listing } from "../sources/types";
-import { PRESETS } from "./presets";
+import { WEIGHT_PRESETS } from "./presets";
 import { rankListings } from "./rank";
 
 // PRD NFR: re-ranking <= 100 ms after a slider change. This is a regression
@@ -35,7 +35,7 @@ function syntheticListings(n: number): Listing[] {
 function medianMs(listings: Listing[], runs: number): number {
   const times: number[] = [];
   for (let r = 0; r < runs; r++) {
-    const weights = PRESETS[r % PRESETS.length].weights;
+    const weights = WEIGHT_PRESETS[r % WEIGHT_PRESETS.length].weights;
     const start = performance.now();
     rankListings(listings, { weights, budget: 250 });
     times.push(performance.now() - start);

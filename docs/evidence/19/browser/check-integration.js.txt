@@ -1,0 +1,139 @@
+async (page) => {
+  const out = {};
+  const searches = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/api/search") && r.method() === "POST")
+      searches.push(r.url());
+  });
+  const tableRows = async () =>
+    page.$$eval("table tr", (trs) =>
+      trs.map((tr) =>
+        [...tr.querySelectorAll("th,td")].map((c) =>
+          c.textContent.replace(/\s+/g, " ").trim(),
+        ),
+      ),
+    )
+  const toggles = () =>
+    page.getByRole("button", { name: /^Compar(e|ing) / })
+  const width = () =>
+    page.evaluate(() => document.documentElement.scrollWidth)
+
+  // A. Results from the real route
+  await page.goto("http://localhost:3000/results?q=wireless+headphones")
+  await page.getByRole("list", { name: "Ranked listings" }).waitFor()
+  await page.waitForTimeout(300)
+  out.resultsSearches = searches.length
+  out.toggleNames = await toggles().evaluateAll((els) =>
+    els.map((e) => e.textContent.replace(/\s+/g, " ").trim()),
+  )
+  out.headerDisabledAt0 = await page
+    .getByRole("button", { name: "Select at least 2", exact: true })
+    .isDisabled()
+  await toggles().nth(0).click()
+  await page.waitForTimeout(150)
+  out.headerDisabledAt1 = await page
+    .getByRole("button", { name: "Select at least 2", exact: true })
+    .isDisabled()
+  out.trayDisabledAt1 = await page
+    .getByRole("button", { name: "Select at least 2 to compare" })
+    .isDisabled()
+  for (const i of [1, 2, 3]) {
+    await toggles().nth(i).click()
+    await page.waitForTimeout(150)
+  }
+  out.pressedAt4 = await toggles().evaluateAll((els) =>
+    els.map((e) => e.getAttribute("aria-pressed")),
+  )
+  out.disabledAt4 = await toggles().evaluateAll((els) =>
+    els.map((e) => e.disabled),
+  )
+  out.urlAt4 = page.url()
+  out.searchesAfterSelect = searches.length
+  out.resultsWidth1440 = await width()
+  await page.screenshot({
+    path: "docs/evidence/19/20-real-route-results-four-1440.png",
+    fullPage: false,
+  })
+
+  // B. Open Compare from the tray, then refresh
+  const before = searches.length
+  await page
+    .getByRole("region", { name: "Compare tray" })
+    .getByRole("link", { name: "Compare side by side" })
+    .click()
+  await page.getByRole("table").waitFor()
+  await page.waitForTimeout(300)
+  out.compareUrl = page.url()
+  out.compareSearches = searches.length - before
+  out.compareH1 = await page.getByRole("heading", { level: 1 }).textContent()
+  out.compareRows = await tableRows()
+  await page.screenshot({
+    path: "docs/evidence/19/21-real-route-compare-four-1440.png",
+    fullPage: true,
+  })
+  const beforeReload = searches.length
+  await page.reload()
+  await page.getByRole("table").waitFor()
+  await page.waitForTimeout(300)
+  out.reloadSearches = searches.length - beforeReload
+  out.reloadRowsSame =
+    JSON.stringify(await tableRows()) === JSON.stringify(out.compareRows)
+
+  // C. Direct navigation: stale id + duplicate + missing rating/reviews
+  const ids = [
+    "google-shopping:1006",
+    "google-shopping:9999",
+    "google-shopping:1006",
+    "google-shopping:1003",
+  ].join(",")
+  await page.goto(
+    `http://localhost:3000/compare?q=wireless+headphones&ids=${ids}`,
+  )
+  await page.getByRole("table").waitFor()
+  await page.waitForTimeout(300)
+  out.directH1 = await page.getByRole("heading", { level: 1 }).textContent()
+  out.directNotices = await page
+    .getByRole("status")
+    .allTextContents()
+  out.directRows = await tableRows()
+  await page.screenshot({
+    path: "docs/evidence/19/22-real-route-compare-stale-missing-1440.png",
+    fullPage: true,
+  })
+
+  // D. Tie: derived fixture with AuraSound rating 4.8 = Kestrel 4.8
+  await page.goto(
+    "http://localhost:3000/compare?q=tie+headphones&ids=google-shopping:1001,google-shopping:1004",
+  )
+  await page.getByRole("table").waitFor()
+  await page.waitForTimeout(300)
+  out.tieRows = await tableRows()
+
+  // E. Empty state: no search call
+  const beforeEmpty = searches.length
+  await page.goto("http://localhost:3000/compare")
+  await page.getByRole("heading", { name: "No products selected yet" }).waitFor()
+  await page.waitForTimeout(300)
+  out.emptySearches = searches.length - beforeEmpty
+
+  // F. 390 px
+  await page.setViewportSize({ width: 390, height: 844 })
+  await page.goto(out.urlAt4)
+  await page.getByRole("list", { name: "Ranked listings" }).waitFor()
+  await page.waitForTimeout(300)
+  out.resultsWidth390 = await width()
+  await page.screenshot({
+    path: "docs/evidence/19/23-real-route-results-four-390.png",
+  })
+  await page.goto(out.compareUrl)
+  await page.getByRole("table").waitFor()
+  await page.waitForTimeout(300)
+  out.compareWidth390 = await width()
+  await page.screenshot({
+    path: "docs/evidence/19/24-real-route-compare-four-390.png",
+    fullPage: true,
+  })
+  await page.setViewportSize({ width: 1440, height: 900 })
+  out.totalSearches = searches.length
+  return out
+}

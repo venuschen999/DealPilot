@@ -1,0 +1,57 @@
+// PRD, Data sources: shoppers are limited to 20 searches per 10 minutes.
+export const RATE_LIMIT_MAX = 20;
+export const RATE_LIMIT_WINDOW_MS = 10 * 60 * 1000;
+
+const MAX_KEY_LENGTH = 64;
+
+export type RateLimitDecision =
+  { allowed: true } | { allowed: false; retryAfterSeconds: number };
+
+export interface RateLimiter {
+  // Counts this search and says whether it may run.
+  hit(key: string, now: Date): Promise<RateLimitDecision>;
+}
+
+// Fixed slots aligned to the epoch, so every instance agrees on the window
+// without coordinating; the counter is then a single atomic upsert.
+export function windowStart(now: Date): Date {
+  const ms = now.getTime();
+  return new Date(ms - (ms % RATE_LIMIT_WINDOW_MS));
+}
+
+// `count` includes the search being decided.
+export function decide(count: number, now: Date): RateLimitDecision {
+  if (count <= RATE_LIMIT_MAX) return { allowed: true };
+  const windowEnd = windowStart(now).getTime() + RATE_LIMIT_WINDOW_MS;
+  return {
+    allowed: false,
+    retryAfterSeconds: Math.ceil((windowEnd - now.getTime()) / 1000),
+  };
+}
+
+// Per-process limiter for tests and local tools; production uses the
+// PostgreSQL one because serverless instances don't share memory.
+export function createMemoryRateLimiter(): RateLimiter {
+  const counts = new Map<string, number>();
+  return {
+    async hit(key, now) {
+      const slot = `${key}@${windowStart(now).getTime()}`;
+      const count = (counts.get(slot) ?? 0) + 1;
+      counts.set(slot, count);
+      return decide(count, now);
+    },
+  };
+}
+
+// The user id comes from the server session, never the request. Guests are
+// keyed by the IP the hosting platform reports (Vercel sets x-real-ip and
+// the first x-forwarded-for entry itself).
+export function rateLimitKey(userId: string | null, headers: Headers): string {
+  const key = userId ? `user:${userId}` : `ip:${clientIp(headers)}`;
+  return key.slice(0, MAX_KEY_LENGTH);
+}
+
+function clientIp(headers: Headers): string {
+  const forwarded = headers.get("x-forwarded-for")?.split(",")[0];
+  return (headers.get("x-real-ip") ?? forwarded)?.trim() || "unknown";
+}

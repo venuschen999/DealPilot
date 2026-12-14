@@ -160,3 +160,60 @@ Screenshots (`docs/evidence/19/`): `03-results-four-selected-1440.png`, `04-comp
   - lint 0, format:check 0, typecheck 0
   - test 0: 23 files, 396 tests
 - **Not run:** coverage, build, Playwright MCP. axe re-verification is left to #35's E2E suite. Its `Compare ${title}` exact-name helper needs the same Compare/Comparing update.
+
+## 13. Integration after #30 merged (2026-12-14)
+
+**Merge.**
+
+- #30 merged into `main` as `a3f31c4`.
+- `origin/main` was merged into `feat/19-compare` as `9e336b7`, a normal merge with no force-push. It also brought in #12, #13, #14 (`/api/search`) and #38.
+- The only conflict was `docs/project3-rubric.md`. It was resolved with `main`'s version and #19's rows added back. Code merged cleanly.
+- PR #31 was retargeted from `feat/17-results-page` to `main`. Its diff holds only #19 files: `src/app/compare/`, `src/lib/compare/`, the compare tray and toggle in `src/app/results/`, `src/components/icons.tsx`, `tests/helpers/next-navigation.ts`, and #19's docs and evidence.
+
+**Setup (what was real and what was not).**
+
+- **Server:** a production build (`next build`, then `next start -p 3000`) of `9e336b7`. The build ran before the server started.
+- **Route:** `POST /api/search` was the real merged #14 handler.
+- **Database:** a local Docker `postgres:16` (`dealpilot-19-test`, `127.0.0.1:54319/dealpilot_test`), with `prisma migrate deploy` applied there only.
+- **Provider:** no live SerpApi call. A Node `--import` preload ([`serpapi-fixture-preload.mjs.txt`](19/browser/serpapi-fixture-preload.mjs.txt), test-only, not app code) answered `serpapi.com` with `tests/fixtures/google-shopping/headphones.json`.
+  - Queries starting with `tie` got the same fixture, with AuraSound's rating set to 4.8 to create a tie.
+  - The server log shows exactly 2 provider calls, `wireless headphones` and `tie headphones` ([log](19/browser/integration-provider-calls.log)). Every other load came from the Postgres `SearchCache` (2 rows).
+- **Credentials:** `SERPAPI_API_KEY` was a dummy and `AUTH_SECRET` a random throwaway. No Anthropic calls were made.
+- **Correction:** the first attempt still ran under a `page.route('/api/search')` mock left over from the 2026-12-12 Playwright session, so its ids were the old fixture's. That run was discarded. The routes were removed (`unrouteAll`), the real route was confirmed to answer with `google-shopping:` ids, and the whole script was re-run.
+- **Script:** [`check-integration.js.txt`](19/browser/check-integration.js.txt).
+
+**Results (Playwright MCP, real route).**
+
+| Check                                                                                       | 1440 px                                                                                                                                                                                                                                | 390 px                                 |
+| ------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------- |
+| Results renders the route's listings; 1 `POST /api/search` on load                          | Pass: 6 cards with `google-shopping:` ids                                                                                                                                                                                              | Pass                                   |
+| 0 and 1 selected: header and tray compare buttons disabled                                  | Pass                                                                                                                                                                                                                                   | —                                      |
+| 4 selected: the other 2 toggles disabled; ids in the URL                                    | Pass: `ids=google-shopping%3A1001,…1004,…1003,…1002`                                                                                                                                                                                   | Pass: the URL reloads with 4 pressed   |
+| Selecting makes no extra search                                                             | Pass: still 1                                                                                                                                                                                                                          | —                                      |
+| Tray → `/compare`: "Compare 4 products", 1 search                                           | Pass: scores 80/77/67/42; BEST on Price $128, Return 60 days, Rating 4.8, Reviews 12,840                                                                                                                                               | Pass: the table scrolls inside its box |
+| Refresh `/compare`                                                                          | Pass: 1 search, identical table                                                                                                                                                                                                        | —                                      |
+| Direct URL with a stale id (`…:9999`), a duplicate, and a listing without rating or reviews | Pass: "Compare 2 products"; notices "1 selected listing is no longer in these results." and "1 duplicate was ignored."; "No rating"/"Not listed" shown; the missing value never wins, and with only 1 present value there is no marker | —                                      |
+| Tie (derived fixture)                                                                       | Pass: 2 columns at 4.8/4.8 have no marker (all equal); 3 columns at 4.8/4.8/4.4 mark both 4.8 BEST                                                                                                                                     | —                                      |
+| `/compare` with no ids                                                                      | Pass: empty state, 0 searches                                                                                                                                                                                                          | —                                      |
+| Page width                                                                                  | 1425 ≤ 1440                                                                                                                                                                                                                            | Results 375, Compare 375 ≤ 390         |
+
+Screenshots:
+
+- `20-real-route-results-four-1440.png`
+- `21-real-route-compare-four-1440.png`
+- `22-real-route-compare-stale-missing-1440.png`
+- `23-real-route-results-four-390.png`
+- `24-real-route-compare-four-390.png`
+- `25-real-route-compare-tie-1440.png`
+
+**Gates at `9e336b7` (logs `19/logs/int-*.log`, `gate-build-integration.log`).**
+
+- With `DATABASE_URL` set to the local test DB: lint 0, format:check 0, typecheck 0.
+- `test:coverage` 0: 34 files, 480 tests, no skips. Coverage is 97.1% statements and 95.34% branches; `src/lib/compare` is 100% statements; the ranking ≥ 90% threshold is enforced and passed.
+- `npm audit --audit-level=high` 0 (0 vulnerabilities). `npm run build` 0.
+
+**Still pending.**
+
+- **#16 homepage → Results → Compare:** #16 has no PR yet.
+- **Partial source failure:** the real route can't return one, since there is one source and one query. #19 only passes the Results notice through, and #17's evidence covers it.
+- **Header "Compare" nav link:** it drops the selection. This is shared #17 code, recorded in §11.

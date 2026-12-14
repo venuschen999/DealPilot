@@ -1,0 +1,26 @@
+// Test-only Node preload: answers serpapi.com with the recorded fixture so no
+// live provider call is made. Not app code. Queries starting with:
+//   "fail" -> HTTP 500;  "tie" -> fixture with AuraSound rating 4.8 (ties Kestrel)
+import { readFileSync } from "node:fs";
+
+const FIXTURE = process.env.SERP_FIXTURE_PATH;
+const realFetch = globalThis.fetch;
+let calls = 0;
+
+globalThis.fetch = async (input, init) => {
+  const url = new URL(typeof input === "string" ? input : input.url ?? String(input));
+  if (url.hostname !== "serpapi.com") return realFetch(input, init);
+  calls += 1;
+  const q = url.searchParams.get("q") ?? "";
+  console.log(`[fixture-serpapi] call ${calls} q="${q}"`);
+  if (q.startsWith("fail")) return new Response("{}", { status: 500 });
+  const body = JSON.parse(readFileSync(FIXTURE, "utf8"));
+  if (q.startsWith("tie")) {
+    const aura = body.shopping_results.find((r) => r.product_id === "1001");
+    aura.rating = 4.8;
+  }
+  return new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { "content-type": "application/json" },
+  });
+};

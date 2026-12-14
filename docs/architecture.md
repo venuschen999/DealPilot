@@ -45,49 +45,50 @@ Only the server holds API keys; the browser receives normalized listings as JSON
 
 ## Tech stack
 
-| Layer | Choice |
-| --- | --- |
-| Framework | Next.js (App Router), TypeScript strict mode |
-| UI | Tailwind CSS, tokens from `docs/design/DESIGN.md` |
-| Database | PostgreSQL with Prisma ORM |
-| Auth | Auth.js (Google OAuth, email magic link) |
-| AI | Anthropic API (multimodal), Zod-validated JSON output |
-| Product data | Third-party Google Shopping results API via adapters |
-| Testing | Vitest, fast-check, Stryker, Playwright, axe |
-| Hosting and CI/CD | Vercel (preview and production), GitHub Actions |
+| Layer             | Choice                                                |
+| ----------------- | ----------------------------------------------------- |
+| Framework         | Next.js (App Router), TypeScript strict mode          |
+| UI                | Tailwind CSS, tokens from `docs/design/DESIGN.md`     |
+| Database          | PostgreSQL with Prisma ORM                            |
+| Auth              | Auth.js (Google OAuth, email magic link)              |
+| AI                | Anthropic API (multimodal), Zod-validated JSON output |
+| Product data      | Third-party Google Shopping results API via adapters  |
+| Testing           | Vitest, fast-check, Stryker, Playwright, axe          |
+| Hosting and CI/CD | Vercel (preview and production), GitHub Actions       |
 
 ## API routes
 
 All routes are Next.js route handlers; every input is validated with Zod and every protected route checks the session server-side.
 
-| Method and path | Access | Purpose |
-| --- | --- | --- |
-| `POST /api/extract` | Public, rate-limited | Image and text → attributes and search queries |
-| `POST /api/search` | Public, rate-limited | Queries → normalized listings (cached 30 min, admin overrides applied) |
-| `POST /api/explain` | Public | Scores and listings → explanations and compare summary |
-| `GET /api/wishlist` · `POST` · `DELETE /api/wishlist/:id` | Shopper (own items only) | Read, add and remove wishlist items |
-| `GET /api/history` | Shopper | Last 10 searches |
-| `PATCH /api/me/weights` | Shopper | Save default weights |
-| `POST /api/flags` | Shopper | Report a wrong match with a reason and optional note |
-| `GET /api/admin/usage` · `PATCH /api/admin/sources/:platform` | Admin | Usage and source toggles |
-| `GET /api/admin/flags` · `GET /api/admin/flags/:id` | Admin | Flagged matches list and one flag with its reports, search and listing |
-| `PATCH /api/admin/flags/:id` | Admin | Resolve or reopen a flag; writes a ListingOverride unless dismissed |
-| `/api/auth/*` | Public | Auth.js sign-in and session |
+| Method and path                                               | Access                   | Purpose                                                                                                              |
+| ------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/extract`                                           | Public, rate-limited     | Image and text → attributes and search queries                                                                       |
+| `POST /api/search`                                            | Public, rate-limited     | `{ queries }` (1–3) → `{ listings, failedSources, cached }` (cached 30 min, 8 s per source, admin overrides applied) |
+| `POST /api/explain`                                           | Public                   | Scores and listings → explanations and compare summary                                                               |
+| `GET /api/wishlist` · `POST` · `DELETE /api/wishlist/:id`     | Shopper (own items only) | Read, add and remove wishlist items                                                                                  |
+| `GET /api/history`                                            | Shopper                  | Last 10 searches                                                                                                     |
+| `PATCH /api/me/weights`                                       | Shopper                  | Save default weights                                                                                                 |
+| `POST /api/flags`                                             | Shopper                  | Report a wrong match with a reason and optional note                                                                 |
+| `GET /api/admin/usage` · `PATCH /api/admin/sources/:platform` | Admin                    | Usage and source toggles                                                                                             |
+| `GET /api/admin/flags` · `GET /api/admin/flags/:id`           | Admin                    | Flagged matches list and one flag with its reports, search and listing                                               |
+| `PATCH /api/admin/flags/:id`                                  | Admin                    | Resolve or reopen a flag; writes a ListingOverride unless dismissed                                                  |
+| `/api/auth/*`                                                 | Public                   | Auth.js sign-in and session                                                                                          |
 
 ## Data schema
 
-Eight application tables live in PostgreSQL alongside the standard Auth.js tables (Account, Session, VerificationToken). Listings themselves are not stored, except as snapshots in wishlist items and cached search payloads.
+Nine application tables live in PostgreSQL alongside the standard Auth.js tables (Account, Session, VerificationToken). Listings themselves are not stored, except as snapshots in wishlist items and cached search payloads.
 
-| Entity | Purpose | Key constraints |
-| --- | --- | --- |
-| User | Account, role and default weights | Unique email; role defaults to SHOPPER |
-| WishlistItem | Saved listing snapshot with original URL | Unique (userId, url); cascade on user delete |
-| SearchHistory | Recent searches per user | Trimmed to the last 10 per user |
-| SearchCache | Cached search responses | Unique queryHash; expires after 30 minutes |
-| SourceConfig | Platform on/off switch | One row per platform |
-| ApiUsage | Daily calls and estimated cost per source | Unique (source, date) |
-| MatchFlag | Shopper report of a wrong match, with the search it came from and the admin's decision | Status OPEN or RESOLVED; resolution set when resolved |
-| ListingOverride | Admin decision applied whenever results are served, cached or fresh | Unique (listingUrl, queryHash); null queryHash = all searches |
+| Entity          | Purpose                                                                                | Key constraints                                               |
+| --------------- | -------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| User            | Account, role and default weights                                                      | Unique email; role defaults to SHOPPER                        |
+| WishlistItem    | Saved listing snapshot with original URL                                               | Unique (userId, url); cascade on user delete                  |
+| SearchHistory   | Recent searches per user                                                               | Trimmed to the last 10 per user                               |
+| SearchCache     | Cached search responses                                                                | Unique queryHash; expires after 30 minutes                    |
+| SourceConfig    | Platform on/off switch                                                                 | One row per platform                                          |
+| ApiUsage        | Daily calls and estimated cost per source                                              | Unique (source, date)                                         |
+| MatchFlag       | Shopper report of a wrong match, with the search it came from and the admin's decision | Status OPEN or RESOLVED; resolution set when resolved         |
+| ListingOverride | Admin decision applied whenever results are served, cached or fresh                    | Unique (listingUrl, queryHash); null queryHash = all searches |
+| RateLimit       | Search counter per user or guest IP per fixed 10-minute window                         | Primary key (key, windowStart); incremented by atomic upsert  |
 
 ```prisma
 enum Role { SHOPPER ADMIN }
@@ -193,6 +194,14 @@ model ListingOverride {
   createdAt  DateTime   @default(now())
 
   @@unique([listingUrl, queryHash])
+}
+
+model RateLimit {
+  key         String   // "user:<id>" or "ip:<addr>"
+  windowStart DateTime
+  count       Int      @default(0)
+
+  @@id([key, windowStart])
 }
 
 // Account, Session and VerificationToken follow the standard Auth.js Prisma adapter schema.
