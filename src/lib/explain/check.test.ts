@@ -1,6 +1,10 @@
+import fc from "fast-check";
 import { describe, expect, it } from "vitest";
 import { makeListing } from "../search/listing-fixture";
+import { dealScore } from "../ranking/score";
 import { checkBulletText, checkCardText, numbersIn } from "./check";
+import { cardFacts } from "./facts";
+import { cardTemplate } from "./templates";
 
 const weights = { price: 30, quality: 45, popularity: 25 };
 const listing = {
@@ -117,5 +121,34 @@ describe("checkBulletText", () => {
     expect(
       checkBulletText("Rated 4.7 by shoppers.", listing, "bestPrice"),
     ).toBe(false);
+  });
+});
+
+describe("templates pass their own check", () => {
+  it("US-6 AC3 (property): the template text always passes checkCardText", () => {
+    const rating = fc.option(fc.double({ min: 0, max: 5, noNaN: true }));
+    const reviews = fc.option(fc.integer({ min: 0, max: 2_000_000 }));
+    const price = fc.integer({ min: 0, max: 1_000_000 }).map((c) => c / 100);
+    const unit = fc.double({ min: 0, max: 1, noNaN: true });
+    const weight = fc.integer({ min: 0, max: 100 });
+    fc.assert(
+      fc.property(
+        fc.record({ price, rating, reviewCount: reviews }),
+        fc.boolean(),
+        fc.tuple(unit, unit, unit),
+        fc.tuple(weight, weight, weight),
+        (data, exact, [p, q, pop], [wp, wq, wpop]) => {
+          const w = { price: wp, quality: wq, popularity: wpop };
+          const facts = cardFacts({ price: p, quality: q, popularity: pop }, w);
+          const l = {
+            ...makeListing(data),
+            matchType: exact ? ("EXACT" as const) : ("SIMILAR" as const),
+            dealScore: dealScore({ price: p, quality: q, popularity: pop }, w),
+            rank: 3,
+          };
+          expect(checkCardText(cardTemplate(l, facts), l, facts, w)).toBe(true);
+        },
+      ),
+    );
   });
 });
