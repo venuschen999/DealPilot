@@ -187,3 +187,14 @@ model ListingOverride {
 
   @@unique([listingUrl, queryHash])
 }
+
+// Search rate limit (PRD: 20 searches per 10 minutes). Serverless instances
+// share no memory, so the counter lives here: one row per key per fixed
+// window, incremented with an atomic upsert. key is "user:<id>" or "ip:<addr>".
+model RateLimit {
+  key         String
+  windowStart DateTime
+  count       Int      @default(0)
+
+  @@id([key, windowStart])
+}

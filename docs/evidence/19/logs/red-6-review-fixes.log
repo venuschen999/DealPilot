@@ -1,0 +1,2205 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+
+ RUN  v4.1.12 /Users/collinscao/Documents/ai coding/project3/DealPilot-19-compare
+
+ ❯ src/lib/compare/compare-params.test.ts (14 tests | 3 failed) 12ms
+     × #19 AC3: no ids param, or an empty one, gives no ids 4ms
+     × #19 AC1: keeps only the first 4 unique ids and counts the rest 1ms
+     × #19 AC1 (review finding 4): unknown ids are counted as missing and do not use one of the 4 slots 1ms
+ ❯ src/app/compare/CompareView.test.tsx (12 tests | 12 failed) 13ms
+     × #19 AC3: no ids shows the empty state and searches nothing 8ms
+     × #19 AC3: a single id also shows the empty state (fewer than 2) 1ms
+     × #19: ids without a search query show the empty state pointing at /results 1ms
+     × #19 AC3 (review finding 8): the empty state still reports ignored duplicate ids 1ms
+     × #19: when every selected id is stale, the empty state says so 1ms
+     × US-5 AC2: re-runs the search once and shows the selected listings side by side, top pick first 0ms
+     × #19 AC2: marks the best value per comparable row 0ms
+     × #19 AC2 ties and missing data: tied best values are all marked, missing never wins 0ms
+     × #19: the weights from the URL drive scores and order, and are stated 0ms
+     × #19: states weights and budget, links back to results with the selection, and links each listing 0ms
+     × #19: stale, duplicate, invalid and extra ids are reported and the rest compared 0ms
+     × #19: a failed search shows the error panel with Try again 0ms
+ ❯ src/app/results/CompareSelection.test.tsx (11 tests | 2 failed) 380ms
+     × #19: Clear empties the selection and hides the tray 60ms
+     × #19 AC1 (review finding 4): unknown ids in the URL do not use up the 4 slots 11ms
+
+⎯⎯⎯⎯⎯⎯ Failed Tests 17 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/app/compare/CompareView.test.tsx > /compare empty state (#19 AC3 / US-5 AC2) > #19 AC3: no ids shows the empty state and searches nothing
+ FAIL  src/app/compare/CompareView.test.tsx > /compare empty state (#19 AC3 / US-5 AC2) > #19 AC3: a single id also shows the empty state (fewer than 2)
+ FAIL  src/app/compare/CompareView.test.tsx > /compare empty state (#19 AC3 / US-5 AC2) > #19 AC3 (review finding 8): the empty state still reports ignored duplicate ids
+ FAIL  src/app/compare/CompareView.test.tsx > /compare empty state (#19 AC3 / US-5 AC2) > #19: when every selected id is stale, the empty state says so
+ FAIL  src/app/compare/CompareView.test.tsx > /compare table (#19 AC2 / US-5 AC2) > US-5 AC2: re-runs the search once and shows the selected listings side by side, top pick first
+ FAIL  src/app/compare/CompareView.test.tsx > /compare table (#19 AC2 / US-5 AC2) > #19 AC2: marks the best value per comparable row
+ FAIL  src/app/compare/CompareView.test.tsx > /compare table (#19 AC2 / US-5 AC2) > #19 AC2 ties and missing data: tied best values are all marked, missing never wins
+ FAIL  src/app/compare/CompareView.test.tsx > /compare table (#19 AC2 / US-5 AC2) > #19: the weights from the URL drive scores and order, and are stated
+ FAIL  src/app/compare/CompareView.test.tsx > /compare table (#19 AC2 / US-5 AC2) > #19: states weights and budget, links back to results with the selection, and links each listing
+ FAIL  src/app/compare/CompareView.test.tsx > /compare table (#19 AC2 / US-5 AC2) > #19: stale, duplicate, invalid and extra ids are reported and the rest compared
+ FAIL  src/app/compare/CompareView.test.tsx > /compare table (#19 AC2 / US-5 AC2) > #19: a failed search shows the error panel with Try again
+TypeError: Cannot read properties of undefined (reading 'ids')
+ ❯ CompareView src/app/compare/CompareView.tsx:36:35
+     34| // cache) and ranks it with the shared engine (docs/plans/19-compare.m…
+     35| export function CompareView({ query, selection, budget, weights }: Pro…
+     36|   if (query === null || selection.ids.length < 2) {
+       |                                   ^
+     37|     return (
+     38|       <CompareEmpty
+ ❯ Object.react_stack_bottom_frame node_modules/react-dom/cjs/react-dom-client.development.js:28571:20
+ ❯ renderWithHooks node_modules/react-dom/cjs/react-dom-client.development.js:8030:22
+ ❯ updateFunctionComponent node_modules/react-dom/cjs/react-dom-client.development.js:10569:19
+ ❯ beginWork node_modules/react-dom/cjs/react-dom-client.development.js:12205:18
+ ❯ runWithFiberInDEV node_modules/react-dom/cjs/react-dom-client.development.js:1048:13
+ ❯ performUnitOfWork node_modules/react-dom/cjs/react-dom-client.development.js:19176:22
+ ❯ workLoopSync node_modules/react-dom/cjs/react-dom-client.development.js:19004:41
+ ❯ renderRootSync node_modules/react-dom/cjs/react-dom-client.development.js:18985:11
+ ❯ performWorkOnRoot node_modules/react-dom/cjs/react-dom-client.development.js:18094:35
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/17]⎯
+
+ FAIL  src/app/compare/CompareView.test.tsx > /compare empty state (#19 AC3 / US-5 AC2) > #19: ids without a search query show the empty state pointing at /results
+TypeError: Cannot read properties of undefined (reading 'ids')
+ ❯ CompareView src/app/compare/CompareView.tsx:43:39
+     41|         }
+     42|         notice={
+     43|           query === null && selection.ids.length >= 2
+       |                                       ^
+     44|             ? "This compare link doesn't say which search it came from…
+     45|             : undefined
+ ❯ Object.react_stack_bottom_frame node_modules/react-dom/cjs/react-dom-client.development.js:28571:20
+ ❯ renderWithHooks node_modules/react-dom/cjs/react-dom-client.development.js:8030:22
+ ❯ updateFunctionComponent node_modules/react-dom/cjs/react-dom-client.development.js:10569:19
+ ❯ beginWork node_modules/react-dom/cjs/react-dom-client.development.js:12205:18
+ ❯ runWithFiberInDEV node_modules/react-dom/cjs/react-dom-client.development.js:1048:13
+ ❯ performUnitOfWork node_modules/react-dom/cjs/react-dom-client.development.js:19176:22
+ ❯ workLoopSync node_modules/react-dom/cjs/react-dom-client.development.js:19004:41
+ ❯ renderRootSync node_modules/react-dom/cjs/react-dom-client.development.js:18985:11
+ ❯ performWorkOnRoot node_modules/react-dom/cjs/react-dom-client.development.js:18094:35
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/17]⎯
+
+ FAIL  src/app/results/CompareSelection.test.tsx > Results compare selection (US-5 AC1 / #19 AC1) > #19: Clear empties the selection and hides the tray
+AssertionError: expected <body><div>…(1)</div></body> to be <h2 id="deals-heading" …(2)></h2> // Object.is equality
+
+- Expected
++ Received
+
++ <body>
++   <div>
++     <main
++       class="flex-1"
++     >
++       <div
++         class="border-b border-border bg-surface"
++       >
++         <div
++           class="mx-auto flex max-w-[1240px] flex-wrap items-center justify-between gap-4 px-6 py-4"
++         >
++           <div
++             class="flex min-w-0 items-center gap-3"
++           >
++             <span
++               class="inline-flex size-13 shrink-0 items-center justify-center rounded-control bg-row-divider text-ink-3"
++             >
++               <svg
++                 aria-hidden="true"
++                 class="size-6"
++                 fill="none"
++                 stroke="currentColor"
++                 stroke-width="1.8"
++                 viewBox="0 0 24 24"
++               >
++                 <rect
++                   height="15"
++                   rx="2"
++                   width="17"
++                   x="3.5"
++                   y="4.5"
++                 />
++                 <circle
++                   cx="9"
++                   cy="10"
++                   r="1.6"
++                 />
++                 <path
++                   d="m4 18 5-5 4 4 2.5-2.5L20 19"
++                   stroke-linejoin="round"
++                 />
++               </svg>
++             </span>
++             <div
++               class="min-w-0"
++             >
++               <h1
++                 class="font-semibold break-words"
++               >
++                 wireless headphones
++               </h1>
++               <p
++                 class="text-sm text-muted"
++               >
++                 6 platforms · 7 listings found · 2 exact matches
++               </p>
++             </div>
++           </div>
++           <a
++             class="inline-flex min-h-11 items-center rounded-control border border-border-strong bg-surface px-4 text-[15px] font-medium hover:border-ink-3"
++             href="/?q=wireless%20headphones"
++           >
++             Refine search
++           </a>
++         </div>
++       </div>
++       <div
++         class="mx-auto w-full max-w-[1240px] px-6 flex flex-wrap items-start gap-6 py-8"
++       >
++         <aside
++           aria-labelledby="priorities-heading"
++           class="rounded-card border border-border bg-surface w-full p-5 md:w-[300px]"
++         >
++           <h2
++             class="font-display text-lg font-bold"
++             id="priorities-heading"
++           >
++             Your priorities
++           </h2>
++           <p
++             class="mt-1 text-sm text-muted"
++           >
++             Rankings update as the weights change.
++           </p>
++           <div
++             aria-labelledby="presets-label"
++             class="mt-5"
++             role="group"
++           >
++             <p
++               class="text-xs font-semibold tracking-wider text-ink-3 uppercase"
++               id="presets-label"
++             >
++               Presets
++             </p>
++             <div
++               class="mt-2 flex flex-wrap gap-2"
++             >
++               <button
++                 aria-pressed="false"
++                 class="min-h-11 rounded-full border px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary border-border-strong bg-surface text-ink hover:border-ink-3"
++                 type="button"
++               >
++                 Balanced
++               </button>
++               <button
++                 aria-pressed="false"
++                 class="min-h-11 rounded-full border px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary border-border-strong bg-surface text-ink hover:border-ink-3"
++                 type="button"
++               >
++                 Lowest price
++               </button>
++               <button
++                 aria-pressed="false"
++                 class="min-h-11 rounded-full border px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary border-border-strong bg-surface text-ink hover:border-ink-3"
++                 type="button"
++               >
++                 Best quality
++               </button>
++               <button
++                 aria-pressed="false"
++                 class="min-h-11 rounded-full border px-4 text-sm font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary border-border-strong bg-surface text-ink hover:border-ink-3"
++                 type="button"
++               >
++                 Most popular
++               </button>
++             </div>
++           </div>
++           <div
++             class="mt-5"
++           >
++             <div
++               class="flex items-center justify-between"
++             >
++               <label
++                 class="font-semibold"
++                 for="_r_1n_"
++               >
++                 Price
++               </label>
++               <span
++                 class="text-sm text-muted tabular-nums"
++               >
++                 30% of score
++               </span>
++             </div>
++             <input
++               aria-describedby="_r_1n_-hint"
++               aria-valuetext="30, 30% of score"
++               class="mt-2 h-11 w-full accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
++               id="_r_1n_"
++               max="100"
++               min="0"
++               step="5"
++               type="range"
++               value="30"
++             />
++             <p
++               class="text-sm text-muted"
++               id="_r_1n_-hint"
++             >
++               Lower price scores higher
++             </p>
++           </div>
++           <div
++             class="mt-5"
++           >
++             <div
++               class="flex items-center justify-between"
++             >
++               <label
++                 class="font-semibold"
++                 for="_r_1o_"
++               >
++                 Quality
++               </label>
++               <span
++                 class="text-sm text-muted tabular-nums"
++               >
++                 45% of score
++               </span>
++             </div>
++             <input
++               aria-describedby="_r_1o_-hint"
++               aria-valuetext="45, 45% of score"
++               class="mt-2 h-11 w-full accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
++               id="_r_1o_"
++               max="100"
++               min="0"
++               step="5"
++               type="range"
++               value="45"
++             />
++             <p
++               class="text-sm text-muted"
++               id="_r_1o_-hint"
++             >
++               Average rating (4.0★ and below scores 0)
++             </p>
++           </div>
++           <div
++             class="mt-5"
++           >
++             <div
++               class="flex items-center justify-between"
++             >
++               <label
++                 class="font-semibold"
++                 for="_r_1p_"
++               >
++                 Popularity
++               </label>
++               <span
++                 class="text-sm text-muted tabular-nums"
++               >
++                 25% of score
++               </span>
++             </div>
++             <input
++               aria-describedby="_r_1p_-hint"
++               aria-valuetext="25, 25% of score"
++               class="mt-2 h-11 w-full accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
++               id="_r_1p_"
++               max="100"
++               min="0"
++               step="5"
++               type="range"
++               value="25"
++             />
++             <p
++               class="text-sm text-muted"
++               id="_r_1p_-hint"
++             >
++               Number of reviews (10,000+ scores full marks)
++             </p>
++           </div>
++           <div
++             class="mt-5 border-t border-border pt-5"
++           >
++             <div
++               class="flex items-center justify-between gap-2"
++             >
++               <label
++                 class="font-semibold"
++                 for="budget-range"
++               >
++                 Max budget
++               </label>
++               <div
++                 class="flex items-center gap-1"
++               >
++                 <span
++                   aria-hidden="true"
++                   class="text-muted"
++                 >
++                   $
++                 </span>
++                 <label
++                   class="sr-only"
++                   for="budget-input"
++                 >
++                   Max budget in dollars
++                 </label>
++                 <input
++                   aria-invalid="false"
++                   class="min-h-11 w-28 rounded-control border border-border-strong px-3 text-right tabular-nums focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
++                   id="budget-input"
++                   inputmode="decimal"
++                   min="0"
++                   placeholder="No limit"
++                   step="0.01"
++                   type="number"
++                   value=""
++                 />
++               </div>
++             </div>
++             <input
++               aria-valuetext="No limit"
++               class="mt-3 h-11 w-full accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
++               id="budget-range"
++               max="230"
++               min="50"
++               step="10"
++               type="range"
++               value="230"
++             />
++             <div
++               class="flex justify-between text-sm text-muted"
++             >
++               <span>
++                 $50.00
++               </span>
++               <span>
++                 $230.00
++               </span>
++             </div>
++           </div>
++         </aside>
++         <section
++           aria-labelledby="deals-heading"
++           class="min-w-0 flex-1"
++         >
++           <div
++             class="flex flex-wrap items-end justify-between gap-3"
++           >
++             <div>
+                <h2
+                  class="font-display text-[28px] font-bold"
+                  id="deals-heading"
+                  tabindex="-1"
+                >
+                  Best deals for you
+                </h2>
++               <p
++                 aria-live="polite"
++                 class="text-sm text-muted"
++               >
++                 7 listings · no budget set
++               </p>
++             </div>
++             <button
++               class="inline-flex min-h-11 items-center rounded-control px-5 font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary cursor-not-allowed border border-border-strong bg-surface text-muted"
++               disabled=""
++               type="button"
++             >
++               Select at least 2
++             </button>
++           </div>
++           <ol
++             aria-label="Ranked listings"
++             class="mt-4 flex flex-col gap-4"
++           >
++             <li
++               class="[contain-intrinsic-size:auto_220px] [content-visibility:auto] max-sm:[contain-intrinsic-size:auto_460px] print:[content-visibility:visible]"
++             >
++               <article
++                 aria-labelledby="_r_1q_"
++                 class="flex flex-wrap gap-5 rounded-card border bg-surface p-5 border-primary"
++               >
++                 <div
++                   class="flex flex-col items-center gap-3"
++                 >
++                   <p
++                     class="font-display font-bold text-ink-3"
++                   >
++                     #1
++                   </p>
++                   <div
++                     class="flex size-24 items-center justify-center overflow-hidden rounded-control bg-row-divider text-ink-3"
++                   >
++                     <img
++                       alt="AuraSound Q45 Wireless ANC Headphones"
++                       class="size-24 object-contain"
++                       data-nimg="1"
++                       decoding="async"
++                       height="96"
++                       loading="lazy"
++                       referrerpolicy="no-referrer"
++                       src="https://serpapi.com/images/fixture/1001.webp"
++                       style="color: transparent;"
++                       width="96"
++                     />
++                   </div>
++                 </div>
++                 <div
++                   class="min-w-[220px] flex-1"
++                 >
++                   <ul
++                     class="flex flex-wrap gap-2 text-xs font-semibold"
++                   >
++                     <li
++                       class="rounded-md bg-deal-soft px-2 py-1 font-bold text-deal"
++                     >
++                       BEST OVERALL
++                     </li>
++                     <li
++                       class="rounded-full px-2.5 py-1 bg-match-soft text-match"
++                     >
++                       Exact match
++                     </li>
++                     <li
++                       class="rounded-full bg-neutral-pill px-2.5 py-1 text-ink-3"
++                     >
++                       Amazon
++                     </li>
++                   </ul>
++                   <h3
++                     class="mt-2 text-[17px] font-semibold break-words"
++                     id="_r_1q_"
++                   >
++                     AuraSound Q45 Wireless ANC Headphones
++                   </h3>
++                   <div
++                     class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1"
++                   >
++                     <p
++                       class="font-display text-2xl font-bold tabular-nums"
++                     >
++                       $179.99
++                     </p>
++                     <p
++                       class="flex items-center gap-1 text-sm text-ink-3"
++                     >
++                       <svg
++                         aria-hidden="true"
++                         class="size-4 text-ink-3"
++                         fill="currentColor"
++                         viewBox="0 0 24 24"
++                       >
++                         <path
++                           d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z"
++                         />
++                       </svg>
++                       <span
++                         class="sr-only"
++                       >
++                         Rating:
++                       </span>
++                       <span>
++                         4.6
++                       </span>
++                       <span
++                         aria-hidden="true"
++                       >
++                         ·
++                       </span>
++                       <span>
++                         12,840 reviews
++                       </span>
++                     </p>
++                   </div>
++                   <p
++                     class="mt-1 text-sm text-muted"
++                   >
++                     Free shipping · 30-day returns
++                   </p>
++                 </div>
++                 <div
++                   class="w-full sm:w-[260px]"
++                 >
++                   <div
++                     class="flex items-baseline justify-between"
++                   >
++                     <p
++                       class="font-semibold"
++                     >
++                       Deal score
++                     </p>
++                     <p
++                       class="font-display text-[30px] font-bold text-primary tabular-nums"
++                     >
++                       61
++                     </p>
++                   </div>
++                   <dl
++                     class="mt-2 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 text-sm text-ink-3"
++                   >
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         price
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="price score 29 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="29"
++                         />
++                       </dd>
++                     </div>
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         quality
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="quality score 60 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="60"
++                         />
++                       </dd>
++                     </div>
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         popularity
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="popularity score 100 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="100"
++                         />
++                       </dd>
++                     </div>
++                   </dl>
++                   <div
++                     class="mt-4 flex flex-wrap items-center gap-2"
++                   >
++                     <button
++                       aria-label="Compare AuraSound Q45 Wireless ANC Headphones"
++                       aria-pressed="false"
++                       class="inline-flex min-h-11 items-center gap-1.5 rounded-control border px-4 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 border-border-strong bg-surface text-ink"
++                       type="button"
++                     >
++                       <span
++                         aria-hidden="true"
++                       >
++                         +
++                       </span>
++                        Compare
++                     </button>
++                     <a
++                       class="inline-flex min-h-11 items-center gap-2 rounded-control bg-ink px-4 text-[15px] font-semibold text-white hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
++                       href="https://www.amazon.com/dp/fixture-aura-q45"
++                       rel="noopener noreferrer"
++                       target="_blank"
++                     >
++                       View on Amazon
++                       <span
++                         class="sr-only"
++                       >
++                         : AuraSound Q45 Wireless ANC Headphones (opens in a new tab)
++                       </span>
++                       <svg
++                         aria-hidden="true"
++                         class="size-3.5"
++                         fill="none"
++                         stroke="currentColor"
++                         stroke-width="2.2"
++                         viewBox="0 0 24 24"
++                       >
++                         <path
++                           d="M8 16 16 8M9.5 8H16v6.5"
++                           stroke-linecap="round"
++                           stroke-linejoin="round"
++                         />
++                       </svg>
++                     </a>
++                   </div>
++                 </div>
++               </article>
++             </li>
++             <li
++               class="[contain-intrinsic-size:auto_220px] [content-visibility:auto] max-sm:[contain-intrinsic-size:auto_460px] print:[content-visibility:visible]"
++             >
++               <article
++                 aria-labelledby="_r_1r_"
++                 class="flex flex-wrap gap-5 rounded-card border bg-surface p-5 border-border"
++               >
++                 <div
++                   class="flex flex-col items-center gap-3"
++                 >
++                   <p
++                     class="font-display font-bold text-ink-3"
++                   >
++                     #2
++                   </p>
++                   <div
++                     class="flex size-24 items-center justify-center overflow-hidden rounded-control bg-row-divider text-ink-3"
++                   >
++                     <svg
++                       aria-hidden="true"
++                       class="size-8"
++                       fill="none"
++                       stroke="currentColor"
++                       stroke-width="1.8"
++                       viewBox="0 0 24 24"
++                     >
++                       <rect
++                         height="15"
++                         rx="2"
++                         width="17"
++                         x="3.5"
++                         y="4.5"
++                       />
++                       <circle
++                         cx="9"
++                         cy="10"
++                         r="1.6"
++                       />
++                       <path
++                         d="m4 18 5-5 4 4 2.5-2.5L20 19"
++                         stroke-linejoin="round"
++                       />
++                     </svg>
++                   </div>
++                 </div>
++                 <div
++                   class="min-w-[220px] flex-1"
++                 >
++                   <ul
++                     class="flex flex-wrap gap-2 text-xs font-semibold"
++                   >
++                     <li
++                       class="rounded-full px-2.5 py-1 bg-neutral-pill text-ink-3"
++                     >
++                       Similar
++                     </li>
++                     <li
++                       class="rounded-full bg-neutral-pill px-2.5 py-1 text-ink-3"
++                     >
++                       Target
++                     </li>
++                   </ul>
++                   <h3
++                     class="mt-2 text-[17px] font-semibold break-words"
++                     id="_r_1r_"
++                   >
++                     Vellum H7 Noise Cancelling Headphones
++                   </h3>
++                   <div
++                     class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1"
++                   >
++                     <p
++                       class="font-display text-2xl font-bold tabular-nums"
++                     >
++                       $139.50
++                     </p>
++                     <p
++                       class="flex items-center gap-1 text-sm text-ink-3"
++                     >
++                       <svg
++                         aria-hidden="true"
++                         class="size-4 text-ink-3"
++                         fill="currentColor"
++                         viewBox="0 0 24 24"
++                       >
++                         <path
++                           d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z"
++                         />
++                       </svg>
++                       <span
++                         class="sr-only"
++                       >
++                         Rating:
++                       </span>
++                       <span>
++                         4.4
++                       </span>
++                       <span
++                         aria-hidden="true"
++                       >
++                         ·
++                       </span>
++                       <span>
++                         6,210 reviews
++                       </span>
++                     </p>
++                   </div>
++                   <p
++                     class="mt-1 text-sm text-muted"
++                   >
++                     $4.99 shipping · 30-day returns
++                   </p>
++                 </div>
++                 <div
++                   class="w-full sm:w-[260px]"
++                 >
++                   <div
++                     class="flex items-baseline justify-between"
++                   >
++                     <p
++                       class="font-semibold"
++                     >
++                       Deal score
++                     </p>
++                     <p
++                       class="font-display text-[30px] font-bold text-primary tabular-nums"
++                     >
++                       54
++                     </p>
++                   </div>
++                   <dl
++                     class="mt-2 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 text-sm text-ink-3"
++                   >
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         price
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="price score 53 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="53"
++                         />
++                       </dd>
++                     </div>
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         quality
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="quality score 40 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="40"
++                         />
++                       </dd>
++                     </div>
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         popularity
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="popularity score 79 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="79"
++                         />
++                       </dd>
++                     </div>
++                   </dl>
++                   <div
++                     class="mt-4 flex flex-wrap items-center gap-2"
++                   >
++                     <button
++                       aria-label="Compare Vellum H7 Noise Cancelling Headphones"
++                       aria-pressed="false"
++                       class="inline-flex min-h-11 items-center gap-1.5 rounded-control border px-4 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 border-border-strong bg-surface text-ink"
++                       type="button"
++                     >
++                       <span
++                         aria-hidden="true"
++                       >
++                         +
++                       </span>
++                        Compare
++                     </button>
++                     <a
++                       class="inline-flex min-h-11 items-center gap-2 rounded-control bg-ink px-4 text-[15px] font-semibold text-white hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
++                       href="https://www.target.com/p/fixture-vellum-h7"
++                       rel="noopener noreferrer"
++                       target="_blank"
++                     >
++                       View on Target
++                       <span
++                         class="sr-only"
++                       >
++                         : Vellum H7 Noise Cancelling Headphones (opens in a new tab)
++                       </span>
++                       <svg
++                         aria-hidden="true"
++                         class="size-3.5"
++                         fill="none"
++                         stroke="currentColor"
++                         stroke-width="2.2"
++                         viewBox="0 0 24 24"
++                       >
++                         <path
++                           d="M8 16 16 8M9.5 8H16v6.5"
++                           stroke-linecap="round"
++                           stroke-linejoin="round"
++                         />
++                       </svg>
++                     </a>
++                   </div>
++                 </div>
++               </article>
++             </li>
++             <li
++               class="[contain-intrinsic-size:auto_220px] [content-visibility:auto] max-sm:[contain-intrinsic-size:auto_460px] print:[content-visibility:visible]"
++             >
++               <article
++                 aria-labelledby="_r_1s_"
++                 class="flex flex-wrap gap-5 rounded-card border bg-surface p-5 border-border"
++               >
++                 <div
++                   class="flex flex-col items-center gap-3"
++                 >
++                   <p
++                     class="font-display font-bold text-ink-3"
++                   >
++                     #3
++                   </p>
++                   <div
++                     class="flex size-24 items-center justify-center overflow-hidden rounded-control bg-row-divider text-ink-3"
++                   >
++                     <svg
++                       aria-hidden="true"
++                       class="size-8"
++                       fill="none"
++                       stroke="currentColor"
++                       stroke-width="1.8"
++                       viewBox="0 0 24 24"
++                     >
++                       <rect
++                         height="15"
++                         rx="2"
++                         width="17"
++                         x="3.5"
++                         y="4.5"
++                       />
++                       <circle
++                         cx="9"
++                         cy="10"
++                         r="1.6"
++                       />
++                       <path
++                         d="m4 18 5-5 4 4 2.5-2.5L20 19"
++                         stroke-linejoin="round"
++                       />
++                     </svg>
++                   </div>
++                 </div>
++                 <div
++                   class="min-w-[220px] flex-1"
++                 >
++                   <ul
++                     class="flex flex-wrap gap-2 text-xs font-semibold"
++                   >
++                     <li
++                       class="rounded-full px-2.5 py-1 bg-neutral-pill text-ink-3"
++                     >
++                       Similar
++                     </li>
++                     <li
++                       class="rounded-full bg-neutral-pill px-2.5 py-1 text-ink-3"
++                     >
++                       Amazon
++                     </li>
++                   </ul>
++                   <h3
++                     class="mt-2 text-[17px] font-semibold break-words"
++                     id="_r_1s_"
++                   >
++                     Brio Lite ANC Over-Ear
++                   </h3>
++                   <div
++                     class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1"
++                   >
++                     <p
++                       class="font-display text-2xl font-bold tabular-nums"
++                     >
++                       $69.99
++                     </p>
++                     <p
++                       class="flex items-center gap-1 text-sm text-ink-3"
++                     >
++                       <svg
++                         aria-hidden="true"
++                         class="size-4 text-ink-3"
++                         fill="currentColor"
++                         viewBox="0 0 24 24"
++                       >
++                         <path
++                           d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z"
++                         />
++                       </svg>
++                       <span
++                         class="sr-only"
++                       >
++                         Rating:
++                       </span>
++                       <span>
++                         3.9
++                       </span>
++                       <span
++                         aria-hidden="true"
++                       >
++                         ·
++                       </span>
++                       <span>
++                         21,500 reviews
++                       </span>
++                     </p>
++                   </div>
++                   <p
++                     class="mt-1 text-sm text-muted"
++                   >
++                     Free shipping · 30-day returns
++                   </p>
++                 </div>
++                 <div
++                   class="w-full sm:w-[260px]"
++                 >
++                   <div
++                     class="flex items-baseline justify-between"
++                   >
++                     <p
++                       class="font-semibold"
++                     >
++                       Deal score
++                     </p>
++                     <p
++                       class="font-display text-[30px] font-bold text-primary tabular-nums"
++                     >
++                       53
++                     </p>
++                   </div>
++                   <dl
++                     class="mt-2 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 text-sm text-ink-3"
++                   >
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         price
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="price score 94 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="94"
++                         />
++                       </dd>
++                     </div>
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         quality
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="quality score 0 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="0"
++                         />
++                       </dd>
++                     </div>
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         popularity
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="popularity score 100 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="100"
++                         />
++                       </dd>
++                     </div>
++                   </dl>
++                   <div
++                     class="mt-4 flex flex-wrap items-center gap-2"
++                   >
++                     <button
++                       aria-label="Compare Brio Lite ANC Over-Ear"
++                       aria-pressed="false"
++                       class="inline-flex min-h-11 items-center gap-1.5 rounded-control border px-4 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 border-border-strong bg-surface text-ink"
++                       type="button"
++                     >
++                       <span
++                         aria-hidden="true"
++                       >
++                         +
++                       </span>
++                        Compare
++                     </button>
++                     <a
++                       class="inline-flex min-h-11 items-center gap-2 rounded-control bg-ink px-4 text-[15px] font-semibold text-white hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
++                       href="https://www.amazon.com/dp/fixture-brio-lite"
++                       rel="noopener noreferrer"
++                       target="_blank"
++                     >
++                       View on Amazon
++                       <span
++                         class="sr-only"
++                       >
++                         : Brio Lite ANC Over-Ear (opens in a new tab)
++                       </span>
++                       <svg
++                         aria-hidden="true"
++                         class="size-3.5"
++                         fill="none"
++                         stroke="currentColor"
++                         stroke-width="2.2"
++                         viewBox="0 0 24 24"
++                       >
++                         <path
++                           d="M8 16 16 8M9.5 8H16v6.5"
++                           stroke-linecap="round"
++                           stroke-linejoin="round"
++                         />
++                       </svg>
++                     </a>
++                   </div>
++                 </div>
++               </article>
++             </li>
++             <li
++               class="[contain-intrinsic-size:auto_220px] [content-visibility:auto] max-sm:[contain-intrinsic-size:auto_460px] print:[content-visibility:visible]"
++             >
++               <article
++                 aria-labelledby="_r_1t_"
++                 class="flex flex-wrap gap-5 rounded-card border bg-surface p-5 border-border"
++               >
++                 <div
++                   class="flex flex-col items-center gap-3"
++                 >
++                   <p
++                     class="font-display font-bold text-ink-3"
++                   >
++                     #4
++                   </p>
++                   <div
++                     class="flex size-24 items-center justify-center overflow-hidden rounded-control bg-row-divider text-ink-3"
++                   >
++                     <svg
++                       aria-hidden="true"
++                       class="size-8"
++                       fill="none"
++                       stroke="currentColor"
++                       stroke-width="1.8"
++                       viewBox="0 0 24 24"
++                     >
++                       <rect
++                         height="15"
++                         rx="2"
++                         width="17"
++                         x="3.5"
++                         y="4.5"
++                       />
++                       <circle
++                         cx="9"
++                         cy="10"
++                         r="1.6"
++                       />
++                       <path
++                         d="m4 18 5-5 4 4 2.5-2.5L20 19"
++                         stroke-linejoin="round"
++                       />
++                     </svg>
++                   </div>
++                 </div>
++                 <div
++                   class="min-w-[220px] flex-1"
++                 >
++                   <ul
++                     class="flex flex-wrap gap-2 text-xs font-semibold"
++                   >
++                     <li
++                       class="rounded-full px-2.5 py-1 bg-neutral-pill text-ink-3"
++                     >
++                       Similar
++                     </li>
++                     <li
++                       class="rounded-full bg-neutral-pill px-2.5 py-1 text-ink-3"
++                     >
++                       Best Buy
++                     </li>
++                   </ul>
++                   <h3
++                     class="mt-2 text-[17px] font-semibold break-words"
++                     id="_r_1t_"
++                   >
++                     Vellum H7 Noise Cancelling Headphones (Open Box)
++                   </h3>
++                   <div
++                     class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1"
++                   >
++                     <p
++                       class="font-display text-2xl font-bold tabular-nums"
++                     >
++                       $149.00
++                     </p>
++                     <p
++                       class="flex items-center gap-1 text-sm text-ink-3"
++                     >
++                       <svg
++                         aria-hidden="true"
++                         class="size-4 text-ink-3"
++                         fill="currentColor"
++                         viewBox="0 0 24 24"
++                       >
++                         <path
++                           d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z"
++                         />
++                       </svg>
++                       <span
++                         class="sr-only"
++                       >
++                         Rating:
++                       </span>
++                       <span>
++                         4.4
++                       </span>
++                       <span
++                         aria-hidden="true"
++                       >
++                         ·
++                       </span>
++                       <span>
++                         6,210 reviews
++                       </span>
++                     </p>
++                   </div>
++                   <p
++                     class="mt-1 text-sm text-muted"
++                   >
++                     Free shipping · 30-day returns
++                   </p>
++                 </div>
++                 <div
++                   class="w-full sm:w-[260px]"
++                 >
++                   <div
++                     class="flex items-baseline justify-between"
++                   >
++                     <p
++                       class="font-semibold"
++                     >
++                       Deal score
++                     </p>
++                     <p
++                       class="font-display text-[30px] font-bold text-primary tabular-nums"
++                     >
++                       52
++                     </p>
++                   </div>
++                   <dl
++                     class="mt-2 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 text-sm text-ink-3"
++                   >
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         price
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="price score 47 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="47"
++                         />
++                       </dd>
++                     </div>
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         quality
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="quality score 40 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="40"
++                         />
++                       </dd>
++                     </div>
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         popularity
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="popularity score 79 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="79"
++                         />
++                       </dd>
++                     </div>
++                   </dl>
++                   <div
++                     class="mt-4 flex flex-wrap items-center gap-2"
++                   >
++                     <button
++                       aria-label="Compare Vellum H7 Noise Cancelling Headphones (Open Box)"
++                       aria-pressed="false"
++                       class="inline-flex min-h-11 items-center gap-1.5 rounded-control border px-4 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 border-border-strong bg-surface text-ink"
++                       type="button"
++                     >
++                       <span
++                         aria-hidden="true"
++                       >
++                         +
++                       </span>
++                        Compare
++                     </button>
++                     <a
++                       class="inline-flex min-h-11 items-center gap-2 rounded-control bg-ink px-4 text-[15px] font-semibold text-white hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
++                       href="https://www.bestbuy.com/site/fixture-vellum-h7.p"
++                       rel="noopener noreferrer"
++                       target="_blank"
++                     >
++                       View on Best Buy
++                       <span
++                         class="sr-only"
++                       >
++                         : Vellum H7 Noise Cancelling Headphones (Open Box) (opens in a new tab)
++                       </span>
++                       <svg
++                         aria-hidden="true"
++                         class="size-3.5"
++                         fill="none"
++                         stroke="currentColor"
++                         stroke-width="2.2"
++                         viewBox="0 0 24 24"
++                       >
++                         <path
++                           d="M8 16 16 8M9.5 8H16v6.5"
++                           stroke-linecap="round"
++                           stroke-linejoin="round"
++                         />
++                       </svg>
++                     </a>
++                   </div>
++                 </div>
++               </article>
++             </li>
++             <li
++               class="[contain-intrinsic-size:auto_220px] [content-visibility:auto] max-sm:[contain-intrinsic-size:auto_460px] print:[content-visibility:visible]"
++             >
++               <article
++                 aria-labelledby="_r_1u_"
++                 class="flex flex-wrap gap-5 rounded-card border bg-surface p-5 border-border"
++               >
++                 <div
++                   class="flex flex-col items-center gap-3"
++                 >
++                   <p
++                     class="font-display font-bold text-ink-3"
++                   >
++                     #5
++                   </p>
++                   <div
++                     class="flex size-24 items-center justify-center overflow-hidden rounded-control bg-row-divider text-ink-3"
++                   >
++                     <svg
++                       aria-hidden="true"
++                       class="size-8"
++                       fill="none"
++                       stroke="currentColor"
++                       stroke-width="1.8"
++                       viewBox="0 0 24 24"
++                     >
++                       <rect
++                         height="15"
++                         rx="2"
++                         width="17"
++                         x="3.5"
++                         y="4.5"
++                       />
++                       <circle
++                         cx="9"
++                         cy="10"
++                         r="1.6"
++                       />
++                       <path
++                         d="m4 18 5-5 4 4 2.5-2.5L20 19"
++                         stroke-linejoin="round"
++                       />
++                     </svg>
++                   </div>
++                 </div>
++                 <div
++                   class="min-w-[220px] flex-1"
++                 >
++                   <ul
++                     class="flex flex-wrap gap-2 text-xs font-semibold"
++                   >
++                     <li
++                       class="rounded-md bg-deal-soft px-2 py-1 font-bold text-deal"
++                     >
++                       TOP RATED
++                     </li>
++                     <li
++                       class="rounded-full px-2.5 py-1 bg-neutral-pill text-ink-3"
++                     >
++                       Similar
++                     </li>
++                     <li
++                       class="rounded-full bg-neutral-pill px-2.5 py-1 text-ink-3"
++                     >
++                       Walmart
++                     </li>
++                   </ul>
++                   <h3
++                     class="mt-2 text-[17px] font-semibold break-words"
++                     id="_r_1u_"
++                   >
++                     Kestrel Studio ANC Pro
++                   </h3>
++                   <div
++                     class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1"
++                   >
++                     <p
++                       class="font-display text-2xl font-bold tabular-nums"
++                     >
++                       $229.00
++                     </p>
++                     <p
++                       class="flex items-center gap-1 text-sm text-ink-3"
++                     >
++                       <svg
++                         aria-hidden="true"
++                         class="size-4 text-ink-3"
++                         fill="currentColor"
++                         viewBox="0 0 24 24"
++                       >
++                         <path
++                           d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z"
++                         />
++                       </svg>
++                       <span
++                         class="sr-only"
++                       >
++                         Rating:
++                       </span>
++                       <span>
++                         4.8
++                       </span>
++                       <span
++                         aria-hidden="true"
++                       >
++                         ·
++                       </span>
++                       <span>
++                         3,400 reviews
++                       </span>
++                     </p>
++                   </div>
++                   <p
++                     class="mt-1 text-sm text-muted"
++                   >
++                     Free shipping · 90-day returns
++                   </p>
++                 </div>
++                 <div
++                   class="w-full sm:w-[260px]"
++                 >
++                   <div
++                     class="flex items-baseline justify-between"
++                   >
++                     <p
++                       class="font-semibold"
++                     >
++                       Deal score
++                     </p>
++                     <p
++                       class="font-display text-[30px] font-bold text-primary tabular-nums"
++                     >
++                       49
++                     </p>
++                   </div>
++                   <dl
++                     class="mt-2 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 text-sm text-ink-3"
++                   >
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         price
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="price score 0 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="0"
++                         />
++                       </dd>
++                     </div>
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         quality
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="quality score 80 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="80"
++                         />
++                       </dd>
++                     </div>
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         popularity
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="popularity score 53 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="53"
++                         />
++                       </dd>
++                     </div>
++                   </dl>
++                   <div
++                     class="mt-4 flex flex-wrap items-center gap-2"
++                   >
++                     <button
++                       aria-label="Compare Kestrel Studio ANC Pro"
++                       aria-pressed="false"
++                       class="inline-flex min-h-11 items-center gap-1.5 rounded-control border px-4 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 border-border-strong bg-surface text-ink"
++                       type="button"
++                     >
++                       <span
++                         aria-hidden="true"
++                       >
++                         +
++                       </span>
++                        Compare
++                     </button>
++                     <a
++                       class="inline-flex min-h-11 items-center gap-2 rounded-control bg-ink px-4 text-[15px] font-semibold text-white hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
++                       href="https://www.walmart.com/ip/fixture-kestrel-studio"
++                       rel="noopener noreferrer"
++                       target="_blank"
++                     >
++                       View on Walmart
++                       <span
++                         class="sr-only"
++                       >
++                         : Kestrel Studio ANC Pro (opens in a new tab)
++                       </span>
++                       <svg
++                         aria-hidden="true"
++                         class="size-3.5"
++                         fill="none"
++                         stroke="currentColor"
++                         stroke-width="2.2"
++                         viewBox="0 0 24 24"
++                       >
++                         <path
++                           d="M8 16 16 8M9.5 8H16v6.5"
++                           stroke-linecap="round"
++                           stroke-linejoin="round"
++                         />
++                       </svg>
++                     </a>
++                   </div>
++                 </div>
++               </article>
++             </li>
++             <li
++               class="[contain-intrinsic-size:auto_220px] [content-visibility:auto] max-sm:[contain-intrinsic-size:auto_460px] print:[content-visibility:visible]"
++             >
++               <article
++                 aria-labelledby="_r_1v_"
++                 class="flex flex-wrap gap-5 rounded-card border bg-surface p-5 border-border"
++               >
++                 <div
++                   class="flex flex-col items-center gap-3"
++                 >
++                   <p
++                     class="font-display font-bold text-ink-3"
++                   >
++                     #6
++                   </p>
++                   <div
++                     class="flex size-24 items-center justify-center overflow-hidden rounded-control bg-row-divider text-ink-3"
++                   >
++                     <svg
++                       aria-hidden="true"
++                       class="size-8"
++                       fill="none"
++                       stroke="currentColor"
++                       stroke-width="1.8"
++                       viewBox="0 0 24 24"
++                     >
++                       <rect
++                         height="15"
++                         rx="2"
++                         width="17"
++                         x="3.5"
++                         y="4.5"
++                       />
++                       <circle
++                         cx="9"
++                         cy="10"
++                         r="1.6"
++                       />
++                       <path
++                         d="m4 18 5-5 4 4 2.5-2.5L20 19"
++                         stroke-linejoin="round"
++                       />
++                     </svg>
++                   </div>
++                 </div>
++                 <div
++                   class="min-w-[220px] flex-1"
++                 >
++                   <ul
++                     class="flex flex-wrap gap-2 text-xs font-semibold"
++                   >
++                     <li
++                       class="rounded-md bg-deal-soft px-2 py-1 font-bold text-deal"
++                     >
++                       LOWEST PRICE
++                     </li>
++                     <li
++                       class="rounded-full px-2.5 py-1 bg-neutral-pill text-ink-3"
++                     >
++                       Similar
++                     </li>
++                     <li
++                       class="rounded-full bg-neutral-pill px-2.5 py-1 text-ink-3"
++                     >
++                       Nova Audio Store
++                     </li>
++                     <li
++                       class="rounded-full border border-border-strong px-2.5 py-1 text-ink-3"
++                     >
++                       Limited data
++                     </li>
++                   </ul>
++                   <h3
++                     class="mt-2 text-[17px] font-semibold break-words"
++                     id="_r_1v_"
++                   >
++                     Nova ANC Headphones
++                   </h3>
++                   <div
++                     class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1"
++                   >
++                     <p
++                       class="font-display text-2xl font-bold tabular-nums"
++                     >
++                       $59.00
++                     </p>
++                     <p
++                       class="flex items-center gap-1 text-sm text-ink-3"
++                     >
++                       <svg
++                         aria-hidden="true"
++                         class="size-4 text-ink-3"
++                         fill="currentColor"
++                         viewBox="0 0 24 24"
++                       >
++                         <path
++                           d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z"
++                         />
++                       </svg>
++                       <span
++                         class="sr-only"
++                       >
++                         Rating:
++                       </span>
++                       <span>
++                         No rating
++                       </span>
++                       <span
++                         aria-hidden="true"
++                       >
++                         ·
++                       </span>
++                       <span>
++                         Review count not listed
++                       </span>
++                     </p>
++                   </div>
++                   <p
++                     class="mt-1 text-sm text-muted"
++                   >
++                     Shipping not listed · Returns not listed
++                   </p>
++                   <p
++                     class="mt-1 text-sm text-muted"
++                   >
++                     A missing rating or review count scores 0 in the ranking.
++                   </p>
++                 </div>
++                 <div
++                   class="w-full sm:w-[260px]"
++                 >
++                   <div
++                     class="flex items-baseline justify-between"
++                   >
++                     <p
++                       class="font-semibold"
++                     >
++                       Deal score
++                     </p>
++                     <p
++                       class="font-display text-[30px] font-bold text-primary tabular-nums"
++                     >
++                       30
++                     </p>
++                   </div>
++                   <dl
++                     class="mt-2 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 text-sm text-ink-3"
++                   >
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         price
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="price score 100 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="100"
++                         />
++                       </dd>
++                     </div>
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         quality
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="quality score 0 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="0"
++                         />
++                       </dd>
++                     </div>
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         popularity
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="popularity score 0 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="0"
++                         />
++                       </dd>
++                     </div>
++                   </dl>
++                   <div
++                     class="mt-4 flex flex-wrap items-center gap-2"
++                   >
++                     <button
++                       aria-label="Compare Nova ANC Headphones"
++                       aria-pressed="false"
++                       class="inline-flex min-h-11 items-center gap-1.5 rounded-control border px-4 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 border-border-strong bg-surface text-ink"
++                       type="button"
++                     >
++                       <span
++                         aria-hidden="true"
++                       >
++                         +
++                       </span>
++                        Compare
++                     </button>
++                     <a
++                       class="inline-flex min-h-11 items-center gap-2 rounded-control bg-ink px-4 text-[15px] font-semibold text-white hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
++                       href="https://nova-audio.example.com/products/fixture-anc"
++                       rel="noopener noreferrer"
++                       target="_blank"
++                     >
++                       View on Nova Audio Store
++                       <span
++                         class="sr-only"
++                       >
++                         : Nova ANC Headphones (opens in a new tab)
++                       </span>
++                       <svg
++                         aria-hidden="true"
++                         class="size-3.5"
++                         fill="none"
++                         stroke="currentColor"
++                         stroke-width="2.2"
++                         viewBox="0 0 24 24"
++                       >
++                         <path
++                           d="M8 16 16 8M9.5 8H16v6.5"
++                           stroke-linecap="round"
++                           stroke-linejoin="round"
++                         />
++                       </svg>
++                     </a>
++                   </div>
++                 </div>
++               </article>
++             </li>
++             <li
++               class="[contain-intrinsic-size:auto_220px] [content-visibility:auto] max-sm:[contain-intrinsic-size:auto_460px] print:[content-visibility:visible]"
++             >
++               <article
++                 aria-labelledby="_r_20_"
++                 class="flex flex-wrap gap-5 rounded-card border bg-surface p-5 border-border"
++               >
++            
+ Test Files  3 failed | 1 passed (4)
+      Tests  17 failed | 28 passed (45)
+   Start at  14:01:54
+   Duration  986ms (transform 128ms, setup 0ms, import 502ms, tests 407ms, environment 701ms)
+
+     <div
++                   class="flex flex-col items-center gap-3"
++                 >
++                   <p
++                     class="font-display font-bold text-ink-3"
++                   >
++                     #7
++                   </p>
++                   <div
++                     class="flex size-24 items-center justify-center overflow-hidden rounded-control bg-row-divider text-ink-3"
++                   >
++                     <svg
++                       aria-hidden="true"
++                       class="size-8"
++                       fill="none"
++                       stroke="currentColor"
++                       stroke-width="1.8"
++                       viewBox="0 0 24 24"
++                     >
++                       <rect
++                         height="15"
++                         rx="2"
++                         width="17"
++                         x="3.5"
++                         y="4.5"
++                       />
++                       <circle
++                         cx="9"
++                         cy="10"
++                         r="1.6"
++                       />
++                       <path
++                         d="m4 18 5-5 4 4 2.5-2.5L20 19"
++                         stroke-linejoin="round"
++                       />
++                     </svg>
++                   </div>
++                 </div>
++                 <div
++                   class="min-w-[220px] flex-1"
++                 >
++                   <ul
++                     class="flex flex-wrap gap-2 text-xs font-semibold"
++                   >
++                     <li
++                       class="rounded-full px-2.5 py-1 bg-match-soft text-match"
++                     >
++                       Exact match
++                     </li>
++                     <li
++                       class="rounded-full bg-neutral-pill px-2.5 py-1 text-ink-3"
++                     >
++                       eBay
++                     </li>
++                   </ul>
++                   <h3
++                     class="mt-2 text-[17px] font-semibold break-words"
++                     id="_r_20_"
++                   >
++                     AuraSound Q45 Wireless ANC (Renewed)
++                   </h3>
++                   <div
++                     class="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1"
++                   >
++                     <p
++                       class="font-display text-2xl font-bold tabular-nums"
++                     >
++                       $128.00
++                     </p>
++                     <p
++                       class="flex items-center gap-1 text-sm text-ink-3"
++                     >
++                       <svg
++                         aria-hidden="true"
++                         class="size-4 text-ink-3"
++                         fill="currentColor"
++                         viewBox="0 0 24 24"
++                       >
++                         <path
++                           d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8-4.3-4.1 5.9-.9L12 3.5Z"
++                         />
++                       </svg>
++                       <span
++                         class="sr-only"
++                       >
++                         Rating:
++                       </span>
++                       <span>
++                         4.1
++                       </span>
++                       <span
++                         aria-hidden="true"
++                       >
++                         ·
++                       </span>
++                       <span>
++                         1,930 reviews
++                       </span>
++                     </p>
++                   </div>
++                   <p
++                     class="mt-1 text-sm text-muted"
++                   >
++                     $6.99 shipping · 14-day returns
++                   </p>
++                 </div>
++                 <div
++                   class="w-full sm:w-[260px]"
++                 >
++                   <div
++                     class="flex items-baseline justify-between"
++                   >
++                     <p
++                       class="font-semibold"
++                     >
++                       Deal score
++                     </p>
++                     <p
++                       class="font-display text-[30px] font-bold text-primary tabular-nums"
++                     >
++                       29
++                     </p>
++                   </div>
++                   <dl
++                     class="mt-2 grid grid-cols-[auto_1fr] items-center gap-x-3 gap-y-1.5 text-sm text-ink-3"
++                   >
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         price
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="price score 59 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="59"
++                         />
++                       </dd>
++                     </div>
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         quality
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="quality score 10 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="10"
++                         />
++                       </dd>
++                     </div>
++                     <div
++                       class="contents"
++                     >
++                       <dt
++                         class="capitalize"
++                       >
++                         popularity
++                       </dt>
++                       <dd>
++                         <meter
++                           aria-label="popularity score 29 of 100"
++                           class="block h-1.5 w-full [&::-moz-meter-bar]:rounded-full [&::-moz-meter-bar]:bg-primary [&::-webkit-meter-bar]:rounded-full [&::-webkit-meter-bar]:border-0 [&::-webkit-meter-bar]:bg-row-divider [&::-webkit-meter-bar]:bg-none [&::-webkit-meter-optimum-value]:rounded-full [&::-webkit-meter-optimum-value]:bg-primary [&::-webkit-meter-optimum-value]:bg-none"
++                           max="100"
++                           min="0"
++                           value="29"
++                         />
++                       </dd>
++                     </div>
++                   </dl>
++                   <div
++                     class="mt-4 flex flex-wrap items-center gap-2"
++                   >
++                     <button
++                       aria-label="Compare AuraSound Q45 Wireless ANC (Renewed)"
++                       aria-pressed="false"
++                       class="inline-flex min-h-11 items-center gap-1.5 rounded-control border px-4 text-[15px] font-semibold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-not-allowed disabled:opacity-60 border-border-strong bg-surface text-ink"
++                       type="button"
++                     >
++                       <span
++                         aria-hidden="true"
++                       >
++                         +
++                       </span>
++                        Compare
++                     </button>
++                     <a
++                       class="inline-flex min-h-11 items-center gap-2 rounded-control bg-ink px-4 text-[15px] font-semibold text-white hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
++                       href="https://www.ebay.com/itm/fixture-aura-q45-renewed"
++                       rel="noopener noreferrer"
++                       target="_blank"
++                     >
++                       View on eBay
++                       <span
++                         class="sr-only"
++                       >
++                         : AuraSound Q45 Wireless ANC (Renewed) (opens in a new tab)
++                       </span>
++                       <svg
++                         aria-hidden="true"
++                         class="size-3.5"
++                         fill="none"
++                         stroke="currentColor"
++                         stroke-width="2.2"
++                         viewBox="0 0 24 24"
++                       >
++                         <path
++                           d="M8 16 16 8M9.5 8H16v6.5"
++                           stroke-linecap="round"
++                           stroke-linejoin="round"
++                         />
++                       </svg>
++                     </a>
++                   </div>
++                 </div>
++               </article>
++             </li>
++           </ol>
++           <p
++             class="sr-only"
++             hidden=""
++             id="_r_1m_"
++           >
++             You can compare up to 4 products.
++           </p>
++         </section>
++       </div>
++     </main>
++   </div>
++ </body>
+
+ ❯ src/app/results/CompareSelection.test.tsx:171:36
+    169|     expect(screen.queryByRole("region", { name: "Compare tray" })).toB…
+    170|     // Review finding 3: focus is not dropped on <body> when the tray …
+    171|     expect(document.activeElement).toBe(
+       |                                    ^
+    172|       screen.getByRole("heading", { name: "Best deals for you" }),
+    173|     );
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/17]⎯
+
+ FAIL  src/app/results/CompareSelection.test.tsx > Results compare selection (US-5 AC1 / #19 AC1) > #19 AC1 (review finding 4): unknown ids in the URL do not use up the 4 slots
+AssertionError: expected 'false' to be 'true' // Object.is equality
+
+Expected: "true"
+Received: "false"
+
+ ❯ src/app/results/CompareSelection.test.tsx:180:27
+    178|       "?q=wireless+headphones&ids=gone-1,gone-2,gone-3,gone-4,aura-q45…
+    179|     );
+    180|     expect(pressed(AURA)).toBe("true");
+       |                           ^
+    181|     expect(
+    182|       within(tray()).getByRole("heading", {
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/17]⎯
+
+ FAIL  src/lib/compare/compare-params.test.ts > parseCompareIds (US-5 AC1/AC2: selection lives in the URL) > #19 AC3: no ids param, or an empty one, gives no ids
+AssertionError: expected { ids: [], duplicates: +0, …(2) } to deeply equal { ids: [], missing: +0, …(3) }
+
+- Expected
++ Received
+
+  {
+    "duplicates": 0,
+    "ids": [],
+    "invalid": 0,
+-   "missing": 0,
+    "overLimit": 0,
+  }
+
+ ❯ src/lib/compare/compare-params.test.ts:17:36
+     15|   it("#19 AC3: no ids param, or an empty one, gives no ids", () => {
+     16|     for (const raw of [undefined, "", " , ,"]) {
+     17|       expect(parseCompareIds(raw)).toEqual({
+       |                                    ^
+     18|         ids: [],
+     19|         missing: 0,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/17]⎯
+
+ FAIL  src/lib/compare/compare-params.test.ts > parseCompareIds (US-5 AC1/AC2: selection lives in the URL) > #19 AC1: keeps only the first 4 unique ids and counts the rest
+AssertionError: expected { ids: [ 'a', 'b', 'c', 'd' ], …(3) } to deeply equal { ids: [ 'a', 'b', 'c', 'd' ], …(4) }
+
+- Expected
++ Received
+
+@@ -5,8 +5,7 @@
+      "b",
+      "c",
+      "d",
+    ],
+    "invalid": 0,
+-   "missing": 0,
+    "overLimit": 2,
+  }
+
+ ❯ src/lib/compare/compare-params.test.ts:40:46
+     38|   it("#19 AC1: keeps only the first 4 unique ids and counts the rest",…
+     39|     expect(MAX_COMPARE).toBe(4);
+     40|     expect(parseCompareIds("a,b,a,c,d,e,f")).toEqual({
+       |                                              ^
+     41|       ids: ["a", "b", "c", "d"],
+     42|       missing: 0,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/17]⎯
+
+ FAIL  src/lib/compare/compare-params.test.ts > parseCompareIds (US-5 AC1/AC2: selection lives in the URL) > #19 AC1 (review finding 4): unknown ids are counted as missing and do not use one of the 4 slots
+AssertionError: expected { ids: [ 'gone1', 'a', …(2) ], …(3) } to deeply equal { ids: [ 'a', 'b', 'c', 'd' ], …(4) }
+
+- Expected
++ Received
+
+  {
+    "duplicates": 1,
+    "ids": [
++     "gone1",
+      "a",
++     "gone2",
+      "b",
+-     "c",
+-     "d",
+    ],
+    "invalid": 0,
+-   "missing": 2,
+-   "overLimit": 1,
++   "overLimit": 3,
+  }
+
+ ❯ src/lib/compare/compare-params.test.ts:51:63
+     49|   it("#19 AC1 (review finding 4): unknown ids are counted as missing a…
+     50|     const known = (id: string) => !id.startsWith("gone");
+     51|     expect(parseCompareIds("gone1,a,gone2,b,a,c,d,e", known)).toEqual({
+       |                                                               ^
+     52|       ids: ["a", "b", "c", "d"],
+     53|       missing: 2,
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/17]⎯
+

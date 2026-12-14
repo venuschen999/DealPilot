@@ -1,5 +1,5 @@
-// Provisional POST /api/search response contract (#17 plan). #14 owns the
-// route; if it returns another shape, change this schema in #14's PR.
+// POST /api/search 200 body, as #14's route returns it (PR #37). The route's
+// `cached` flag is accepted and dropped: the Results UI doesn't use it.
 import { z } from "zod";
 import { listingSchema } from "../sources/types";
 

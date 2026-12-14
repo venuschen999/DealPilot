@@ -18,6 +18,11 @@ vi.mock("@/app/sign-in/actions", () => ({
   emailSignIn: vi.fn(),
   googleSignIn: vi.fn(),
 }));
+// ResultsView reads the compare selection from the URL (#19).
+vi.mock(
+  "next/navigation",
+  () => import("../../../tests/helpers/next-navigation"),
+);
 
 // Expected values below were worked out by hand from the PRD formula for this
 // fixture (price range $59–$229); see docs/plans/17-results-page.md.
@@ -110,9 +115,10 @@ describe("ResultsView — listing cards (AC1)", () => {
     ).toBeTruthy();
   });
 
-  it("does not render compare or wishlist buttons that have no behavior yet", async () => {
+  // Compare controls arrived with #19 (see CompareSelection.test.tsx) and the
+  // report action with #22 (see ReportMatch.test.tsx).
+  it("does not render wishlist buttons that have no behavior yet", async () => {
     await renderReady(200);
-    expect(screen.queryByRole("button", { name: /compare/i })).toBeNull();
     expect(screen.queryByRole("button", { name: /wishlist/i })).toBeNull();
   });
 });
@@ -141,6 +147,48 @@ describe("ResultsView — weights and presets (AC2)", () => {
       ["Best quality", "false"],
       ["Most popular", "false"],
     ]);
+  });
+
+  it("US-4 AC1: sliders start at the 30/45/25 defaults", async () => {
+    await renderReady(200);
+    const value = (name: string) =>
+      (screen.getByRole("slider", { name }) as HTMLInputElement).value;
+    expect([value("Price"), value("Quality"), value("Popularity")]).toEqual([
+      "30",
+      "45",
+      "25",
+    ]);
+  });
+
+  it("DESIGN §6: the pressed preset follows the weights as sliders move", async () => {
+    const user = userEvent.setup();
+    await renderReady(200);
+    const pressed = () =>
+      within(screen.getByRole("group", { name: "Presets" }))
+        .getAllByRole("button")
+        .filter((b) => b.getAttribute("aria-pressed") === "true")
+        .map((b) => b.textContent);
+
+    await user.click(screen.getByRole("button", { name: "Lowest price" }));
+    expect(pressed()).toEqual(["Lowest price"]);
+
+    // Off-preset weights release the chip...
+    fireEvent.change(screen.getByRole("slider", { name: "Price" }), {
+      target: { value: "65" },
+    });
+    expect(pressed()).toEqual([]);
+
+    // ...and dragging onto another preset's exact weights presses that one.
+    fireEvent.change(screen.getByRole("slider", { name: "Price" }), {
+      target: { value: "35" },
+    });
+    fireEvent.change(screen.getByRole("slider", { name: "Quality" }), {
+      target: { value: "35" },
+    });
+    fireEvent.change(screen.getByRole("slider", { name: "Popularity" }), {
+      target: { value: "30" },
+    });
+    expect(pressed()).toEqual(["Balanced"]);
   });
 
   it("US-4 AC1: moving sliders re-ranks and updates deal scores", async () => {

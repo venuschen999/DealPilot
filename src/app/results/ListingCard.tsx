@@ -1,7 +1,7 @@
 "use client";
 
 import Image from "next/image";
-import { useId, useState } from "react";
+import { type ReactNode, useId, useState } from "react";
 import { ExternalIcon, ImageIcon, StarIcon } from "@/components/icons";
 import type { RankedListing, ScoredListing } from "@/lib/ranking/rank";
 import {
@@ -14,15 +14,17 @@ import {
 } from "./format";
 
 // Presentational only: rank, badge, score and factors come from rankListings.
-// Compare (#19) and wishlist (#20) controls join the actions row in their own
-// issues; none is rendered before it works. `report` is the #22 wrong-match
-// action, under the listing details (DESIGN §4.2).
+// The compare toggle (#19) arrives through `actions`; wishlist (#20) joins
+// that row in its own issue. `report` is the #22 wrong-match action, under the
+// listing details (DESIGN §4.2).
 export function ListingCard({
   listing: l,
+  actions,
   report,
 }: {
   listing: RankedListing;
-  report?: React.ReactNode;
+  actions?: ReactNode;
+  report?: ReactNode;
 }) {
   const titleId = useId();
   const platform = platformLabel(l.platform, l.storeName);
@@ -72,16 +74,19 @@ export function ListingCard({
           </p>
         </div>
         <FactorBars listing={l} />
-        <a
-          href={l.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-control bg-ink px-4 text-[15px] font-semibold text-white hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
-        >
-          {`View on ${platform}`}
-          <span className="sr-only">{`: ${l.title} (opens in a new tab)`}</span>
-          <ExternalIcon />
-        </a>
+        <div className="mt-4 flex flex-wrap items-center gap-2">
+          {actions}
+          <a
+            href={l.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex min-h-11 items-center gap-2 rounded-control bg-ink px-4 text-[15px] font-semibold text-white hover:bg-ink-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+          >
+            {`View on ${platform}`}
+            <span className="sr-only">{`: ${l.title} (opens in a new tab)`}</span>
+            <ExternalIcon />
+          </a>
+        </div>
       </div>
     </article>
   );

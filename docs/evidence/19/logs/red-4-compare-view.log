@@ -1,0 +1,37 @@
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+
+ RUN  v4.1.12 /Users/collinscao/Documents/ai coding/project3/DealPilot-19-compare
+
+ ❯ src/app/compare/CompareView.test.tsx (0 test)
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  src/app/compare/CompareView.test.tsx [ src/app/compare/CompareView.test.tsx ]
+Error: Failed to resolve import "./CompareView" from "src/app/compare/CompareView.test.tsx". Does the file exist?
+  Plugin: vite:import-analysis
+  File: /Users/collinscao/Documents/ai coding/project3/DealPilot-19-compare/src/app/compare/CompareView.test.tsx:7:28
+  5  |  import { parseCompareIds } from "@/lib/compare/compare-params";
+  6  |  import { DEFAULT_WEIGHTS } from "@/lib/ranking/score";
+  7  |  import { CompareView } from "./CompareView";
+     |                               ^
+  8  |  var _jsxFileName = "/Users/collinscao/Documents/ai coding/project3/DealPilot-19-compare/src/app/compare/CompareView.t...
+  9  |  import { jsxDEV as _jsxDEV } from "react/jsx-dev-runtime";
+ ❯ TransformPluginContext._formatLog ../../../ai%20coding/project3/DealPilot-19-compare/node_modules/vite/dist/node/chunks/node.js:8865:39
+ ❯ TransformPluginContext.error ../../../ai%20coding/project3/DealPilot-19-compare/node_modules/vite/dist/node/chunks/node.js:8862:14
+ ❯ resolveId ../../../ai%20coding/project3/DealPilot-19-compare/node_modules/vite/dist/node/chunks/node.js:26552:18
+ ❯ ../../../ai%20coding/project3/DealPilot-19-compare/node_modules/vite/dist/node/chunks/node.js:26651:23
+ ❯ TransformPluginContext.transform ../../../ai%20coding/project3/DealPilot-19-compare/node_modules/vite/dist/node/chunks/node.js:26624:4
+ ❯ EnvironmentPluginContainer.transform ../../../ai%20coding/project3/DealPilot-19-compare/node_modules/vite/dist/node/chunks/node.js:8636:14
+ ❯ loadAndTransform ../../../ai%20coding/project3/DealPilot-19-compare/node_modules/vite/dist/node/chunks/node.js:20112:26
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  no tests
+   Start at  13:52:00
+   Duration  225ms (transform 0ms, setup 0ms, import 0ms, tests 0ms, environment 166ms)
+

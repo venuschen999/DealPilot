@@ -1,6 +1,6 @@
 import { requireUserForApi } from "@/lib/auth/guards";
 import { createMatchFlag } from "@/lib/db/match-flags";
-import { queryHash } from "@/lib/search/query-hash";
+import { searchHash } from "@/lib/search/query-hash";
 import { flagRequestSchema } from "./schema";
 
 // A listing snapshot plus a note is a few KB; anything far larger is not a
@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     userId: user.id,
     listing,
     query,
-    queryHash: queryHash(query),
+    queryHash: searchHash(query),
     attributes,
     reason,
     note,

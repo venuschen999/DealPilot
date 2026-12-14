@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../../tests/fixtures/search/headphones-results.json";
-import { queryHash } from "@/lib/search/query-hash";
+import { searchHash } from "@/lib/search/query-hash";
 
 const { requireUserForApi, createMatchFlag } = vi.hoisted(() => ({
   requireUserForApi: vi.fn(),
@@ -86,7 +86,7 @@ describe("POST /api/flags", () => {
       userId: "user-1",
       listing,
       query: "Wireless Headphones",
-      queryHash: queryHash("wireless headphones"),
+      queryHash: searchHash("wireless headphones"),
       attributes: { budget: 200 },
       reason: "DIFFERENT_PRODUCT",
       note: "This is the on-ear model",

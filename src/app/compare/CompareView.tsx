@@ -1,0 +1,159 @@
+"use client";
+
+import Link from "next/link";
+import { useMemo } from "react";
+import { ArrowLeftIcon } from "@/components/icons";
+import {
+  MAX_COMPARE,
+  type ParsedIds,
+  parseCompareIds,
+  resultsHref,
+} from "@/lib/compare/compare-params";
+import { selectForCompare } from "@/lib/compare/select";
+import { weightShares } from "@/lib/ranking/presets";
+import type { Weights } from "@/lib/ranking/score";
+import type { Listing } from "@/lib/sources/types";
+import { formatPrice } from "../results/format";
+import { SearchFailed } from "../results/StatusPanels";
+import { PAGE } from "../results/styles";
+import { useSearch } from "../results/use-search";
+import { CompareEmpty } from "./CompareEmpty";
+import { CompareTable } from "./CompareTable";
+import { Notices } from "./Notices";
+
+type RawIds = string | string[] | undefined;
+type Props = {
+  query: string | null;
+  rawIds: RawIds;
+  budget?: number;
+  weights: Weights;
+};
+
+const plural = (n: number, one: string, many: string) =>
+  `${n} ${n === 1 ? one : many}`;
+const wasWere = (n: number) => (n === 1 ? "was" : "were");
+
+const NO_QUERY =
+  "This compare link doesn't say which search it came from. Choose products from your results again.";
+
+// /compare?q=…&ids=…&budget=…&w=…: the URL is the whole state. Listings are
+// not stored, so the page re-runs the search (#14 serves it from its 30-minute
+// cache) and ranks it with the shared engine (docs/plans/19-compare.md).
+export function CompareView({ query, rawIds, budget, weights }: Props) {
+  // Before the search runs every id counts as known; the real check happens
+  // once the listings are loaded.
+  const parsed = parseCompareIds(rawIds);
+  if (query === null || parsed.ids.length < 2) {
+    const noQuery = query === null && parsed.ids.length >= 2;
+    return (
+      <CompareEmpty
+        resultsHref={
+          query === null ? "/results" : resultsHref({ query, budget, ids: [] })
+        }
+        notes={noQuery ? [NO_QUERY] : notesFor(parsed)}
+      />
+    );
+  }
+  return (
+    <CompareSearch
+      query={query}
+      rawIds={rawIds}
+      budget={budget}
+      weights={weights}
+    />
+  );
+}
+
+function CompareSearch(props: Props & { query: string }) {
+  const { state, retry } = useSearch(props.query);
+  if (state.status === "loading") {
+    return (
+      <main className={`${PAGE} py-10`}>
+        <p role="status" className="text-muted">
+          Loading the products to compare…
+        </p>
+      </main>
+    );
+  }
+  if (state.status === "error") {
+    return <SearchFailed error={state.error} onRetry={retry} />;
+  }
+  return <CompareResults {...props} listings={state.data.listings} />;
+}
+
+function CompareResults({
+  query,
+  rawIds,
+  budget,
+  weights,
+  listings,
+}: Props & { query: string; listings: Listing[] }) {
+  const selection = useMemo(() => {
+    const known = new Set(listings.map((l) => l.id));
+    return parseCompareIds(rawIds, (id) => known.has(id));
+  }, [listings, rawIds]);
+  const columns = useMemo(
+    () => selectForCompare(listings, selection.ids, { weights, budget }),
+    [listings, selection.ids, weights, budget],
+  );
+
+  if (columns.length < 2) {
+    const [first, ...rest] = notesFor(selection);
+    const again = "Search again to pick new ones.";
+    return (
+      <CompareEmpty
+        resultsHref={resultsHref({ query, budget, ids: [] })}
+        notes={
+          selection.missing > 0
+            ? [`${first} ${again}`, ...rest]
+            : notesFor(selection)
+        }
+      />
+    );
+  }
+
+  return (
+    <main className={`${PAGE} max-w-[1200px] py-10`}>
+      <Link
+        href={resultsHref({ query, budget, ids: selection.ids })}
+        className="inline-flex min-h-11 items-center gap-1 text-sm font-medium text-primary hover:text-primary-hover"
+      >
+        <ArrowLeftIcon />
+        Back to results
+      </Link>
+      <h1 className="font-display text-[34px] font-bold">
+        {`Compare ${columns.length} products`}
+      </h1>
+      <p className="mt-1 text-muted">{weightsLine(weights, budget)}</p>
+      <Notices notes={notesFor(selection)} />
+      {/* The 3-bullet recommendation summary is #18 (explanations). */}
+      <CompareTable columns={columns} />
+      <p className="mt-4 text-sm text-muted">
+        Prices refresh each time results are loaded.
+      </p>
+    </main>
+  );
+}
+
+function weightsLine(weights: Weights, budget: number | undefined): string {
+  const s = weightShares(weights);
+  const line = `Scored with your weights: Price ${s.price}% · Quality ${s.quality}% · Popularity ${s.popularity}%`;
+  return budget === undefined
+    ? line
+    : `${line} · Budget ${formatPrice(budget)}`;
+}
+
+// Stale first: it is the note the all-stale empty state extends.
+function notesFor(selection: ParsedIds): string[] {
+  const { missing, duplicates, invalid, overLimit } = selection;
+  return [
+    missing > 0 &&
+      `${plural(missing, "selected listing is", "selected listings are")} no longer in these results.`,
+    duplicates > 0 &&
+      `${plural(duplicates, "duplicate", "duplicates")} ${wasWere(duplicates)} ignored.`,
+    invalid > 0 &&
+      `${plural(invalid, "invalid id", "invalid ids")} ${wasWere(invalid)} ignored.`,
+    overLimit > 0 &&
+      `Only ${MAX_COMPARE} products can be compared; ${overLimit} more ${wasWere(overLimit)} ignored.`,
+  ].filter((n): n is string => typeof n === "string");
+}
