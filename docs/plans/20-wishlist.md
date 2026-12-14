@@ -51,8 +51,23 @@ Then a browser check at 390 px and 1440 px (the local DB holds a signed-in sessi
 
 ## Done checklist
 
-- [ ] Each AC has tests named `US-7 AC…` / `#20 AC…`
-- [ ] `npm run lint && npm run format:check && npm run typecheck && npm test` pass, plus coverage with the test DB
+- [x] Each AC has tests named `US-7 AC…` / `#20 AC…`
+- [x] `npm run lint && npm run format:check && npm run typecheck && npm test` pass, plus coverage with the test DB (873 tests, 98.3% lines)
 - [ ] Browser check at 390 px and 1440 px
 - [ ] Follow-up issues opened
-- [ ] Findings section added
+- [x] Findings section added
+
+## Findings
+
+Independent review (feature-reviewer agent) of the branch at `9d2f27d`:
+
+1. **High, fixed.** Calling `router.refresh()` after a heart tap, to update the header count, re-rendered Results with new but equal props. `useSearch` keyed on the `extraQueries` array, so every tap re-ran `/api/search`. That recorded history again, used up the 20-per-10-minutes limit and could call the provider. After about 20 taps, the list was replaced by "Too many searches". Fixed in `2f4a08f`:
+   - The header count now hears about saves and removals through a window event (`src/lib/wishlist/count-events.ts`). A fresh server count resets the local adjustments.
+   - `useSearch` keys on the query content.
+   - A regression test re-renders Results with props built by `parseResultsParams` and checks that only one search runs. It fails without the fix.
+2. **Low, fixed.** On an empty `/wishlist`, the top-picks search could run twice after a refresh, because it keyed on the weights object. It now keys on the weight values.
+3. **Low, fixed.** A heart tap while a DELETE was in flight could start a save that the DELETE then removed, leaving the heart pressed with an id that no longer exists. Taps now wait for the removal to finish. There is a test, and it fails without the fix.
+4. **Low, fixed.** A failed history or weights lookup broke the whole `/wishlist` page. These lookups now fail soft, as the Results page's do.
+5. **Low, fixed.** The DELETE `:id` is now checked with `itemIdSchema` (Zod), as CLAUDE.md requires.
+
+Still accepted: every visit to an empty wishlist re-runs the last search once. The 30-minute cache serves it when it is fresh, and it counts toward the rate limit.
