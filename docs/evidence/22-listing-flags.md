@@ -10,13 +10,16 @@ Every number and SHA below comes from a command run on this branch. "Not run" or
 - `origin/main` @ `847d728` merged in (`e78d5bc`, normal merge) for the #13 `MatchFlag` schema. Conflicts: `src/lib/ranking/presets.ts` and its test (#12 and #17 both added them), plus `package.json` and `package-lock.json`. Resolved as a union: main's `WEIGHT_PRESETS` / `activePresetId`, #17's `clampWeight` / `weightShares`, #17 call sites renamed, both `fast-check` and `jsdom`. The reviewer checked it and found it correct. #30 needs the same resolution when it merges main.
 - The diff against the PR base (`feat/17-results-page`) is 42 files, because it includes main's #12/#13 changes through the merge. The #22 work alone (`e78d5bc..HEAD`) is 27 files.
 
-| Dependency                  | State       | Effect                                                                                                                       |
-| --------------------------- | ----------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| #13 schema                  | Merged      | `MatchFlag` used as is; no migration added                                                                                   |
-| #17 Results                 | PR #30 open | Base branch                                                                                                                  |
-| #14 search API              | Open        | `/api/search` mocked with `tests/fixtures/search/headphones-results.json`. #14 must hash with `src/lib/search/query-hash.ts` |
-| #16 search UI               | Open        | `attributes` is only `{ budget }` from the URL until #16 passes the extracted attributes                                     |
-| #20 wishlist + guest dialog | Open        | #22 adds the minimal shared `SignInDialog`. The email path still goes through `/sign-in`'s "Check your email" page           |
+| Dependency | State | Effect |
+| ---------- | ----- | ------ |
+
+> Superseded for #14, #17 and #19 by §10 (PR #30 and PR #31 merged into `main`; branch rebased onto it by a normal merge, PR #36 retargeted to `main`).
+
+| #13 schema | Merged | `MatchFlag` used as is; no migration added |
+| #17 Results | PR #30 open | Base branch |
+| #14 search API | Open | `/api/search` mocked with `tests/fixtures/search/headphones-results.json`. #14 must hash with `src/lib/search/query-hash.ts` |
+| #16 search UI | Open | `attributes` is only `{ budget }` from the URL until #16 passes the extracted attributes |
+| #20 wishlist + guest dialog | Open | #22 adds the minimal shared `SignInDialog`. The email path still goes through `/sign-in`'s "Check your email" page |
 
 ## 2. Human decisions (AskUserQuestion, 2026-12-13)
 
@@ -160,3 +163,106 @@ Two remaining nits, not changed:
 ## 9. AI disclosure
 
 Claude Code (Opus 5.5) wrote the plan, tests, code and this file in a session started from the #19 session. A human answered the four decisions in §2. The reviewer is a separate read-only Claude Code agent (`.claude/agents/feature-reviewer.md`).
+
+## 10. Integration round after #30 and #31 merged (2026-12-14 UTC)
+
+### Merge
+
+- PR #30 (#17) merged as `a3f31c4` and PR #31 (#19) as `7388986`. `origin/main` @ `7388986` merged into this branch by a normal merge (`f9b4faa`). No force-push.
+- Conflicts and resolutions:
+  - `ListingCard.tsx`: #19's `actions` slot (compare toggle) and #22's `report` slot both kept.
+  - `ResultsView.tsx`: #19's compare selection, tray and focus refs plus #22's pending-report effect, attributes and `ReportMatch`.
+  - `ResultsView.test.tsx`: both module mocks; the "no behavior yet" test now covers wishlist only.
+  - `CompareSelection.test.tsx` (#19, no conflict but failed after the merge): mocks the sign-in actions that `ReportMatch` imports.
+  - `query-hash.ts` / test: #14's `queryHash(queries, sourceIds)` kept byte for byte; see the contract below.
+  - Rubric: union of rows.
+- PR #36 now targets `main`; its diff is #22 work only (see the PR).
+
+### Search id contract (#14 cache key vs. #22 / #24)
+
+| Id                                               | Formula                                                                 | Used for                                                       |
+| ------------------------------------------------ | ----------------------------------------------------------------------- | -------------------------------------------------------------- |
+| `queryHash(queries, sourceIds)` (#14, unchanged) | sha256 of `{queries: sorted unique normalized, sources: sorted unique}` | `SearchCache.queryHash`                                        |
+| `searchHash(queries)` (new)                      | sha256 of `{queries: sorted unique normalized}`                         | `MatchFlag.queryHash` (#22), `ListingOverride.queryHash` (#24) |
+
+- **Why two:** the cache key must change when a source is toggled, so a payload from a different source set is never served. An admin decision about "this listing in this search" must not change, and #24 applies overrides at serve time from the `queries` that `POST /api/search` receives. Using the cache key would orphan every override after a source toggle. The architecture names the column "the search the listing appeared in", not "the cache row".
+- **Before this round,** #22 hashed the bare normalized string, which matched neither formula. No hosted rows exist, so nothing needs migrating.
+- **Tests:**
+  - TDD `62e795c` [red] → `cef4959` [green].
+  - `query-hash.test.ts`: a fast-check property shows `searchHash` and the cache key agree on "same search" (case, spacing, order, repeats, separator), and `searchHash` takes no sources.
+  - `route.test.ts`: the stored `queryHash` equals `searchHash` of the exact `queries` body that the Results client (`src/lib/search/client.ts`) sends to `/api/search`.
+- **#24 must** compute `searchHash(queries)` in `/api/search` when applying `ListingOverride`.
+- **#16 must** send the same `queries` list to `/api/flags` once it replaces `{ queries: [q] }` with generated queries. It must also send the extracted attributes; until then `attributes` is `{ budget }` only (**pending**).
+
+### Gates (HEAD `cef4959`)
+
+- `npm run lint`: 0 problems.
+- `npm run format:check`: clean.
+- `npm run typecheck`: 0 errors.
+- `npm test` (no DB): 39 files, 527 passed, 8 skipped (the DB tests).
+- `npm run test:coverage` with `DATABASE_URL` on the isolated `postgres:16` (`127.0.0.1:54352/dealpilot_test`, `prisma migrate deploy` first): 39 files, **535 passed, 0 skipped**. That includes #14's `prisma-stores.test.ts` and #22's `match-flags.test.ts`. Coverage: 98.16% statements, 96.58% branches, 98.31% functions, 98.66% lines.
+- `npm audit --audit-level=high`: 0 vulnerabilities.
+- `npm run build`: exit 0 (`/api/flags` ƒ, `/api/search` ƒ, `/results` ◐, `/compare` ◐). Built before the server started.
+
+### Real-route browser check (production build, Playwright MCP)
+
+**Setup**
+
+- `next start -p 3000` of `cef4959`, against the isolated test DB (empty before the run: 0 flags, 0 cache rows, 0 sessions).
+- A Node `--import` preload ([`22/browser/fixture-preload.mjs.txt`](22/browser/fixture-preload.mjs.txt), test-only, adapted from #19's) did two things:
+  - answered `serpapi.com` with `tests/fixtures/google-shopping/headphones.json`;
+  - answered `api.resend.com` without sending mail, printing the magic link to the local server log so that the real production Auth.js email flow could be followed.
+- `SERPAPI_API_KEY`, `AUTH_RESEND_KEY` and `EMAIL_FROM` were dummies; `AUTH_SECRET` was a random throwaway. No Anthropic calls.
+- Earlier `page.route` mocks were cleared with `unrouteAll` first.
+
+**Real vs. mocked**
+
+| Part               | Real                                                             | Mocked                                                                                                                        |
+| ------------------ | ---------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------- |
+| `POST /api/search` | Real merged #14 handler, rate limiter and Postgres `SearchCache` | Provider HTTP (fixture preload); [log](22/browser/real-route-provider-calls.log): **1** provider call, all later loads cached |
+| Sign-in            | Real Auth.js magic-link flow, `Session` rows in Postgres         | Mail delivery (preload prints the link)                                                                                       |
+| `POST /api/flags`  | Real route and Postgres writes                                   | First submit in each failure check: one `page.route` 500                                                                      |
+
+Listings had real-route ids (`google-shopping:1001`…`1006`).
+
+| Flow                                                                                       | 1440×900                                                                                                 | 390×844                                                                                                                                   |
+| ------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| Guest → "Not what you searched for?" → sign-in dialog in place; callback carries `report=` | Pass: title "Sign in to report this listing", focus on Close, callback `…&report=google-shopping%3A1001` | Pass after a real **sign-out** (header "Sign out"): dialog 358 px wide, no horizontal overflow, callback `…report=google-shopping%3A1002` |
+| Magic link → back on Results → report dialog reopens for that card                         | Pass: URL cleaned, focus on first radio, Submit disabled                                                 | Pass: dialog opened on the `google-shopping:1002` card (AuraSound Q45 Renewed)                                                            |
+| Failed submit → alert, reason and note kept → retry                                        | Pass: alert "We couldn't send your report. Please try again."; retry 201; confirmation focused           | Pass; retry 201                                                                                                                           |
+| Signed-in report → confirmation                                                            | (covered by the retry)                                                                                   | Pass on `google-shopping:1003` (Vellum H7): trigger 44 px, radio card 44.5 px, 201, no overflow                                           |
+| #19 compare toggle on the same card                                                        | Present                                                                                                  | —                                                                                                                                         |
+
+Second sign-in after sign-out: works. #38 (merged in PR #39) fixed the stale-cookie failure seen in §5a, and only 1 `Session` row remained after the sign-out.
+
+**Saved rows**
+
+3 `MatchFlag` rows for `shopper22@example.test`:
+
+| Listing                | Reason              | Note |
+| ---------------------- | ------------------- | ---- |
+| `google-shopping:1001` | WRONG_COLOR_OR_SIZE | yes  |
+| `google-shopping:1003` | DIFFERENT_PRODUCT   | none |
+| `google-shopping:1002` | WRONG_PRICE         | yes  |
+
+All three have `query` "wireless headphones", attributes `{"budget": 200}`, status OPEN, and `queryHash` `cb824d4a…703b9`. That equals `searchHash(["wireless headphones"])`. The cache row is `85fbfc0d…5e73`, which is `queryHash(["wireless headphones"], ["google-shopping"])`. Different by design, as described above.
+
+**Screenshots** (`docs/evidence/22/`):
+
+- `real-route-guest-sign-in-1440.png`
+- `real-route-report-reopened-1440.png`
+- `real-route-failed-write-1440.png`
+- `real-route-retry-confirmation-1440.png`
+- `real-route-report-dialog-390.png`
+- `real-route-confirmation-390.png`
+- `real-route-guest-sign-in-390.png`
+- `real-route-report-reopened-390.png`
+- `real-route-failed-write-390.png`
+
+Console: only the two intentional 500s.
+
+### Still pending
+
+- **#16:** full extracted search attributes and the generated `queries`. PR stays Draft with "Refs #22".
+- **#24:** must apply overrides with `searchHash(queries)`.
+- **Deferred from review:** duplicate-report race (needs a partial unique index) and a per-user report rate limit.

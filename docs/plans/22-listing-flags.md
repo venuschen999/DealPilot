@@ -14,14 +14,14 @@ Issue: https://github.com/venuschen999/DealPilot/issues/22 · Story US-2 AC4, US
 
 ## What the Results page actually has
 
-| MatchFlag field | Source in #22 | Depends on |
-| --- | --- | --- |
-| `userId` | Server session (`requireUserForApi()`), never the request | — |
-| `listingUrl`, `listing` | The card's `Listing`, re-validated with `listingSchema` | Real listings need #14 |
-| `query` | `q` from `/results?q=` | #16 for the generated query |
-| `queryHash` | Computed **server-side** from the normalized query (`src/lib/search/query-hash.ts`, sha256) | #14 must reuse this helper for SearchCache so admin overrides (#24) line up |
-| `attributes` | `{ budget }` from the URL when set, else `{}` | #16 for extracted attributes |
-| `reason`, `note` | Report dialog | — |
+| MatchFlag field         | Source in #22                                                                                                                                        | Depends on                                                                                                        |
+| ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `userId`                | Server session (`requireUserForApi()`), never the request                                                                                            | —                                                                                                                 |
+| `listingUrl`, `listing` | The card's `Listing`, re-validated with `listingSchema`                                                                                              | Real listings need #14                                                                                            |
+| `query`                 | `q` from `/results?q=`                                                                                                                               | #16 for the generated query                                                                                       |
+| `queryHash`             | Computed **server-side** as `searchHash(queries)` (`src/lib/search/query-hash.ts`): same canonical query list as #14's cache key, without source ids | #24 applies overrides with `searchHash` of `/api/search`'s `queries` (updated after #14 merged; see evidence §10) |
+| `attributes`            | `{ budget }` from the URL when set, else `{}`                                                                                                        | #16 for extracted attributes                                                                                      |
+| `reason`, `note`        | Report dialog                                                                                                                                        | —                                                                                                                 |
 
 Verified with fixtures until #14/#16 land; recorded as pending integration in the evidence file.
 
