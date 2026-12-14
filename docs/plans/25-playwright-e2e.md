@@ -137,3 +137,34 @@ The signed-in spec sets `trace: "off"`, so no cookies, callback URL or network l
 ### CI
 
 The `e2e` job gets the same throwaway `postgres:16` service as the `test` job and runs `prisma migrate deploy` before the build. It keeps `contents: read`, `pull_request` only, and no secrets.
+
+## Addendum (2026-12-14): wrong-match report flow after #22 (PR #36) merged
+
+**Request:** from a Results card, open the report dialog, pick a reason, add a note, and submit it through the real `POST /api/flags`. The confirmation must appear. The stored row must be checked.
+
+**Reused:**
+- `signInWithMagicLink`, `testDatabaseUrl` and `deleteTestUser` from `e2e/support/test-auth.ts`.
+- The recorded `/api/search` fixture.
+- The rule that the test database must be local and named `*_test`.
+
+The search mock now also lets `POST /api/flags` through to the server, and counts those calls.
+
+**Test** (`e2e/report-match.spec.ts`, run at 1440 and 390 px):
+1. Sign in as a new random user, then open `/results?q=wireless+headphones&budget=200`.
+2. On the "Vellum H7 Noise Cancelling Headphones" card (Target), click "Not what you searched for?".
+3. The "Report a wrong match" dialog opens, and axe runs with it open.
+4. Choose "Wrong color or size", type a note, and submit.
+5. Expect `POST /api/flags` to return 201, the dialog to close, and "Thanks, we'll review this listing" to appear on that card.
+6. Check the `MatchFlag` row, filtered by this test's user id:
+   - exactly one row;
+   - `userId` equals the signed-in user;
+   - `listingUrl` and the `listing` snapshot equal `listingSchema.parse(fixture listing)`;
+   - `reason` is `WRONG_COLOR_OR_SIZE`, with the note;
+   - `query` is `wireless headphones`;
+   - `queryHash` is `searchHash(searchQueriesFor("wireless headphones"))`, computed with the app's own functions;
+   - `attributes` is `{ budget: 200 }`;
+   - `status` is `OPEN`.
+
+**Isolation:** setup and cleanup touch only this test's own user, found by its unique email. Deleting the user cascades its sessions and `MatchFlag` rows. Nothing is deleted by pattern.
+
+**Artifacts:** trace is off, as in the saved-weights spec.
