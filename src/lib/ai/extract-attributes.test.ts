@@ -13,14 +13,16 @@ type Reply = { body: unknown; status?: number };
 // calls, but request building and structured-output parsing are exercised.
 function replay(...replies: Reply[]) {
   const queue = [...replies];
-  const fetch = vi.fn(async (_url: unknown, _init?: RequestInit) => {
-    const next = queue.shift();
-    if (!next) throw new Error("unexpected extra API call");
-    return new Response(JSON.stringify(next.body), {
-      status: next.status ?? 200,
-      headers: { "content-type": "application/json" },
-    });
-  });
+  const fetch = vi.fn<(url: unknown, init?: RequestInit) => Promise<Response>>(
+    async () => {
+      const next = queue.shift();
+      if (!next) throw new Error("unexpected extra API call");
+      return new Response(JSON.stringify(next.body), {
+        status: next.status ?? 200,
+        headers: { "content-type": "application/json" },
+      });
+    },
+  );
   const client = new Anthropic({
     apiKey: "test-key-not-real",
     maxRetries: 0,

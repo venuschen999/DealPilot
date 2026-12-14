@@ -17,6 +17,9 @@ export type ShopperInput = {
 
 // Matches the `attributes` record /api/flags accepts (#22): flat scalars plus
 // a `features` list.
+// The typed fields only; callers may pass their own image shape alongside.
+export type TypedFields = Omit<ShopperInput, "image"> & { image?: unknown };
+
 export type Attributes = {
   category?: string;
   brand?: string;
@@ -83,7 +86,7 @@ export function parseModelOutput(value: unknown): ModelOutput | null {
 
 export function mergeAttributes(
   model: ModelOutput,
-  input: ShopperInput,
+  input: TypedFields,
 ): Extraction {
   const { features, queries, ...extracted } = model;
   const attributes: Attributes = { features };
@@ -98,7 +101,7 @@ export function mergeAttributes(
   };
 }
 
-export function fallbackExtraction(input: ShopperInput): Extraction | null {
+export function fallbackExtraction(input: TypedFields): Extraction | null {
   if (!input.product) return null;
   return {
     attributes: {
@@ -110,7 +113,7 @@ export function fallbackExtraction(input: ShopperInput): Extraction | null {
   };
 }
 
-function typedDetails({ brand, size, color, budget }: ShopperInput) {
+function typedDetails({ brand, size, color, budget }: TypedFields) {
   const details: Partial<Attributes> = {};
   if (brand) details.brand = brand;
   if (color) details.color = color;
