@@ -1,8 +1,8 @@
 "use client";
 
-import Image from "next/image";
-import { type ReactNode, useId, useState } from "react";
-import { ExternalIcon, ImageIcon, StarIcon } from "@/components/icons";
+import { type ReactNode, useId } from "react";
+import { ExternalIcon, StarIcon } from "@/components/icons";
+import { ListingImage } from "@/components/ListingImage";
 import type { RankedListing, ScoredListing } from "@/lib/ranking/rank";
 import {
   formatPrice,
@@ -103,30 +103,6 @@ function WhyThisRank({ text }: { text: string }) {
     <div className="mt-3 rounded-control border border-primary-tint-border bg-primary-tint px-3 py-2.5 text-sm">
       <p className="font-semibold text-primary">Why this rank</p>
       <p className="mt-0.5 text-ink-2">{text}</p>
-    </div>
-  );
-}
-
-function ListingImage({ src, alt }: { src: string | null; alt: string }) {
-  // Provider image hosts are arbitrary, so a broken image falls back to the
-  // DESIGN §3 placeholder instead of a broken-image icon.
-  const [failed, setFailed] = useState(false);
-  return (
-    <div className="flex size-24 items-center justify-center overflow-hidden rounded-control bg-row-divider text-ink-3">
-      {src && !failed ? (
-        <Image
-          src={src}
-          alt={alt}
-          width={96}
-          height={96}
-          unoptimized
-          referrerPolicy="no-referrer"
-          onError={() => setFailed(true)}
-          className="size-24 object-contain"
-        />
-      ) : (
-        <ImageIcon />
-      )}
     </div>
   );
 }

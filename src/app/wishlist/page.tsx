@@ -1,23 +1,53 @@
+import type { Metadata } from "next";
 import { Suspense } from "react";
 import { requireUser } from "@/lib/auth/guards";
+import { prisma } from "@/lib/db/prisma";
+import { listRecentSearches } from "@/lib/db/search-history";
+import { loadDefaultWeights } from "@/lib/db/user-weights";
+import { listItems } from "@/lib/db/wishlist";
+import { DEFAULT_WEIGHTS } from "@/lib/ranking/score";
+import { parseSort } from "@/lib/wishlist/rows";
+import { WishlistView } from "./WishlistView";
 
-// Placeholder until the wishlist (US-7); here to prove the sign-in guard.
-export default function WishlistPage() {
+export const metadata: Metadata = { title: "Wishlist · DealPilot" };
+
+// The session and searchParams are request-time data, so they are read inside
+// Suspense and the shell still prerenders (cacheComponents).
+export default function WishlistPage({ searchParams }: PageProps<"/wishlist">) {
   return (
-    <main className="mx-auto w-full max-w-[1200px] px-6 py-10">
-      <h1 className="font-display text-[34px] font-bold">Wishlist</h1>
-      <Suspense fallback={<p className="mt-2 text-muted">Loading…</p>}>
-        <WishlistContent />
-      </Suspense>
-    </main>
+    <Suspense
+      fallback={
+        <main className="mx-auto w-full max-w-[1240px] px-6 py-10">
+          <h1 className="font-display text-4xl font-bold">Wishlist</h1>
+          <p role="status" className="mt-1 text-muted">
+            Loading…
+          </p>
+        </main>
+      }
+    >
+      <WishlistContent searchParams={searchParams} />
+    </Suspense>
   );
 }
 
-async function WishlistContent() {
+// US-7 AC3: the user id comes only from the session, and every query below
+// is scoped to it.
+async function WishlistContent({
+  searchParams,
+}: Pick<PageProps<"/wishlist">, "searchParams">) {
   const user = await requireUser("/wishlist");
+  const [params, items, history, weights] = await Promise.all([
+    searchParams,
+    listItems(prisma, user.id),
+    listRecentSearches(prisma, user.id),
+    loadDefaultWeights(prisma, user.id),
+  ]);
   return (
-    <p className="mt-2 text-muted">
-      Signed in as {user.email}. Saved products will appear here.
-    </p>
+    <WishlistView
+      items={items}
+      initialSort={parseSort(params.sort)}
+      lastQuery={history[0]?.query ?? null}
+      weights={weights ?? DEFAULT_WEIGHTS}
+    />
   );
 }
