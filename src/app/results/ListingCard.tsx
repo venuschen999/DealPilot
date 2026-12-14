@@ -16,15 +16,18 @@ import {
 // Presentational only: rank, badge, score and factors come from rankListings.
 // The compare toggle (#19) arrives through `actions`; wishlist (#20) joins
 // that row in its own issue. `report` is the #22 wrong-match action, under the
-// listing details (DESIGN §4.2).
+// listing details (DESIGN §4.2). `why` is the #18 "Why this rank" sentence,
+// shown above the report link.
 export function ListingCard({
   listing: l,
   actions,
   report,
+  why,
 }: {
   listing: RankedListing;
   actions?: ReactNode;
   report?: ReactNode;
+  why?: string;
 }) {
   const titleId = useId();
   const platform = platformLabel(l.platform, l.storeName);
@@ -63,6 +66,7 @@ export function ListingCard({
             A missing rating or review count scores 0 in the ranking.
           </p>
         )}
+        {why && <WhyThisRank text={why} />}
         {report}
       </div>
 
@@ -89,6 +93,17 @@ export function ListingCard({
         </div>
       </div>
     </article>
+  );
+}
+
+// No aria-live on purpose: ten cards rewording at once after the weights
+// settle would flood a screen reader; the text is read with the card instead.
+function WhyThisRank({ text }: { text: string }) {
+  return (
+    <div className="mt-3 rounded-control border border-primary-tint-border bg-primary-tint px-3 py-2.5 text-sm">
+      <p className="font-semibold text-primary">Why this rank</p>
+      <p className="mt-0.5 text-ink-2">{text}</p>
+    </div>
   );
 }
 
