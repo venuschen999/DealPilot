@@ -21,6 +21,7 @@ vi.mock(
 // The cards' report action (#22) imports the sign-in server actions (Auth.js).
 vi.mock("@/app/sign-in/actions", () => ({
   emailSignIn: vi.fn(),
+  sendSignInLink: vi.fn(),
   googleSignIn: vi.fn(),
 }));
 

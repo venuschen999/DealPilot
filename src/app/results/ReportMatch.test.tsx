@@ -26,6 +26,7 @@ import { ReportMatch } from "./ReportMatch";
 // needs them as form actions.
 vi.mock("@/app/sign-in/actions", () => ({
   emailSignIn: vi.fn(),
+  sendSignInLink: vi.fn(),
   googleSignIn: vi.fn(),
 }));
 
