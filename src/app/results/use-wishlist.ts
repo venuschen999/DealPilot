@@ -29,16 +29,18 @@ const without = (map: Record<string, string>, key: string) =>
   Object.fromEntries(Object.entries(map).filter(([k]) => k !== key));
 
 // Content, not identity: the same saved map can arrive as a new object.
-const urlsKey = (map: Record<string, string>) =>
-  JSON.stringify(Object.keys(map).sort());
-const urlsOf = (key: string): string[] => JSON.parse(key) as string[];
+// Ids count too: a listing deleted and saved again elsewhere has a new id,
+// and removing it by the old one would miss it (#68 review).
+const mapKey = (map: Record<string, string>) =>
+  JSON.stringify(Object.entries(map).sort(([a], [b]) => (a < b ? -1 : 1)));
+const urlsOf = (key: string): string[] =>
+  (JSON.parse(key) as [string, string][]).map(([url]) => url);
 
-// A new saved map from the server comes with a new header count, which
-// already includes it (WishlistNavLink's useLiveCount resets). The hearts
-// and the counted set follow it the same way (#68).
+// A new saved map from the server re-seeds the hearts and the counted set,
+// as WishlistNavLink's useLiveCount resets on a new server count (#68).
 function useSyncedSaved(initial: Record<string, string>) {
   const [saved, setSaved] = useState(initial);
-  const key = urlsKey(initial);
+  const key = mapKey(initial);
   const [seededFrom, setSeededFrom] = useState(key);
   if (seededFrom !== key) {
     setSeededFrom(key);
