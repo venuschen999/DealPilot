@@ -21,12 +21,25 @@ const REMOVED = [
 export function DeleteAccount({
   email,
   action,
+  leave = () => window.location.replace("/account-deleted"),
 }: {
   email: string;
   action: () => void | Promise<void>;
+  // replace(), so Back can't return to the deleted account's page.
+  leave?: () => void;
 }) {
   const [open, setOpen] = useState(false);
+  const [failed, setFailed] = useState(false);
   const titleId = useId();
+  const submit = async () => {
+    setFailed(false);
+    try {
+      await action();
+    } catch {
+      return setFailed(true);
+    }
+    leave();
+  };
   return (
     <>
       <button
@@ -57,7 +70,7 @@ export function DeleteAccount({
             This can&apos;t be undone.
           </p>
           <form
-            action={action}
+            action={submit}
             className="mt-6 flex flex-wrap justify-end gap-3"
           >
             <button
@@ -69,6 +82,11 @@ export function DeleteAccount({
             </button>
             <ConfirmButton />
           </form>
+          {failed && (
+            <p role="alert" className="mt-3 text-sm font-medium text-deal">
+              Couldn&apos;t delete your account. Try again.
+            </p>
+          )}
         </ModalDialog>
       )}
     </>
