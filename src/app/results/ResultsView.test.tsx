@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -913,6 +914,21 @@ describe("ResultsView — wishlist hearts (#20)", () => {
     stop();
     // A route refresh would re-render the page and re-run the search (#20 review).
     expect(routerRefresh).not.toHaveBeenCalled();
+  });
+
+  it("#57: saving a listing that was already saved (200) does not add to the header count", async () => {
+    const changes: number[] = [];
+    const stop = onWishlistChange((delta) => changes.push(delta));
+    const user = userEvent.setup();
+    renderSignedIn({ "/api/wishlist": { body: { id: "w0" }, status: 200 } });
+    await screen.findByRole("list", { name: "Ranked listings" });
+    await user.click(heart(AURA));
+    await waitFor(() =>
+      expect(heart(AURA).getAttribute("aria-pressed")).toBe("true"),
+    );
+    await act(async () => {});
+    stop();
+    expect(changes).toEqual([]);
   });
 
   it("#20: a failed save does not change the header count", async () => {

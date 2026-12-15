@@ -19,6 +19,7 @@ describe("saveToWishlist", () => {
     expect(await saveToWishlist(listing, 61, { fetchImpl })).toEqual({
       ok: true,
       id: "w1",
+      created: true,
     });
     const [url, init] = fetchImpl.mock.calls[0];
     expect(url).toBe("/api/wishlist");
@@ -26,12 +27,12 @@ describe("saveToWishlist", () => {
     expect(JSON.parse(String(init?.body))).toEqual({ listing, dealScore: 61 });
   });
 
-  it("#20: an already-saved listing (200) is a success too", async () => {
+  it("#20, #57: an already-saved listing (200) is a success, but not a new item", async () => {
     expect(
       await saveToWishlist(listing, 61, {
         fetchImpl: respond(200, { id: "w0" }),
       }),
-    ).toEqual({ ok: true, id: "w0" });
+    ).toEqual({ ok: true, id: "w0", created: false });
   });
 
   it("US-8: a 401 says the shopper must sign in again", async () => {
