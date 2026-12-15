@@ -7,6 +7,7 @@ export type UsageDay = {
   source: string;
   calls: number;
   estCostUsd: number;
+  timeouts: number; // searches in which this source timed out (#53)
 };
 
 export function usageDay(now: Date): Date {

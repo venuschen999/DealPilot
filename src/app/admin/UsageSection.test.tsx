@@ -6,12 +6,19 @@ import { UsageSection } from "./UsageSection";
 afterEach(cleanup);
 
 const usage = [
-  { date: "2026-12-14", source: "google-shopping", calls: 4, estCostUsd: 0.06 },
+  {
+    date: "2026-12-14",
+    source: "google-shopping",
+    calls: 4,
+    estCostUsd: 0.06,
+    timeouts: 0,
+  },
   {
     date: "2026-12-13",
     source: "google-shopping",
     calls: 1200,
     estCostUsd: 18,
+    timeouts: 0,
   },
 ];
 

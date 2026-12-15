@@ -15,8 +15,20 @@ describe("usage days", () => {
   it("US-9 AC3: totals calls and cost without rounding (display rounds)", () => {
     expect(
       usageTotals([
-        { date: "2026-12-15", source: "a", calls: 3, estCostUsd: 0.045 },
-        { date: "2026-12-14", source: "a", calls: 2, estCostUsd: 0.03 },
+        {
+          date: "2026-12-15",
+          source: "a",
+          calls: 3,
+          estCostUsd: 0.045,
+          timeouts: 0,
+        },
+        {
+          date: "2026-12-14",
+          source: "a",
+          calls: 2,
+          estCostUsd: 0.03,
+          timeouts: 0,
+        },
       ]),
     ).toEqual({ calls: 5, estCostUsd: 0.045 + 0.03 });
   });
