@@ -72,4 +72,13 @@ describe.skipIf(!isTestDb)("Prisma search stores (test database)", () => {
     expect((await limiter.hit(key, next)).allowed).toBe(true);
     expect(await db.rateLimit.count({ where: { key } })).toBe(1);
   });
+
+  it("#56: honours a custom max per window", async () => {
+    const limiter = createPrismaRateLimiter(db, 5);
+    const key = `${RUN}-link`;
+    for (let i = 0; i < 5; i++) {
+      expect((await limiter.hit(key, T0)).allowed).toBe(true);
+    }
+    expect((await limiter.hit(key, T0)).allowed).toBe(false);
+  });
 });
