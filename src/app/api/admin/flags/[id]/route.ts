@@ -1,4 +1,4 @@
-import { compareAttributes, mismatchSummary } from "@/lib/admin/flag-review";
+import { reviewComparison } from "@/lib/admin/flag-review";
 import { requireAdminForApi } from "@/lib/auth/guards";
 import {
   getFlagReview,
@@ -21,13 +21,7 @@ export async function GET(_request: Request, ctx: Ctx) {
   const id = flagIdSchema.safeParse((await ctx.params).id);
   const flag = id.success ? await getFlagReview(prisma, id.data) : null;
   if (!flag) return error(404, "Not found");
-  const rows = flag.listing
-    ? compareAttributes(flag.attributes, flag.listing)
-    : [];
-  return Response.json({
-    flag,
-    comparison: { rows, summary: mismatchSummary(rows) },
-  });
+  return Response.json({ flag, comparison: reviewComparison(flag) });
 }
 
 // PATCH /api/admin/flags/:id (US-9 AC3): resolve the flag's group (writing a
@@ -56,6 +50,12 @@ export async function PATCH(request: Request, ctx: Ctx) {
     admin: admin.user.email ?? admin.user.id,
   });
   if (result === "not-found") return error(404, "Not found");
+  if (result === "conflict") {
+    return error(
+      409,
+      "Another decision already applies to this listing in this search. Reopen that flag first.",
+    );
+  }
   if (result === "already-resolved") {
     return error(409, "This flag is already resolved; reopen it first");
   }

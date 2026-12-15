@@ -152,16 +152,45 @@ async function writeOverride(tx: Tx, flag: MatchFlag, d: Decision) {
   });
 }
 
+type ResolveResult = "resolved" | "already-resolved" | "not-found" | "conflict";
+
+// Search-scoped decisions share one override row per (listing, search). A
+// later report's group must not silently replace another group's action.
+async function conflictingDecision(
+  tx: Tx,
+  flag: MatchFlag,
+  action: Resolution,
+) {
+  if (action !== "RELABEL_SIMILAR" && action !== "REMOVE_FROM_SEARCH")
+    return false;
+  const other = await tx.matchFlag.findFirst({
+    where: {
+      listingUrl: flag.listingUrl,
+      queryHash: flag.queryHash,
+      status: "RESOLVED",
+      resolution: {
+        in: ["RELABEL_SIMILAR", "REMOVE_FROM_SEARCH"],
+        not: action,
+      },
+    },
+    select: { id: true },
+  });
+  return other !== null;
+}
+
 export async function resolveFlagGroup(
   db: PrismaClient,
   id: string,
   decision: Decision,
-): Promise<"resolved" | "already-resolved" | "not-found"> {
+): Promise<ResolveResult> {
   return db.$transaction(async (tx) => {
     const flag = await tx.matchFlag.findUnique({ where: { id } });
     if (!flag) return "not-found";
     if (flag.status === "RESOLVED") return "already-resolved";
-    await tx.matchFlag.updateMany({
+    if (await conflictingDecision(tx, flag, decision.action)) return "conflict";
+    // The status filter re-checks under the row lock: a concurrent decision
+    // that committed first leaves nothing to update here.
+    const { count } = await tx.matchFlag.updateMany({
       where: groupWhere(flag),
       data: {
         status: "RESOLVED",
@@ -171,8 +200,40 @@ export async function resolveFlagGroup(
         resolvedAt: new Date(),
       },
     });
+    if (count === 0) return "already-resolved";
     await writeOverride(tx, flag, decision);
     return "resolved";
+  });
+}
+
+// The override a resolution relies on: global for a block, else this search.
+function overrideScope(flag: MatchFlag, resolution: Resolution) {
+  const global = resolution === "BLOCK_EVERYWHERE";
+  return {
+    listingUrl: flag.listingUrl,
+    ...(global ? {} : { queryHash: flag.queryHash }),
+    resolution,
+  };
+}
+
+// Removed only when no other resolved group still relies on it.
+async function releaseOverride(
+  tx: Tx,
+  flag: MatchFlag,
+  resolution: Resolution,
+) {
+  if (resolution === "DISMISSED") return;
+  const stillNeeded = await tx.matchFlag.findFirst({
+    where: { ...overrideScope(flag, resolution), status: "RESOLVED" },
+    select: { id: true },
+  });
+  if (stillNeeded) return;
+  await tx.listingOverride.deleteMany({
+    where: {
+      listingUrl: flag.listingUrl,
+      queryHash: resolution === "BLOCK_EVERYWHERE" ? null : flag.queryHash,
+      action: resolution,
+    },
   });
 }
 
@@ -184,17 +245,7 @@ export async function reopenFlagGroup(
     const flag = await tx.matchFlag.findUnique({ where: { id } });
     if (!flag) return "not-found";
     if (flag.status !== "RESOLVED") return "not-resolved";
-    if (flag.resolution && flag.resolution !== "DISMISSED") {
-      await tx.listingOverride.deleteMany({
-        where: {
-          listingUrl: flag.listingUrl,
-          queryHash:
-            flag.resolution === "BLOCK_EVERYWHERE" ? null : flag.queryHash,
-          action: flag.resolution,
-        },
-      });
-    }
-    await tx.matchFlag.updateMany({
+    const { count } = await tx.matchFlag.updateMany({
       where: groupWhere(flag),
       data: {
         status: "OPEN",
@@ -204,6 +255,8 @@ export async function reopenFlagGroup(
         resolvedAt: null,
       },
     });
+    if (count === 0) return "not-resolved";
+    if (flag.resolution) await releaseOverride(tx, flag, flag.resolution);
     return "reopened";
   });
 }

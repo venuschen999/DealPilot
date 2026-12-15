@@ -3,7 +3,7 @@
 import type { FlagStatus, Resolution } from "@prisma/client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { type FormEvent, useState } from "react";
+import { type FormEvent, useEffect, useRef, useState } from "react";
 import { DECISIONS, decisionLabel } from "@/lib/admin/labels";
 
 const NOTE_MAX = 500; // ADMIN_NOTE_MAX_LENGTH in the PATCH route
@@ -29,12 +29,18 @@ async function sendDecision(id: string, body: object): Promise<number> {
   return res.status;
 }
 
-const failure = (status: number | null) =>
+const saveFailure = (status: number | null) =>
   status === 409
     ? "Someone already decided this flag. Reload to see the decision."
     : "Couldn't save the decision. Try again.";
 
+const reopenFailure = (status: number | null) =>
+  status === 409
+    ? "Someone already changed this flag. Reload to see it."
+    : "Couldn't reopen the flag. Try again.";
+
 // The page's pill and summary are server-rendered: refresh after a change.
+// Focus follows the change (the focused button unmounts), but not on load.
 export function DecisionPanel(props: Props) {
   const router = useRouter();
   const [decided, setDecided] = useState<Decided | null>(
@@ -42,60 +48,101 @@ export function DecisionPanel(props: Props) {
       ? { resolution: props.resolution, adminNote: props.adminNote }
       : null,
   );
+  const [changed, setChanged] = useState(false);
 
-  async function reopen() {
-    if ((await sendDecision(props.id, { action: "REOPEN" })) !== 200) return;
-    setDecided(null);
-    router.refresh();
-  }
-
-  function saved(next: Decided) {
+  function update(next: Decided | null) {
     setDecided(next);
+    setChanged(true);
     router.refresh();
   }
 
   return decided ? (
-    <DecisionBanner decided={decided} onReopen={reopen} />
+    <DecisionBanner
+      id={props.id}
+      decided={decided}
+      focus={changed}
+      onReopened={() => update(null)}
+    />
   ) : (
-    <DecisionForm id={props.id} onSaved={saved} />
+    <DecisionForm id={props.id} focus={changed} onSaved={update} />
   );
 }
 
-function DecisionBanner({
-  decided,
-  onReopen,
-}: {
+// Moves focus to the element once, after a change (never on first load).
+function useFocusOnMount<T extends HTMLElement>(focus: boolean) {
+  const ref = useRef<T>(null);
+  useEffect(() => {
+    if (focus) ref.current?.focus();
+  }, [focus]);
+  return ref;
+}
+
+type BannerProps = {
+  id: string;
   decided: Decided;
-  onReopen: () => void;
-}) {
+  focus: boolean;
+  onReopened: () => void;
+};
+
+function DecisionBanner({ id, decided, focus, onReopened }: BannerProps) {
+  const ref = useFocusOnMount<HTMLDivElement>(focus);
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function reopen() {
+    if (pending) return;
+    setPending(true);
+    setError(null);
+    const status = await sendDecision(id, { action: "REOPEN" }).catch(
+      () => null,
+    );
+    setPending(false);
+    if (status === 200) onReopened();
+    else setError(reopenFailure(status));
+  }
+
   return (
-    <div
-      role="status"
-      className="flex flex-wrap items-start justify-between gap-4 rounded-control border border-match bg-match-soft p-4 text-match"
-    >
-      <div>
-        <p className="font-semibold">{`Decision saved: ${decisionLabel(decided.resolution)}.`}</p>
-        <p className="mt-1">
-          It applies immediately, including cached results.
-        </p>
-        {decided.adminNote && (
-          <p className="mt-1 text-ink-3">{`Admin note: ${decided.adminNote}`}</p>
-        )}
+    <div>
+      <div
+        ref={ref}
+        role="status"
+        tabIndex={-1}
+        className="flex flex-wrap items-start justify-between gap-4 rounded-control border border-match bg-match-soft p-4 text-match focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
+      >
+        <DecisionSummary decided={decided} />
+        <button
+          type="button"
+          onClick={reopen}
+          aria-disabled={pending || undefined}
+          className={`${SECONDARY} aria-disabled:cursor-wait aria-disabled:opacity-60`}
+        >
+          Reopen
+        </button>
       </div>
-      <button type="button" onClick={onReopen} className={SECONDARY}>
-        Reopen
-      </button>
+      {error && (
+        <p role="alert" className="mt-3 text-[15px] text-deal">
+          {error}
+        </p>
+      )}
     </div>
   );
 }
 
-function DecisionForm({
-  id,
-  onSaved,
-}: {
-  id: string;
-  onSaved: (d: Decided) => void;
-}) {
+function DecisionSummary({ decided }: { decided: Decided }) {
+  return (
+    <div>
+      <p className="font-semibold">{`Decision saved: ${decisionLabel(decided.resolution)}.`}</p>
+      <p className="mt-1">It applies immediately, including cached results.</p>
+      {decided.adminNote && (
+        <p className="mt-1 text-ink-3">{`Admin note: ${decided.adminNote}`}</p>
+      )}
+    </div>
+  );
+}
+
+type FormProps = { id: string; focus: boolean; onSaved: (d: Decided) => void };
+
+function DecisionForm({ id, focus, onSaved }: FormProps) {
   const [choice, setChoice] = useState<Resolution | null>(null);
   const [note, setNote] = useState("");
   const [saving, setSaving] = useState(false);
@@ -113,29 +160,13 @@ function DecisionForm({
     setSaving(false);
     if (status === 200)
       onSaved({ resolution: choice, adminNote: note.trim() || null });
-    else setError(failure(status));
+    else setError(saveFailure(status));
   }
 
   return (
     <form onSubmit={submit}>
-      <DecisionChoices choice={choice} onChoose={setChoice} />
-      <label
-        htmlFor="admin-note"
-        className="mt-5 block text-[15px] font-semibold text-ink-3"
-      >
-        Admin note{" "}
-        <span className="font-normal text-muted">
-          — optional, internal only
-        </span>
-      </label>
-      <textarea
-        id="admin-note"
-        value={note}
-        maxLength={NOTE_MAX}
-        onChange={(e) => setNote(e.target.value)}
-        rows={3}
-        className="mt-2 w-full rounded-control border border-border-strong bg-surface p-3 text-[15px]"
-      />
+      <DecisionChoices choice={choice} focus={focus} onChoose={setChoice} />
+      <NoteField note={note} onChange={setNote} />
       {error && (
         <p role="alert" className="mt-3 text-[15px] text-deal">
           {error}
@@ -153,12 +184,44 @@ function DecisionForm({
   );
 }
 
+function NoteField({
+  note,
+  onChange,
+}: {
+  note: string;
+  onChange: (n: string) => void;
+}) {
+  return (
+    <>
+      <label
+        htmlFor="admin-note"
+        className="mt-5 block text-[15px] font-semibold text-ink-3"
+      >
+        Admin note{" "}
+        <span className="font-normal text-muted">
+          — optional, internal only
+        </span>
+      </label>
+      <textarea
+        id="admin-note"
+        value={note}
+        maxLength={NOTE_MAX}
+        onChange={(e) => onChange(e.target.value)}
+        rows={3}
+        className="mt-2 w-full rounded-control border border-border-strong bg-surface p-3 text-[15px]"
+      />
+    </>
+  );
+}
+
 type ChoicesProps = {
   choice: Resolution | null;
+  focus: boolean;
   onChoose: (r: Resolution) => void;
 };
 
-function DecisionChoices({ choice, onChoose }: ChoicesProps) {
+function DecisionChoices({ choice, focus, onChoose }: ChoicesProps) {
+  const first = useFocusOnMount<HTMLInputElement>(focus);
   return (
     <div
       role="radiogroup"
@@ -168,12 +231,13 @@ function DecisionChoices({ choice, onChoose }: ChoicesProps) {
       <p id="decision-legend" className="text-[15px] font-semibold text-ink-3">
         How should this listing be handled?
       </p>
-      {DECISIONS.map((d) => (
+      {DECISIONS.map((d, i) => (
         <label
           key={d.value}
           className={`flex min-h-11 cursor-pointer items-start gap-3 rounded-control border p-4 ${choice === d.value ? "border-primary bg-primary-tint" : "border-border bg-surface"}`}
         >
           <input
+            ref={i === 0 ? first : undefined}
             type="radio"
             name="decision"
             value={d.value}

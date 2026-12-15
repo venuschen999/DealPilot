@@ -1,5 +1,5 @@
 import Link from "next/link";
-import type { AttributeRow } from "@/lib/admin/flag-review";
+import type { AttributeRow, ReviewComparison } from "@/lib/admin/flag-review";
 import { formatShortDate, REASON_LABELS } from "@/lib/admin/labels";
 import type { FlagReview } from "@/lib/db/flag-review";
 import { formatPrice, platformLabel } from "@/lib/format/listing-text";
@@ -14,12 +14,32 @@ import {
 } from "../../styles";
 import { DecisionPanel } from "./DecisionPanel";
 
-type Comparison = { rows: AttributeRow[]; summary: string };
-type Props = { review: FlagReview; comparison: Comparison };
+type Props = { review: FlagReview; comparison: ReviewComparison };
 
 const KICKER = "text-[13px] font-semibold tracking-wide text-muted uppercase";
 
 export function FlagReviewView({ review, comparison }: Props) {
+  return (
+    <>
+      <ReviewHeader review={review} />
+      <Reports reports={review.reports} />
+      <ComparisonSection review={review} comparison={comparison} />
+      <section aria-labelledby="decision-title" className={`${CARD} mt-6 p-6`}>
+        <h2 id="decision-title" className={`${SECTION_TITLE} mb-4`}>
+          Decision
+        </h2>
+        <DecisionPanel
+          id={review.id}
+          status={review.status}
+          resolution={review.resolution}
+          adminNote={review.adminNote}
+        />
+      </section>
+    </>
+  );
+}
+
+function ReviewHeader({ review }: { review: FlagReview }) {
   const resolved = review.status === "RESOLVED";
   const first = review.reports[0]?.createdAt;
   const count = review.reports.length;
@@ -40,33 +60,26 @@ export function FlagReviewView({ review, comparison }: Props) {
       <p className="mt-1 text-muted">
         {`${count} ${count === 1 ? "report" : "reports"}${first ? ` · first reported ${formatShortDate(first)}` : ""}`}
       </p>
-      <Reports reports={review.reports} />
-      <section aria-labelledby="compare-title" className={`${CARD} mt-6 p-6`}>
-        <h2 id="compare-title" className={SECTION_TITLE}>
-          Search vs. returned listing
-        </h2>
-        <div className="mt-4 grid gap-4 md:grid-cols-2">
-          <div className="rounded-control border border-border p-4">
-            <p className={KICKER}>What the shopper searched</p>
-            <p className="mt-2 text-[17px] font-semibold text-ink">{`“${review.query}”`}</p>
-          </div>
-          <ListingCard listing={review.listing} />
-        </div>
-        <AttributeTable rows={comparison.rows} />
-        <p className="mt-4 text-[15px] text-ink-3">{comparison.summary}</p>
-      </section>
-      <section aria-labelledby="decision-title" className={`${CARD} mt-6 p-6`}>
-        <h2 id="decision-title" className={`${SECTION_TITLE} mb-4`}>
-          Decision
-        </h2>
-        <DecisionPanel
-          id={review.id}
-          status={review.status}
-          resolution={review.resolution}
-          adminNote={review.adminNote}
-        />
-      </section>
     </>
+  );
+}
+
+function ComparisonSection({ review, comparison }: Props) {
+  return (
+    <section aria-labelledby="compare-title" className={`${CARD} mt-6 p-6`}>
+      <h2 id="compare-title" className={SECTION_TITLE}>
+        Search vs. returned listing
+      </h2>
+      <div className="mt-4 grid gap-4 md:grid-cols-2">
+        <div className="rounded-control border border-border p-4">
+          <p className={KICKER}>What the shopper searched</p>
+          <p className="mt-2 text-[17px] font-semibold text-ink">{`“${review.query}”`}</p>
+        </div>
+        <ListingCard listing={review.listing} />
+      </div>
+      <AttributeTable rows={comparison.rows} />
+      <p className="mt-4 text-[15px] text-ink-3">{comparison.summary}</p>
+    </section>
   );
 }
 

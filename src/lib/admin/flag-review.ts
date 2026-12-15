@@ -25,12 +25,22 @@ const NOT_IN_TITLE = "Not in listing title";
 
 const normalize = (s: string) => s.toLowerCase().replace(/\s+/g, " ").trim();
 
+const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+
+// Whole words only, so size "M" doesn't match "Premium" nor "Red" "Infrared".
+function inTitle(title: string, term: string): boolean {
+  const pattern = new RegExp(
+    `(^|[^a-z0-9])${escapeRegExp(normalize(term))}($|[^a-z0-9])`,
+  );
+  return pattern.test(normalize(title));
+}
+
 function titleRow(
   label: string,
   searched: string,
   title: string,
 ): AttributeRow {
-  const found = normalize(title).includes(normalize(searched));
+  const found = inTitle(title, searched);
   return {
     label,
     searched,
@@ -104,4 +114,21 @@ export function maskEmail(email: string): string {
   const at = email.indexOf("@");
   if (at < 1 || at === email.length - 1) return "•••";
   return `${email[0]}•••${email.slice(at)}`;
+}
+
+export type ReviewComparison = { rows: AttributeRow[]; summary: string };
+
+// Shared by the review page and GET /api/admin/flags/:id.
+export function reviewComparison(review: {
+  attributes: Record<string, unknown>;
+  listing: Listing | null;
+}): ReviewComparison {
+  if (!review.listing) {
+    return {
+      rows: [],
+      summary: "The listing snapshot can't be shown, so nothing was compared.",
+    };
+  }
+  const rows = compareAttributes(review.attributes, review.listing);
+  return { rows, summary: mismatchSummary(rows) };
 }

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
-import { compareAttributes, mismatchSummary } from "@/lib/admin/flag-review";
+import { reviewComparison } from "@/lib/admin/flag-review";
 import { requireAdmin } from "@/lib/auth/guards";
 import { getFlagReview } from "@/lib/db/flag-review";
 import { prisma } from "@/lib/db/prisma";
@@ -42,13 +42,7 @@ async function FlagReviewContent({
     ? await getFlagReview(prisma, parsed.data)
     : null;
   if (!review) notFound();
-  const rows = review.listing
-    ? compareAttributes(review.attributes, review.listing)
-    : [];
   return (
-    <FlagReviewView
-      review={review}
-      comparison={{ rows, summary: mismatchSummary(rows) }}
-    />
+    <FlagReviewView review={review} comparison={reviewComparison(review)} />
   );
 }
