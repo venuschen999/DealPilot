@@ -1,6 +1,8 @@
 // What the Search page (#16) adds to a /results or /compare URL beyond q:
 // the other generated queries (qs, repeated), the shopper's edited
-// attributes (a, JSON) and the chosen platforms (platforms, #43). Values come from the address bar, so they are
+// attributes (a, JSON), the chosen platforms (platforms, #43) and the
+// Product text as typed (t, #22: q is the first generated query, so
+// wrong-match reports would otherwise lose the shopper's own words). Values come from the address bar, so they are
 // untrusted and checked with the same rules as /api/search and /api/flags.
 import { flagRequestSchema, type FlagAttributes } from "@/app/api/flags/schema";
 import { MAX_QUERIES, MAX_QUERY_LENGTH } from "@/app/api/search/schema";
@@ -14,6 +16,9 @@ export type SearchContext = {
   extraQueries: string[];
   attributes: FlagAttributes | null;
   platforms: SelectablePlatform[] | null; // #43; null = every platform
+  // Optional so links without t= (photo-only searches, links built before
+  // #22) parse to exactly the context they always did.
+  typedText?: string;
 };
 
 export const EMPTY_CONTEXT: SearchContext = {
@@ -30,12 +35,24 @@ export function parseSearchContext(params: {
   qs?: RawParam;
   a?: RawParam;
   platforms?: RawParam;
+  t?: RawParam;
 }): SearchContext {
+  const typedText = normalizeTypedText(params.t);
   return {
     extraQueries: parseExtraQueries(params.qs),
     attributes: parseAttributes(params.a),
     platforms: parsePlatformsParam(params.platforms),
+    ...(typedText === null ? {} : { typedText }),
   };
+}
+
+// Same rule as q and the /api/flags query: collapsed, trimmed, 1–200 chars.
+export function normalizeTypedText(raw: RawParam): string | null {
+  const text = (Array.isArray(raw) ? raw[0] : raw) ?? "";
+  const normalized = text.replace(/\s+/g, " ").trim();
+  return normalized === "" || normalized.length > MAX_QUERY_LENGTH
+    ? null
+    : normalized;
 }
 
 function parseExtraQueries(raw: RawParam): string[] {
@@ -65,6 +82,7 @@ export function appendContextParams(
   if (context.attributes) params.set("a", JSON.stringify(context.attributes));
   const platforms = platformsParam(context.platforms);
   if (platforms) params.set("platforms", platforms);
+  if (context.typedText) params.set("t", context.typedText);
 }
 
 // Refine search (#50): back to the Search page with the search it came from.

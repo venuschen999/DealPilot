@@ -360,3 +360,39 @@ How each finding was handled:
 - `npm run test:coverage` on the local `dealpilot_test` `postgres:16`: **592/592**, 98.01% statements.
 - `npm run build`: exit 0.
 - Not browser-rechecked: the change is in the request schema and one prop. Results sends `queries: ["wireless headphones"]`, which hashes to the same id as before.
+
+## 14. Follow-up: store the shopper's typed text (`fix/22-original-query`, 2026-12-15 UTC)
+
+**Problem.** The #25 E2E diagnostic (PR #35 at `2a9ac0f`, CI run 49606995703; log `docs/evidence/25/logs/22-original-text-check.log` on that branch) found that a report started from the homepage stored the first **generated** query as `query`. The text the shopper typed was nowhere in the row. The Results URL had no field for it.
+
+**Fix** (plan: `docs/plans/22-original-query.md`; TDD: [red] `de50b14` → [green] `2b2374c`):
+
+- The Search page adds `t=<Product text>` to the Results URL.
+- `SearchContext.typedText` reads it: normalized like `q`, and ignored when blank or over 200 characters.
+- `appendContextParams` writes it back, so Compare, Back to results, the sign-in return URL and Refine search keep it.
+- Reports send `query = typedText ?? q`. `queries`, and so the search id, are unchanged.
+- Refine search pre-fills Product from `t`.
+- Links without `t` (photo-only searches, old links) behave exactly as before.
+- No schema change and no migration.
+
+**Gates** (local `dealpilot_test` Postgres 16 in Docker):
+
+- lint 0; format:check clean; typecheck 0;
+- `npm test`: 106 files, 1142/1142 passed;
+- `test:coverage`: 1142/1142, 98.36% statements, thresholds met;
+- `npm run build`: exit 0.
+
+**Real-route browser check.** Production build (`next start`) against the local test DB. Every provider call was answered by the recorded fixture (3 calls), and no email was sent. The signed-in session was seeded directly in the test DB (`browser/seed-session.mjs.txt`) and set as a cookie by a local helper (`browser/cookie-server.mjs.txt`). The token was never printed, and no sign-in link was involved. Steps:
+
+1. **Homepage.** Typed Product "comfy headphones for long-haul flights" and budget 200, then pressed Find deals. Edited the queries to "anc over-ear headphones" and "travel headphones", then confirmed.
+   - Results URL: `…?q=anc+over-ear+headphones&qs=travel+headphones&budget=200&a=…&t=comfy+headphones+for+long-haul+flights`.
+   - `/api/search` body: `queries: ["anc over-ear headphones", "travel headphones"]`.
+2. **Report** (Other) → 201, body `query: "comfy headphones for long-haul flights"`, `queries` = the searched array. Screenshot: `22/original-query-report-1440.png`.
+3. The Compare links and Refine search both carry `t`. Refine pre-filled Product with the typed text.
+4. **Old single-query URL** `/results?q=wireless+headphones&budget=200`: report → 201, `query: "wireless headphones"`, `queries: ["wireless headphones"]`.
+5. **Stored rows** (`browser/original-query-rows.json`):
+   - row 1 `query` = "comfy headphones for long-haul flights", and `queryHash` = `searchHash(["anc over-ear headphones","travel headphones"])`;
+   - row 2 `query` = "wireless headphones", and `queryHash` = `cb824d4a…703b9` (unchanged).
+   - The throwaway user was deleted afterwards.
+
+**Follow-up for #25 (PR #35):** once this merges, tighten the report E2E's `query` assertion to the typed text.

@@ -28,7 +28,8 @@ export function initialSearch(params: RawParams): InitialSearch {
   const a = context.attributes ?? {};
   return {
     fields: {
-      product: query ?? "",
+      // #22: the shopper's own words, not the generated query, when known.
+      product: context.typedText ?? query ?? "",
       features: list(a.features).join(", "),
       budget: budgetText(budget),
       brand: text(a.brand),

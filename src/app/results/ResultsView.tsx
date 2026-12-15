@@ -285,7 +285,7 @@ function RankedResults({
                   report={
                     <ReportMatch
                       listing={l}
-                      query={query}
+                      query={context.typedText ?? query}
                       queries={searchQueries}
                       attributes={attributes}
                       signedIn={signedIn}

@@ -1,0 +1,25 @@
+[
+  {
+    "query": "comfy headphones for long-haul flights",
+    "queryHash": "72c9c35919a6c9521dde9b62f7ec11d1272e8173355d8326c1a4f58478ddf844",
+    "attributes": {
+      "budget": 200,
+      "features": []
+    },
+    "reason": "OTHER",
+    "status": "OPEN",
+    "listingUrl": "https://www.google.com/shopping/product/1001",
+    "hashMatchesSearchedQueries": true
+  },
+  {
+    "query": "wireless headphones",
+    "queryHash": "cb824d4a97e59b3245f646cf7a6992a99d49c1851caaf441794aa96cea3703b9",
+    "attributes": {
+      "budget": 200
+    },
+    "reason": "WRONG_PRICE",
+    "status": "OPEN",
+    "listingUrl": "https://www.bestbuy.com/site/vellum-h7/1003.p",
+    "hashMatchesSearchedQueries": true
+  }
+]

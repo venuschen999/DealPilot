@@ -1,0 +1,15 @@
+// Test-only: a throwaway shopper + database session in the local *_test DB.
+// The session token is written to a 0600 file for the browser cookie, never printed.
+import { randomBytes } from "node:crypto";
+import { writeFileSync } from "node:fs";
+import { PrismaClient } from "@prisma/client";
+
+if (!/_test$/.test(new URL(process.env.DATABASE_URL).pathname)) throw new Error("not a *_test DB");
+const db = new PrismaClient();
+const email = `oq-${Date.now()}@example.test`;
+const user = await db.user.create({ data: { email, name: "OQ check" } });
+const sessionToken = randomBytes(32).toString("hex");
+await db.session.create({ data: { sessionToken, userId: user.id, expires: new Date(Date.now() + 3600e3) } });
+writeFileSync(process.argv[2], sessionToken, { mode: 0o600 });
+console.log(JSON.stringify({ userId: user.id, email }));
+await db.$disconnect();

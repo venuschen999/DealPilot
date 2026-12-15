@@ -1,4 +1,5 @@
 import { platformsParam, type SelectablePlatform } from "../search/platforms";
+import { normalizeTypedText } from "../search/search-context";
 import type { ExtractAttributes, Extraction } from "./extract-client";
 
 const MAX_TEXT = 200; // the /api/search query rule and the flags value cap
@@ -115,13 +116,15 @@ export function fromDraft(draft: Draft): DraftResult {
   return { ok: true, attributes, queries: queries.slice(0, MAX_QUERIES) };
 }
 
-// /results?q=<first>&qs=<rest>&budget=<n>&a=<attributes JSON>&platforms=<list>.
-// q keeps its meaning, so links built before #16 still work (results-params.ts).
+// /results?q=<first>&qs=<rest>&budget=<n>&a=<attributes JSON>&platforms=<list>
+// &t=<typed text>. q keeps its meaning, so links built before #16 still work
+// (results-params.ts); t is the shopper's own words for wrong-match reports.
 export function resultsHrefFor(o: {
   queries: readonly string[];
   attributes: EditedAttributes;
   budget?: number;
   platforms?: readonly SelectablePlatform[] | null;
+  typedText?: string;
 }): string {
   const [first, ...rest] = o.queries;
   const params = new URLSearchParams({ q: first });
@@ -130,5 +133,7 @@ export function resultsHrefFor(o: {
   params.set("a", JSON.stringify(o.attributes));
   const platforms = platformsParam(o.platforms ?? null);
   if (platforms) params.set("platforms", platforms);
+  const typed = normalizeTypedText(o.typedText);
+  if (typed) params.set("t", typed);
   return `/results?${params.toString()}`;
 }

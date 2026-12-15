@@ -149,7 +149,14 @@ export function useSearchFlow(
     }
     const budget =
       fields.budget.trim() === "" ? undefined : Number(fields.budget);
-    router.push(resultsHrefFor({ ...edited, budget, platforms }));
+    router.push(
+      resultsHrefFor({
+        ...edited,
+        budget,
+        platforms,
+        typedText: fields.product,
+      }),
+    );
   }
 
   function onSubmit(e: React.FormEvent) {

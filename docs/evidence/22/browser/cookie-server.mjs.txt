@@ -1,0 +1,12 @@
+// Test-only: sets the throwaway session cookie for localhost (cookies ignore
+// ports), then sends the browser to the app. The token is never printed.
+import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
+const token = readFileSync(process.argv[2], "utf8").trim();
+createServer((req, res) => {
+  res.writeHead(302, {
+    "set-cookie": `authjs.session-token=${token}; Path=/; HttpOnly; SameSite=Lax`,
+    location: "http://localhost:3022/",
+  });
+  res.end();
+}).listen(3099, "127.0.0.1", () => console.log("cookie server on 3099"));

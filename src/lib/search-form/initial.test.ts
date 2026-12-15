@@ -68,4 +68,14 @@ describe("initialSearch (#50)", () => {
     const a = JSON.stringify({ brand: "x".repeat(5000) });
     expect(initialSearch({ a }).fields.brand).toBe("");
   });
+
+  it("#22: pre-fills Product with the shopper's typed text (t=) over the generated query (q)", () => {
+    expect(
+      initialSearch({ q: "anc over-ear headphones", t: "comfy headphones" })
+        .fields.product,
+    ).toBe("comfy headphones");
+    expect(initialSearch({ q: "anc over-ear headphones" }).fields.product).toBe(
+      "anc over-ear headphones",
+    );
+  });
 });
