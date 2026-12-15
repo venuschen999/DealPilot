@@ -1147,4 +1147,31 @@ describe("ResultsView — pending actions on empty results (#51)", () => {
       expect(window.location.search).toBe("?q=wireless+headphones"),
     );
   });
+
+  it("#51 review: when every source failed, save= stays for a reload to retry", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/results?q=wireless+headphones&save=aura-q45-amazon",
+    );
+    stubSearch({
+      body: {
+        ...response,
+        listings: [],
+        failedSources: [{ source: "google-shopping", reason: "timeout" }],
+      },
+    });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        signedIn
+        pendingSave="aura-q45-amazon"
+      />,
+    );
+    await screen.findByRole("heading", { name: "No source responded" });
+    expect(screen.queryByText(SAVE_NOTE)).toBeNull();
+    expect(window.location.search).toBe(
+      "?q=wireless+headphones&save=aura-q45-amazon",
+    );
+  });
 });
