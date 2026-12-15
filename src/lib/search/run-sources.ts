@@ -40,9 +40,14 @@ function merge(
   const failedSources: FailedSource[] = [];
   const byId = new Map<string, Listing>();
   perSource.forEach((calls, i) => {
-    const failure = calls.find(isFailure);
-    if (failure) {
-      failedSources.push({ source: sources[i].id, reason: failure.reason });
+    // A timeout anywhere wins over an error: the admin timeout rate (#53)
+    // must not miss a slow provider because another query failed first.
+    const failures = calls.filter(isFailure);
+    if (failures.length > 0) {
+      const reason = failures.some((f) => f.reason === "timeout")
+        ? "timeout"
+        : "error";
+      failedSources.push({ source: sources[i].id, reason });
     }
     for (const call of calls) {
       if (!call.ok) continue;

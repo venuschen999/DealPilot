@@ -153,8 +153,16 @@ model ApiUsage {
   date       DateTime @db.Date
   calls      Int      @default(0)
   estCostUsd Decimal  @default(0) @db.Decimal(10, 4)
+  timeouts   Int      @default(0) // searches in which this source timed out (#53)
 
   @@unique([source, date])
+}
+
+// Searches served per UTC day and how many the cache answered (#53).
+model SearchStat {
+  date      DateTime @id @db.Date
+  searches  Int      @default(0)
+  cacheHits Int      @default(0)
 }
 
 model MatchFlag {

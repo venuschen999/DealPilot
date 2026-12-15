@@ -1,6 +1,10 @@
 import { sessionUserId } from "@/lib/auth/api-session";
 import { enabledPlatforms } from "@/lib/admin/sources";
-import { readSourceConfig, recordUsage } from "@/lib/db/admin";
+import {
+  readSourceConfig,
+  recordSearchStat,
+  recordUsage,
+} from "@/lib/db/admin";
 import { readOverrides } from "@/lib/db/flag-review";
 import { prisma } from "@/lib/db/prisma";
 import { recordSearch } from "@/lib/db/search-history";
@@ -26,13 +30,16 @@ export async function POST(request: Request) {
     },
     enabledPlatforms: async () =>
       enabledPlatforms(await readSourceConfig(prisma)),
-    recordUsage: (source, calls, day) =>
+    recordUsage: (source, calls, day, timeouts) =>
       recordUsage(prisma, {
         source,
         day,
         calls,
         estCostUsd: estimateCostUsd(source, calls),
+        timeouts,
       }),
+    recordSearchStat: (cached, day) =>
+      recordSearchStat(prisma, { day, cached }),
     readOverrides: (urls) => readOverrides(prisma, urls),
     now: () => new Date(),
   });

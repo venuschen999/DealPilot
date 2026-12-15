@@ -97,6 +97,20 @@ describe("runSources", () => {
     expect(result.listings.map((l) => l.id)).toEqual(["late"]);
   });
 
+  it("#53 review: a timeout on any query names the source as timed out, even after an error", async () => {
+    vi.useFakeTimers();
+    const mixed = source("mixed", ({ q }) =>
+      q === "fails"
+        ? Promise.reject(new Error("boom"))
+        : new Promise<Listing[]>(() => {}),
+    );
+    const pending = runSources([mixed], ["fails", "hangs"]);
+    await vi.advanceTimersByTimeAsync(SOURCE_TIMEOUT_MS);
+    expect((await pending).failedSources).toEqual([
+      { source: "mixed", reason: "timeout" },
+    ]);
+  });
+
   it("US-2 AC2: names a source once even when several of its queries fail, and keeps its successful queries", async () => {
     const flaky = source("flaky", async ({ q }) => {
       if (q === "ok") return [makeListing({ id: "from-ok" })];

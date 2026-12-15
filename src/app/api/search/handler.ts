@@ -31,7 +31,15 @@ export type SearchDeps = {
   // Platforms an admin left on (#23); a platform without a row is on.
   enabledPlatforms: () => Promise<ReadonlySet<Platform>>;
   // Adds provider calls to today's usage for this source (#23).
-  recordUsage: (source: string, calls: number, day: Date) => Promise<void>;
+  // timeouts: 1 when this source timed out in this search (#53).
+  recordUsage: (
+    source: string,
+    calls: number,
+    day: Date,
+    timeouts: number,
+  ) => Promise<void>;
+  // Counts the search, and whether the cache served it (#53).
+  recordSearchStat: (cached: boolean, day: Date) => Promise<void>;
   // Admin decisions on flagged matches for these listing URLs (#24).
   readOverrides: (listingUrls: string[]) => Promise<Override[]>;
   now: () => Date;
@@ -75,7 +83,8 @@ export async function handleSearch(
   });
   const [result] = await Promise.all([
     serve(deps, found, queries),
-    found.cached ? undefined : recordUsage(deps, queries.length),
+    found.cached ? undefined : recordUsage(deps, queries.length, found),
+    recordSearchStat(deps, found.cached),
   ]);
   if (userId && parsed.data.recordHistory) {
     await recordHistory(deps, userId, parsed.data.queries[0]);
@@ -127,15 +136,38 @@ async function enabledPlatforms(deps: SearchDeps) {
 
 // Each (source, query) pair is one provider call, billed even when it failed
 // or timed out. Usage is for the admin view only: a failed write is logged.
-async function recordUsage(deps: SearchDeps, queryCount: number) {
+async function recordUsage(
+  deps: SearchDeps,
+  queryCount: number,
+  found: SearchResult,
+) {
   const day = usageDay(deps.now());
+  const timedOut = new Set(
+    found.failedSources
+      .filter((f) => f.reason === "timeout")
+      .map((f) => f.source),
+  );
   await Promise.all(
     deps.sources.map((source) =>
       deps
-        .recordUsage(source.id, queryCount, day)
+        .recordUsage(
+          source.id,
+          queryCount,
+          day,
+          timedOut.has(source.id) ? 1 : 0,
+        )
         .catch((e: unknown) => warn("usage write failed", e)),
     ),
   );
+}
+
+// Admin counters only (#53): a failed write is logged, never surfaced.
+async function recordSearchStat(deps: SearchDeps, cached: boolean) {
+  try {
+    await deps.recordSearchStat(cached, usageDay(deps.now()));
+  } catch (e) {
+    warn("search stat write failed", e);
+  }
 }
 
 function warn(message: string, e: unknown) {
