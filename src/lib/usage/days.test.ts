@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { usageDay, usageSince, usageTotals } from "./days";
+import { formatUsageDate, usageDay, usageSince, usageTotals } from "./days";
 
 const NOW = new Date("2026-12-14T23:30:00-05:00"); // 04:30 UTC on Dec 15
 
@@ -19,5 +19,11 @@ describe("usage days", () => {
         { date: "2026-12-14", source: "a", calls: 2, estCostUsd: 0.03 },
       ]),
     ).toEqual({ calls: 5, estCostUsd: 0.08 });
+  });
+});
+
+describe("formatUsageDate", () => {
+  it("US-9 AC3: shows a usage day as month and day, in UTC", () => {
+    expect(formatUsageDate("2026-12-01")).toBe("Dec 1");
   });
 });

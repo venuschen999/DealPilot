@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateCostUsd } from "./cost";
+import { estimateCostUsd, sourceLabel } from "./cost";
 
 describe("estimateCostUsd", () => {
   it("US-9 AC2: prices google-shopping calls at the SerpApi plan rate", () => {
@@ -12,5 +12,15 @@ describe("estimateCostUsd", () => {
 
   it("zero calls cost nothing", () => {
     expect(estimateCostUsd("google-shopping", 0)).toBe(0);
+  });
+});
+
+describe("sourceLabel", () => {
+  it("US-9 AC3: names the provider behind a source id", () => {
+    expect(sourceLabel("google-shopping")).toBe("Google Shopping (SerpApi)");
+  });
+
+  it("falls back to the id for a source without a name", () => {
+    expect(sourceLabel("fake")).toBe("fake");
   });
 });
