@@ -28,8 +28,11 @@ export function PendingNotFound({
     if (pendingReport) dropPending("report");
   }, [pendingSave, pendingReport]);
 
+  if (!save && !report) return null;
+  // The banners carry their own top margin for the ranked list; here they sit
+  // above a panel, so the gap goes below instead.
   return (
-    <>
+    <div className="mb-4 flex flex-col gap-3 *:mt-0">
       {save && (
         <SavedBanner
           banner={{ kind: "missing" }}
@@ -44,6 +47,6 @@ export function PendingNotFound({
           onDismiss={() => setReport(false)}
         />
       )}
-    </>
+    </div>
   );
 }
