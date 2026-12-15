@@ -381,6 +381,22 @@ Each page state was scanned at 1440 and 390 px: 16 states, 32 scans, **0 violati
 
 A signed-in shopper opening `/admin` sees the 403 screen, but the HTTP status is **200**, not 403. `requireAdmin` runs inside a `<Suspense>` boundary (`src/app/admin/page.tsx`), after the 200 shell has started streaming under `cacheComponents`, so `forbidden()` can only render its UI. No admin content is shown; the test asserts the screen and the absence of the Admin heading. PRD US-9 AC1 says "others get 403". This was not changed here.
 
+## 15. Update 2026-12-15: report E2E after PR #66 (#22 typed text)
+
+- **State checked on GitHub:**
+  - PR #66 merged as `c0e1f02`; PR #35 merged as `93430c3`, at head `2a9ac0f`.
+  - CI on `main` at `93430c3` (run 49616171481) failed only `e2e/report-match.spec.ts`, at both widths. The test expected `query` = the first generated query, and #66 now stores the shopper's typed text. The other 20 E2E tests and every other job passed.
+- **Fix** (branch `fix/22-report-e2e-typed-text`, from `main`; plan in `docs/plans/22-report-e2e-typed-text.md`):
+  - `report-match.spec.ts` now asserts `MatchFlag.query` = "comfy headphones for long-haul flights", the text typed in Product.
+  - `queryHash` is still `searchHash(<the exact queries array sent to /api/search>)`, and `attributes` still deep-equals every confirmed attribute plus the budget.
+  - The typed text is still asserted not to be one of the sent queries.
+  - `search-flow.spec.ts` asserts `t` = the typed text in the Results URL.
+- **Local results:**
+  - Build OK. `npm run test:e2e`: **22 passed**, axe 32 scans with 0 violations (`logs/gate-e2e-22-typed-text.log`).
+  - lint, format and typecheck OK. `npm test`: 1098 passed, 44 skipped.
+  - Rows left in the test database: 0. Credential strings in the log: 0.
+- **#22 result:** the original-text check that failed in §14 (`logs/22-original-text-check.log`) is now a committed assertion, and it passes.
+
 ## 11. AI disclosure
 
 Planned, implemented and verified by Claude Code (Claude Opus 5.5) in a side session started from the #19 session, with the user approving the two dependencies. All commands, results and logs above are from this session.
