@@ -43,11 +43,11 @@ Sources: PRD Non-functional requirements (Security: CSP; Privacy: "users can del
 - **Account deletion:**
   - `deleteAccount(db, userId)` in `src/lib/db/account.ts` runs one transaction. It deletes the user (which cascades to sessions, accounts, wishlist, history and flags), their `VerificationToken` rows, and `RateLimit` rows whose key ends in `user:<id>`.
   - `ListingOverride.createdBy` and `SourceConfig.updatedBy` are admin audit strings and are kept.
-  - Server action `deleteAccountAction`: `requireUser("/account")`, then `deleteAccount`, then `signOut({ redirectTo: "/account/deleted" })`.
+  - Server action `deleteAccountAction`: `requireUser("/account")`, then `deleteAccount`, then `signOut({ redirect: false })`; the browser then leaves with `location.replace("/account-deleted")` (see Findings).
 - **UI:**
   - `/account` (protected, also in proxy-rules): your email and a "Delete account" section that says what is removed.
   - The button opens a confirm dialog: "Delete your account?", the list, **Delete account** (submits the form) and **Cancel**.
-  - `/account/deleted` is a static confirmation with "Start a new search".
+  - `/account-deleted` (outside the protected `/account/` prefix, since the user is signed out by then) is a static confirmation with "Start a new search".
   - The header avatar becomes a link to `/account` (`aria-label="Account: {email}"`).
 
 ## TDD cycles
@@ -56,12 +56,31 @@ Sources: PRD Non-functional requirements (Security: CSP; Privacy: "users can del
 | --- | --- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------- |
 | 1   | AC1 | `src/lib/security/headers.test.ts` (directives, dev vs prod) and `next.config.test.ts` (`headers()` applies them to every path)                                      | `securityHeaders()`, `next.config.ts`          |
 | 2   | AC3 | `src/lib/db/account.test.ts` (test DB): deletes the user and every related row, tokens and rate-limit rows; another user untouched                                   | `deleteAccount()`                              |
-| 3   | AC3 | `src/app/account/actions.test.ts` (mocks): guard, then delete, then sign out; `DeleteAccount.test.tsx`: dialog copy, cancel, confirm submits; proxy-rules `/account` | action, `/account`, `/account/deleted`, header |
+| 3   | AC3 | `src/app/account/actions.test.ts` (mocks): guard, then delete, then sign out; `DeleteAccount.test.tsx`: dialog copy, cancel, confirm submits; proxy-rules `/account` | action, `/account`, `/account-deleted`, header |
 
 ## Done checklist
 
-- [ ] Tests named `#27 AC…`
-- [ ] Gate plus coverage with the test DB; `npm audit --audit-level=high`
-- [ ] Browser check: headers present and no CSP violations in the console on Search, Results, sign-in
-- [ ] README: no new env vars; architecture.md notes the account deletion action
-- [ ] Findings section added
+- [x] Tests named `#27 AC…`
+- [x] Gate plus coverage with the test DB; `npm audit --audit-level=high`
+- [x] Browser check: headers present and no CSP violations in the console on Search, Results, sign-in
+- [x] README: no new env vars; architecture.md notes the account deletion action
+- [x] Findings section added
+
+## Findings
+
+The browser check ran against a production build (`next build && next start`), because the local dev server is still blocked by the stale Turbopack cache (see #20). The account flow used a throwaway user and session seeded in the local dev database and deleted by the flow itself.
+
+- **Headers.** Production sends:
+  - the production CSP (no `'unsafe-eval'`, with `upgrade-insecure-requests`)
+  - `X-Frame-Options: DENY`, `nosniff`, the referrer policy, the permissions policy and HSTS
+
+  Development sends the dev CSP (`'unsafe-eval'`, `ws:`) and no HSTS.
+
+- **No CSP violations.** None appeared in the console on Search, sign-in or Results (mocked search). Results hydrates and the compare toggle works.
+- **Enforcement.** A cross-origin page that frames the app gets Chrome's blocked-frame error (`frame-ancestors 'none'`). An injected `<object>` is reported as an `object-src` violation. Checking `eval` from automation is inconclusive, because DevTools evaluation bypasses CSP. The header itself has no `'unsafe-eval'`.
+- **Account deletion.**
+  - `/account` (390 and 1440 px), the dialog copy, and the confirmation all work. The user's User, Session and SearchHistory rows were deleted, the session cookie was cleared, the header shows Sign in, and `/account` then redirects to sign-in.
+- **Found and fixed during the check.**
+  - With a server-side `signOut({ redirectTo })`, the page had two `<main>` elements. `cacheComponents` keeps the previous `/account` route, with the deleted account's email, hidden in the page for Back.
+  - The action now signs out without redirecting, and the client leaves with `location.replace("/account-deleted")`. After that there is one `<main>`, no email in the page, and Back goes to `/`. There are red and green tests, plus an error message if deletion fails.
+- **Previews.** The Vercel preview toolbar (`vercel.live`) is not in the CSP, so it may be blocked on previews. That is acceptable: it is not part of the app.
