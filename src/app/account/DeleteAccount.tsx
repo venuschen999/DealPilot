@@ -2,7 +2,6 @@
 
 import { useId, useState } from "react";
 import { ModalDialog } from "@/components/ModalDialog";
-import { useFormStatus } from "react-dom";
 import { SECONDARY_BUTTON } from "../search-styles";
 
 const DANGER_BUTTON =
@@ -30,12 +29,20 @@ export function DeleteAccount({
 }) {
   const [open, setOpen] = useState(false);
   const [failed, setFailed] = useState(false);
+  // While the action runs the dialog stays put: closing it would hide a
+  // failure, or look like a cancel just before the page leaves anyway.
+  const [deleting, setDeleting] = useState(false);
   const titleId = useId();
+  const close = () => {
+    if (!deleting) setOpen(false);
+  };
   const submit = async () => {
     setFailed(false);
+    setDeleting(true);
     try {
       await action();
     } catch {
+      setDeleting(false);
       return setFailed(true);
     }
     leave();
@@ -52,7 +59,7 @@ export function DeleteAccount({
       {open && (
         <ModalDialog
           labelledBy={titleId}
-          onClose={() => setOpen(false)}
+          onClose={close}
           className="max-w-[440px]"
         >
           <h2 id={titleId} className="font-display text-xl font-bold">
@@ -70,17 +77,25 @@ export function DeleteAccount({
             This can&apos;t be undone.
           </p>
           <form
-            action={submit}
+            // onSubmit, not a form action: React defers state set inside an
+            // action until it ends, and the lock must show straight away.
+            onSubmit={(e) => {
+              e.preventDefault();
+              void submit();
+            }}
             className="mt-6 flex flex-wrap justify-end gap-3"
           >
             <button
               type="button"
-              onClick={() => setOpen(false)}
-              className={SECONDARY_BUTTON}
+              onClick={close}
+              disabled={deleting}
+              className={`${SECONDARY_BUTTON} disabled:opacity-60`}
             >
               Cancel
             </button>
-            <ConfirmButton />
+            <button type="submit" disabled={deleting} className={DANGER_BUTTON}>
+              {deleting ? "Deleting…" : "Delete account"}
+            </button>
           </form>
           {failed && (
             <p role="alert" className="mt-3 text-sm font-medium text-deal">
@@ -90,15 +105,5 @@ export function DeleteAccount({
         </ModalDialog>
       )}
     </>
-  );
-}
-
-// Disabled while the action runs, so a double click can't submit twice.
-function ConfirmButton() {
-  const { pending } = useFormStatus();
-  return (
-    <button type="submit" disabled={pending} className={DANGER_BUTTON}>
-      {pending ? "Deleting…" : "Delete account"}
-    </button>
   );
 }
