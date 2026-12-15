@@ -19,7 +19,7 @@ Issue #43 asks for:
 
 ## Decisions
 
-- **Where:** on Search, as DESIGN §4.1 says. It travels in the URL. Results and Compare apply it. To change it, use Refine search. No control is added on Results, because DESIGN has none.
+- **Where:** on Search, as DESIGN §4.1 says. It travels in the URL. Results and Compare apply it. To change it, start a new search from Search. Refine search doesn't pre-fill the form yet; that is #50. No control is added on Results, because DESIGN has none.
 - **URL:** `platforms=AMAZON,EBAY` (Platform enum names, comma-separated).
   - Absent means all platforms, so old links and the default produce no parameter.
   - Unknown names are dropped. If nothing valid is left, it means all platforms, so a bad link never empties the page.
@@ -44,7 +44,23 @@ Then the gate, a browser check of Search → Results → Compare at 390 and 1440
 
 ## Done checklist
 
-- [ ] Tests named `#43 …` / `DESIGN §4.1 …`
-- [ ] Gate plus coverage with the test DB; `npm audit --audit-level=high`
-- [ ] Browser check
+- [x] Tests named `#43 …` / `DESIGN §4.1 …`
+- [x] Gate plus coverage with the test DB (915 tests, 98.4% lines); `npm audit --audit-level=high`
+- [x] Browser check
 - [ ] Findings section added
+
+## Findings
+
+The browser check ran on a local production build (the dev server is still blocked by the stale Turbopack cache). `/api/search` was served the fixture by Playwright, and extraction fell back to the typed fields with no API key. At 1440 and 390 px:
+
+- Search shows the Platforms group under the form, as in `01-search.png`. At 390 px it wraps onto two rows. Each label row is 44 px.
+- With only Amazon and Target checked, Find deals opened `/results?…&platforms=AMAZON,TARGET`. The page ranked Brio, then Aura, then Vellum, matching the hand-worked unit test, and the summary read "2 platforms · 3 listings found · 1 exact match".
+- Selecting two and opening Compare kept `platforms=AMAZON,TARGET`. Back to Results kept it too.
+
+### Independent review (feature-reviewer, at `c7cdb0f`): approve with nits
+
+1. **Low, follow-up #50.** Refine search reopens Search with nothing pre-filled, so the current platforms are lost. `qs`, `a` and `budget` were already lost the same way before #43. The plan wording is corrected.
+2. **Low, fixed.** The empty "No listings from …" panel hid failed-source notices. It now renders `SourceFailureNotice` (US-2 AC2). There are red and green tests.
+3. **Low, follow-up #51.** Pending `save=` / `report=` actions don't resolve when a search comes back empty, with or without the filter. The gap existed before #43.
+4. **Low, fixed.** The Results and Compare page keys now include `platforms`, so a URL that changes only `platforms` remounts the view.
+5. **Low, fixed.** "Choose at least one platform." is now `role="alert"`, because nothing moves focus when it is the only error. There are red and green tests.
