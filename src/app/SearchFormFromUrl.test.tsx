@@ -13,8 +13,7 @@ import { SearchFormFromUrl } from "./SearchFormFromUrl";
 afterEach(cleanup);
 
 const value = (name: string) =>
-  (screen.getByRole("textbox", { name, exact: true }) as HTMLInputElement)
-    .value;
+  (screen.getByRole("textbox", { name }) as HTMLInputElement).value;
 const checked = () =>
   within(screen.getByRole("group", { name: "Platforms" }))
     .getAllByRole("checkbox")

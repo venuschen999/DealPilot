@@ -1,6 +1,6 @@
 import { Suspense } from "react";
-import { initialSearch } from "@/lib/search-form/initial";
 import { SearchForm } from "./SearchForm";
+import { SearchFormFromUrl } from "./SearchFormFromUrl";
 
 const STEPS = [
   {
@@ -19,7 +19,7 @@ const STEPS = [
 
 // Server Component: only the form is interactive (CLAUDE.md: Server
 // Components fetch; Client Components interact). DESIGN.md §4.1.
-export default function Home({ searchParams }: PageProps<"/">) {
+export default function Home() {
   return (
     <main className="mx-auto w-full max-w-[1200px] px-4 py-10 sm:px-6 sm:py-14">
       <p className="text-sm font-semibold tracking-wide text-primary uppercase">
@@ -35,10 +35,10 @@ export default function Home({ searchParams }: PageProps<"/">) {
       </p>
 
       <div className="mt-10">
-        {/* searchParams is request-time data: the empty form is the static
-            shell, swapped for the pre-filled one (#50) when the URL has a search. */}
+        {/* useSearchParams needs a Suspense boundary to keep the shell static;
+            the empty form is the shell's placeholder until it renders (#50). */}
         <Suspense fallback={<SearchForm />}>
-          <SearchFromParams searchParams={searchParams} />
+          <SearchFormFromUrl />
         </Suspense>
       </div>
 
@@ -63,10 +63,4 @@ export default function Home({ searchParams }: PageProps<"/">) {
       </section>
     </main>
   );
-}
-
-async function SearchFromParams({
-  searchParams,
-}: Pick<PageProps<"/">, "searchParams">) {
-  return <SearchForm initial={initialSearch(await searchParams)} />;
 }

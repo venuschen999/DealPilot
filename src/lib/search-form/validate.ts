@@ -3,7 +3,7 @@ import { MAX_IMAGE_BYTES } from "@/lib/ai/image";
 // Mirrors POST /api/extract (#15) so shoppers see problems before uploading;
 // the server re-checks everything, including the image's actual bytes.
 const ACCEPTED_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
-const MAX_BUDGET = 100_000;
+export const MAX_BUDGET = 100_000;
 const DECIMAL = /^\d*\.?\d+$|^\d+\.$/;
 
 export type SearchErrors = { product?: string; budget?: string };
