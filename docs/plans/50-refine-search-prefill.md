@@ -34,3 +34,15 @@ Issue #50 is a follow-up from the #43 review. Refine search (in the Results summ
 
 - Gate, coverage, audit.
 - Browser check: Results with platforms=AMAZON and a budget → Refine search → the Search form shows the product, the budget and Amazon only. The `/` shell still prerenders (production build route table).
+
+## Results
+
+- Gate passes: lint (0 errors), format, typecheck, 1031 tests. Coverage with the test database passes both thresholds. `npm audit --audit-level=high` exits 0.
+- Production build: `/` is still `◐` (partial prerender), so the empty form remains the static shell.
+- **Browser check (production build, fixture search):**
+  - **Refine search:** opening Results with `budget=200`, `qs`, `a={brand: AuraSound, color: Black, features: [ANC]}` and `platforms=AMAZON,TARGET`, then clicking Refine search, lands on `/` with:
+    - every parameter carried over;
+    - Product "wireless headphones", Max budget 200, Brand AuraSound, Color Black;
+    - only Amazon and Target checked.
+  - **Plain `/`:** an empty form with all five platforms checked.
+  - **Junk parameters** (`budget=1e3`, `platforms=MOON`, broken `a`): ignored. A `<script>` in `q` only shows up as plain text in the Product field.
