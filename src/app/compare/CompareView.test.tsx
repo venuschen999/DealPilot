@@ -285,6 +285,7 @@ describe("/compare table (#19 AC2 / US-5 AC2)", () => {
     const context = {
       extraQueries: ["sony headphones"],
       attributes: { color: "White", features: [] },
+      platforms: null,
     };
     renderCompare("aura-q45-amazon,vellum-h7-target", { context });
     await table();

@@ -136,6 +136,7 @@ describe("Results compare selection (US-5 AC1 / #19 AC1)", () => {
     await renderAt("?q=wireless+headphones", undefined, {
       extraQueries: ["sony headphones"],
       attributes: { color: "White", features: [] },
+      platforms: null,
     });
     await user.click(toggle(AURA));
     await user.click(toggle(VELLUM));

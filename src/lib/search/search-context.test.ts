@@ -56,6 +56,7 @@ describe("appendContextParams", () => {
     const context = {
       extraQueries: ["sony headphones"],
       attributes: { color: "White", features: [] },
+      platforms: null,
     };
     appendContextParams(params, context);
     expect(params.getAll("qs")).toEqual(["sony headphones"]);

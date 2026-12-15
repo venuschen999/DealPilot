@@ -150,6 +150,7 @@ describe("hrefs", () => {
     const context = {
       extraQueries: ["sony headphones"],
       attributes: { color: "White", features: ["ANC"] },
+      platforms: null,
     };
     for (const href of [
       compareHref({

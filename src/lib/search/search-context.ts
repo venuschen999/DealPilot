@@ -1,18 +1,25 @@
 // What the Search page (#16) adds to a /results or /compare URL beyond q:
-// the other generated queries (qs, repeated) and the shopper's edited
-// attributes (a, JSON). Values come from the address bar, so they are
+// the other generated queries (qs, repeated), the shopper's edited
+// attributes (a, JSON) and the chosen platforms (platforms, #43). Values come from the address bar, so they are
 // untrusted and checked with the same rules as /api/search and /api/flags.
 import { flagRequestSchema, type FlagAttributes } from "@/app/api/flags/schema";
 import { MAX_QUERIES, MAX_QUERY_LENGTH } from "@/app/api/search/schema";
+import {
+  parsePlatformsParam,
+  platformsParam,
+  type SelectablePlatform,
+} from "./platforms";
 
 export type SearchContext = {
   extraQueries: string[];
   attributes: FlagAttributes | null;
+  platforms: SelectablePlatform[] | null; // #43; null = every platform
 };
 
 export const EMPTY_CONTEXT: SearchContext = {
   extraQueries: [],
   attributes: null,
+  platforms: null,
 };
 
 type RawParam = string | string[] | undefined;
@@ -22,10 +29,12 @@ const attributesSchema = flagRequestSchema.shape.attributes;
 export function parseSearchContext(params: {
   qs?: RawParam;
   a?: RawParam;
+  platforms?: RawParam;
 }): SearchContext {
   return {
     extraQueries: parseExtraQueries(params.qs),
     attributes: parseAttributes(params.a),
+    platforms: parsePlatformsParam(params.platforms),
   };
 }
 
@@ -54,4 +63,6 @@ export function appendContextParams(
 ): void {
   for (const q of context.extraQueries) params.append("qs", q);
   if (context.attributes) params.set("a", JSON.stringify(context.attributes));
+  const platforms = platformsParam(context.platforms);
+  if (platforms) params.set("platforms", platforms);
 }

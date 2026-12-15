@@ -543,6 +543,7 @@ describe("ResultsView — report a wrong match (#22)", () => {
         context={{
           extraQueries: ["sony headphones", "travel headphones"],
           attributes: { color: "White", features: ["ANC"] },
+          platforms: null,
         }}
         initialBudget={200}
         signedIn

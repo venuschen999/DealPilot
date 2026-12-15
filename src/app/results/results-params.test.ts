@@ -16,7 +16,7 @@ describe("parseResultsParams", () => {
       weights: null,
       report: null,
       save: null,
-      context: { extraQueries: [], attributes: null }, // a pre-#16 link
+      context: { extraQueries: [], attributes: null, platforms: null }, // a pre-#16 link
     });
   });
 
@@ -59,10 +59,12 @@ describe("parseResultsParams", () => {
     expect(parsed.context).toEqual({
       extraQueries: ["sony headphones"],
       attributes: { color: "White", features: [] },
+      platforms: null,
     });
     expect(parseResultsParams({ q: "lamp" }).context).toEqual({
       extraQueries: [],
       attributes: null,
+      platforms: null,
     });
   });
 

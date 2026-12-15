@@ -1,3 +1,4 @@
+import { platformsParam, type SelectablePlatform } from "../search/platforms";
 import type { ExtractAttributes, Extraction } from "./extract-client";
 
 const MAX_TEXT = 200; // the /api/search query rule and the flags value cap
@@ -114,17 +115,20 @@ export function fromDraft(draft: Draft): DraftResult {
   return { ok: true, attributes, queries: queries.slice(0, MAX_QUERIES) };
 }
 
-// /results?q=<first>&qs=<rest>&budget=<n>&a=<attributes JSON>. q keeps its
-// meaning, so links built before #16 still work (results-params.ts).
+// /results?q=<first>&qs=<rest>&budget=<n>&a=<attributes JSON>&platforms=<list>.
+// q keeps its meaning, so links built before #16 still work (results-params.ts).
 export function resultsHrefFor(o: {
   queries: readonly string[];
   attributes: EditedAttributes;
   budget?: number;
+  platforms?: readonly SelectablePlatform[] | null;
 }): string {
   const [first, ...rest] = o.queries;
   const params = new URLSearchParams({ q: first });
   for (const q of rest) params.append("qs", q);
   if (o.budget !== undefined) params.set("budget", String(o.budget));
   params.set("a", JSON.stringify(o.attributes));
+  const platforms = platformsParam(o.platforms ?? null);
+  if (platforms) params.set("platforms", platforms);
   return `/results?${params.toString()}`;
 }
