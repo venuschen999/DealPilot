@@ -25,3 +25,21 @@ export async function requireUserForApi() {
   const session = await getSession();
   return session?.user?.id ? session.user : null;
 }
+
+type AdminCheck =
+  | { ok: true; user: Awaited<ReturnType<typeof requireUserForApi>> & {} }
+  | { ok: false; response: Response };
+
+// Admin route handlers (US-9 AC1): 401 for a guest, 403 for anyone whose
+// session role is not ADMIN. The role is read only from the server session.
+export async function requireAdminForApi(): Promise<AdminCheck> {
+  const user = await requireUserForApi();
+  if (!user) return deny(401, "Sign in as an admin");
+  if (user.role !== "ADMIN") return deny(403, "Admins only");
+  return { ok: true, user };
+}
+
+const deny = (status: number, error: string): AdminCheck => ({
+  ok: false,
+  response: Response.json({ error }, { status }),
+});
