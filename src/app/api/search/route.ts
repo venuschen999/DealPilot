@@ -1,6 +1,7 @@
 import { sessionUserId } from "@/lib/auth/api-session";
 import { enabledPlatforms } from "@/lib/admin/sources";
 import { readSourceConfig, recordUsage } from "@/lib/db/admin";
+import { readOverrides } from "@/lib/db/flag-review";
 import { prisma } from "@/lib/db/prisma";
 import { recordSearch } from "@/lib/db/search-history";
 import { refreshPrices } from "@/lib/db/wishlist";
@@ -32,6 +33,7 @@ export async function POST(request: Request) {
         calls,
         estCostUsd: estimateCostUsd(source, calls),
       }),
+    readOverrides: (urls) => readOverrides(prisma, urls),
     now: () => new Date(),
   });
 }

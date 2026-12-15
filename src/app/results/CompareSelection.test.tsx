@@ -1,5 +1,12 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../tests/fixtures/search/headphones-results.json";
@@ -278,7 +285,8 @@ describe("Results compare selection (US-5 AC1 / #19 AC1)", () => {
     act(() => {
       window.history.pushState(null, "", "/results?q=wireless+headphones");
     });
-    expect(pressed(AURA)).toBe("false");
+    // The URL subscription can re-render after act() returns (CI flake).
+    await waitFor(() => expect(pressed(AURA)).toBe("false"));
   });
 
   it("#19 AC1: toggles made before the URL update re-renders are all kept (browser check finding)", async () => {

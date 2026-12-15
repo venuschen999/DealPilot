@@ -11,6 +11,7 @@ import {
 } from "@/lib/search/rate-limit";
 import { createGoogleShoppingSource } from "@/lib/sources/google-shopping/google-shopping-source";
 import type { ProductSource } from "@/lib/sources/types";
+import { searchHash } from "@/lib/search/query-hash";
 import { type SearchDeps, handleSearch } from "./handler";
 import { configuredSources } from "./sources";
 
@@ -43,6 +44,7 @@ function deps(overrides: Partial<SearchDeps> = {}): SearchDeps {
     enabledPlatforms: async () =>
       new Set(["AMAZON", "EBAY", "WALMART", "BEST_BUY", "TARGET"]),
     recordUsage: async () => {},
+    readOverrides: async () => [],
     now: () => new Date("2026-12-13T12:00:00Z"),
     ...overrides,
   };
@@ -452,6 +454,91 @@ describe("POST /api/search usage (#23)", () => {
     );
     expect(res.status).toBe(200);
     expect(warn).toHaveBeenCalledWith("usage write failed", "db down");
+    warn.mockRestore();
+  });
+});
+
+describe("POST /api/search admin decisions (#24)", () => {
+  const hash = searchHash(["headphones"]);
+  async function urls() {
+    const res = await handleSearch(post({ queries: ["headphones"] }), deps());
+    return (await res.json()).listings as { url: string; matchType: string }[];
+  }
+
+  it("US-9 AC3: drops a blocked listing and relabels one for this search", async () => {
+    const [first, second] = await urls();
+    const readOverrides = vi.fn<SearchDeps["readOverrides"]>(async () => [
+      { listingUrl: first.url, queryHash: null, action: "BLOCK_EVERYWHERE" },
+      { listingUrl: second.url, queryHash: hash, action: "RELABEL_SIMILAR" },
+    ]);
+    const res = await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({ readOverrides }),
+    );
+    const listings = (await res.json()).listings as (typeof first)[];
+    expect(listings.map((l) => l.url)).not.toContain(first.url);
+    expect(listings.find((l) => l.url === second.url)?.matchType).toBe(
+      "SIMILAR",
+    );
+    expect(readOverrides.mock.calls[0][0]).toContain(first.url);
+  });
+
+  it("US-9 AC3: applies decisions to cached results too", async () => {
+    const [first] = await urls();
+    const shared = deps();
+    await handleSearch(post({ queries: ["headphones"] }), shared);
+    const res = await handleSearch(post({ queries: ["headphones"] }), {
+      ...shared,
+      readOverrides: async () => [
+        {
+          listingUrl: first.url,
+          queryHash: hash,
+          action: "REMOVE_FROM_SEARCH",
+        },
+      ],
+    });
+    const body = await res.json();
+    expect(body.cached).toBe(true);
+    expect(body.listings.map((l: { url: string }) => l.url)).not.toContain(
+      first.url,
+    );
+  });
+
+  it("US-9 AC3: a decision for another search changes nothing", async () => {
+    const [first] = await urls();
+    const res = await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({
+        readOverrides: async () => [
+          {
+            listingUrl: first.url,
+            queryHash: "other",
+            action: "REMOVE_FROM_SEARCH",
+          },
+        ],
+      }),
+    );
+    expect(
+      (await res.json()).listings.map((l: { url: string }) => l.url),
+    ).toContain(first.url);
+  });
+
+  it("US-9 AC3: a failed decision lookup serves the results and logs it", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const res = await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({
+        readOverrides: async () => {
+          throw new Error("db down");
+        },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).listings).toHaveLength(6);
+    expect(warn).toHaveBeenCalledWith(
+      "listing override read failed",
+      "db down",
+    );
     warn.mockRestore();
   });
 });

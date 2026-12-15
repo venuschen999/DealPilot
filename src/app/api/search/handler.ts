@@ -5,9 +5,12 @@ import {
 } from "@/lib/search/rate-limit";
 import {
   type SearchCacheStore,
+  type SearchResult,
   searchListings,
 } from "@/lib/search/search-listings";
+import { type Override, applyOverrides } from "@/lib/admin/overrides";
 import { dropDisabled } from "@/lib/admin/sources";
+import { searchHash } from "@/lib/search/query-hash";
 import { usageDay } from "@/lib/usage/days";
 import type { Listing, Platform, ProductSource } from "@/lib/sources/types";
 import { searchRequestSchema } from "./schema";
@@ -29,6 +32,8 @@ export type SearchDeps = {
   enabledPlatforms: () => Promise<ReadonlySet<Platform>>;
   // Adds provider calls to today's usage for this source (#23).
   recordUsage: (source: string, calls: number, day: Date) => Promise<void>;
+  // Admin decisions on flagged matches for these listing URLs (#24).
+  readOverrides: (listingUrls: string[]) => Promise<Override[]>;
   now: () => Date;
 };
 
@@ -68,20 +73,46 @@ export async function handleSearch(
     cache: deps.cache,
     now: deps.now,
   });
-  // Applied when serving, not before caching, so a switch takes effect on
-  // cached results at once and turning a platform back on restores it.
-  const [enabled] = await Promise.all([
-    enabledPlatforms(deps),
+  const [result] = await Promise.all([
+    serve(deps, found, queries),
     found.cached ? undefined : recordUsage(deps, queries.length),
   ]);
-  const result = enabled
-    ? { ...found, listings: dropDisabled(found.listings, enabled) }
-    : found;
   if (userId && parsed.data.recordHistory) {
     await recordHistory(deps, userId, parsed.data.queries[0]);
   }
   if (userId) await refreshPrices(deps, userId, result.listings);
   return Response.json(result);
+}
+
+// Platform switches (#23) and flag decisions (#24) are applied when serving,
+// not before caching, so they take effect on cached results at once and
+// undoing one restores the listing.
+async function serve(
+  deps: SearchDeps,
+  found: SearchResult,
+  queries: readonly string[],
+): Promise<SearchResult> {
+  const [enabled, overrides] = await Promise.all([
+    enabledPlatforms(deps),
+    listingOverrides(deps, found.listings),
+  ]);
+  const shown = enabled
+    ? dropDisabled(found.listings, enabled)
+    : found.listings;
+  return {
+    ...found,
+    listings: applyOverrides(shown, overrides, searchHash(queries)),
+  };
+}
+
+// A broken override table must not take search down: serve unfiltered.
+async function listingOverrides(deps: SearchDeps, listings: Listing[]) {
+  try {
+    return await deps.readOverrides(listings.map((l) => l.url));
+  } catch (e) {
+    warn("listing override read failed", e);
+    return [];
+  }
 }
 
 // A broken switch table must not take search down: serve every platform.
