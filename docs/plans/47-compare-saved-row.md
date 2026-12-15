@@ -40,3 +40,24 @@ Issue #47 is a follow-up from #20. DESIGN §4.3 ends the Compare table's last ro
   - signed-in shopper: heart toggles and the header count changes;
   - guest: the dialog opens;
   - width 390 px: the table scrolls inside its box.
+
+## Results
+
+- Gate passes: lint (0 errors), format, typecheck, 1024 tests. Coverage with the test database passes both thresholds. `npm audit --audit-level=high` exits 0.
+- **Browser check on the dev server** (fixture search):
+  - **Guest:** tapping a heart opens "Sign in to save … to your wishlist", with `…&budget=200&save=aura-q45-amazon` in the return URL.
+  - **Signed in** (throwaway seeded session, deleted afterwards):
+    - Saving Vellum switches the header from Wishlist (0) to (1) with no refresh, and the heart is pressed.
+    - After a reload it is still pressed.
+    - Removing it goes back to (0).
+  - **At 390 px:** the document is 375 px wide (no page overflow). The labelled Save button wraps under View on {Platform} inside the table's scroll box.
+
+## Review (feature-reviewer, request changes → fixed)
+
+| Finding                                                                                                              | Severity          | Outcome                                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------- | ----------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A pending `save=` ran without any confirmation when Compare fell back to its empty state (one compared listing gone) | Medium            | Fixed: `CompareEmpty` renders the saved banner; test added                                                                                                                        |
+| Icon-only heart vs the mockup's "Saved ♥"                                                                            | Low               | Fixed: `SaveButton` `labelled` variant shows "Save"/"Saved" next to the heart on Compare. The accessible name stays "Save {title} to wishlist" with `aria-pressed`, as on Results |
+| +1 announced for an already-saved item (200)                                                                         | Low, pre-existing | Already tracked in #57                                                                                                                                                            |
+| "isn't in these results" wording for a non-column id on Compare                                                      | Nit               | Kept: `save=` always comes from a column, so this is effectively unreachable                                                                                                      |
+| Listener and URL cleanup between tests                                                                               | Nit               | Fixed (`afterEach` / `beforeEach`)                                                                                                                                                |
