@@ -29,3 +29,22 @@ Issue #51 is a follow-up from the #43 review. `usePendingSave` and `dropPendingR
 ## Checks
 
 Gate, coverage, audit. A short browser check on the dev server: an empty fixture search with `save=` for a signed-in shopper.
+
+## Results
+
+- Gate passes: lint (0 errors), format, typecheck, 1040 tests. Coverage with the test database passes both thresholds. `npm audit --audit-level=high` exits 0.
+- Browser check on the dev server, 390 px wide, throwaway signed-in session (deleted afterwards), empty fixture search:
+  - `/results?q=…&budget=200&save=aura-q45-amazon` shows "That product isn't in these results any more, so it wasn't saved." above the panel.
+  - The URL becomes `?q=…&budget=200`.
+  - No page overflow.
+  - The check also showed that the note sat flush against the panel; it now has a gap below it.
+
+## Review (feature-reviewer, approve with nits → addressed)
+
+| Finding                                                                                     | Severity            | Outcome                                                                                       |
+| ------------------------------------------------------------------------------------------- | ------------------- | --------------------------------------------------------------------------------------------- |
+| A missing `report=` in non-empty results gets no note (save does)                           | Low, outside the AC | Follow-up #61                                                                                 |
+| Every source failed: the pending action was dropped, and the note blamed a vanished listing | Low                 | Fixed: an outage keeps `save=`/`report=` so a reload can retry, and shows no note (red/green) |
+| The one-shot ref didn't match the effect's dependencies                                     | Nit                 | Fixed: ref removed (`dropPending` is already a no-op once the parameter is gone)              |
+| The note sat flush against the panel                                                        | Nit                 | Fixed: a wrapper puts the gap below                                                           |
+| A live region mounts already filled; the note comes before the `h1`                         | Nit                 | Kept: same as the existing ranked-list banner                                                 |
