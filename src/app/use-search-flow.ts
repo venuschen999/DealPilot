@@ -23,6 +23,7 @@ import {
   SELECTABLE_PLATFORMS,
   type SelectablePlatform,
 } from "@/lib/search/platforms";
+import type { InitialSearch } from "@/lib/search-form/initial";
 import type { PickedImage } from "./ImagePicker";
 
 export type Phase =
@@ -47,9 +48,14 @@ const EMPTY_FIELDS: TypedFields = {
 
 // Two presses of one button (docs/plans/16-search-page.md): the first reads
 // the item and shows editable attributes; the second opens Results with them.
-export function useSearchFlow(prepareImage: (file: File) => Promise<Blob>) {
+export function useSearchFlow(
+  prepareImage: (file: File) => Promise<Blob>,
+  initial?: InitialSearch,
+) {
   const router = useRouter();
-  const [fields, setFields] = useState<TypedFields>(EMPTY_FIELDS);
+  const [fields, setFields] = useState<TypedFields>(
+    initial?.fields ?? EMPTY_FIELDS,
+  );
   const [image, setImage] = useState<PickedImage | null>(null);
   const [imageError, setImageError] = useState<string | null>(null);
   const [errors, setErrors] = useState<SearchErrors>({});
@@ -57,8 +63,9 @@ export function useSearchFlow(prepareImage: (file: File) => Promise<Blob>) {
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
   // #43: which platforms Results shows. Not part of what the model reads, so
   // changing them never marks the extracted attributes out of date.
-  const [platforms, setPlatforms] =
-    useState<readonly SelectablePlatform[]>(SELECTABLE_PLATFORMS);
+  const [platforms, setPlatforms] = useState<readonly SelectablePlatform[]>(
+    initial?.platforms ?? SELECTABLE_PLATFORMS,
+  );
   const [platformError, setPlatformError] = useState<string | null>(null);
   usePreviewCleanup(image);
 

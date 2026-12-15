@@ -66,3 +66,16 @@ export function appendContextParams(
   const platforms = platformsParam(context.platforms);
   if (platforms) params.set("platforms", platforms);
 }
+
+// Refine search (#50): back to the Search page with the search it came from.
+// The budget is the search's own (URL) budget, not a slider position.
+export function refineSearchHref(o: {
+  query: string;
+  budget: number | undefined;
+  context: SearchContext;
+}): string {
+  const params = new URLSearchParams({ q: o.query });
+  if (o.budget !== undefined) params.set("budget", String(o.budget));
+  appendContextParams(params, o.context);
+  return `/?${params.toString()}`;
+}

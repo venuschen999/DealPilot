@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import type { TypedFields } from "@/lib/search-form/extract-client";
+import type { InitialSearch } from "@/lib/search-form/initial";
 import type { SearchErrors } from "@/lib/search-form/validate";
 import { AttributesPanel } from "./AttributesPanel";
 import { ImagePicker } from "./ImagePicker";
@@ -14,13 +15,15 @@ import { useSearchFlow } from "./use-search-flow";
 type Props = {
   // Injected in tests: jsdom has no canvas to shrink photos with.
   prepareImage?: (file: File) => Promise<Blob>;
+  // #50: Refine search reopens the form with the current search.
+  initial?: InitialSearch;
 };
 
 // DESIGN.md §4.1 search card. State and the two-press flow live in
 // useSearchFlow; this component only renders.
-export function SearchForm({ prepareImage = prepareUpload }: Props) {
+export function SearchForm({ prepareImage = prepareUpload, initial }: Props) {
   const ids = useIds();
-  const flow = useSearchFlow(prepareImage);
+  const flow = useSearchFlow(prepareImage, initial);
   const { fields, errors, phase, setField } = flow;
   return (
     <form
