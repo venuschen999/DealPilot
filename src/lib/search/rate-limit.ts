@@ -58,7 +58,8 @@ export function rateLimitKey(userId: string | null, headers: Headers): string {
 // Vercel overwrites x-real-ip and x-forwarded-for with the real client IP,
 // so they are trusted only there (it sets VERCEL=1). On any other host a
 // client could send its own and get a fresh bucket per request, so every
-// guest shares one key instead (#64).
+// guest shares one key instead (#64). (`vercel dev` also sets VERCEL=1, but
+// only on a developer's machine, never a deploy path.)
 export function clientIp(
   headers: Headers,
   onVercel = process.env.VERCEL === "1",

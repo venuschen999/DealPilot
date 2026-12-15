@@ -33,6 +33,13 @@ describe("linkLimitKeys (#56)", () => {
     expect(a.email).not.toContain("example");
     expect(a.ip).toBe("link-ip:1.2.3.4");
   });
+
+  it("#64: off Vercel the IP headers are ignored, so a spoofed one buys nothing", () => {
+    vi.stubEnv("VERCEL", "");
+    expect(linkLimitKeys("you@example.com", headersFrom("1.2.3.4")).ip).toBe(
+      "link-ip:unknown",
+    );
+  });
 });
 
 describe("mayEmailLink (#56)", () => {
