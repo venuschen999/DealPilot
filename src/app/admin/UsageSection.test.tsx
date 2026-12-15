@@ -87,6 +87,26 @@ describe("UsageSection metric cards (#23, #53)", () => {
 });
 
 describe("UsageSection searches per day (#53)", () => {
+  it("#53: a month labels every fifth day, ending today, so it fits the card", () => {
+    const { container } = renderSection({ window: rangeWindow(NOW, "30d") });
+    const [values, dates] = container.querySelectorAll(
+      'section[aria-labelledby="searches-title"] ol[aria-hidden="true"]',
+    );
+    const labelled = (list: Element | undefined) =>
+      [...(list?.querySelectorAll("li") ?? [])].filter(
+        (li) => li.textContent?.trim() !== "",
+      );
+    expect(labelled(dates).map((li) => li.textContent)).toEqual([
+      "Nov 19",
+      "Nov 24",
+      "Nov 29",
+      "Dec 4",
+      "Dec 9",
+      "Dec 14",
+    ]);
+    expect(values?.querySelectorAll("svg")).toHaveLength(30);
+  });
+
   it("#53 review: keyboard users can scroll the chart", () => {
     renderSection({ window: rangeWindow(NOW, "30d") });
     const box = screen.getByRole("region", { name: "Searches per day chart" });
