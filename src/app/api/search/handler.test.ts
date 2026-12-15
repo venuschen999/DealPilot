@@ -377,7 +377,7 @@ describe("POST /api/search admin source switches (#23)", () => {
     const refreshSavedPrices = vi.fn<SearchDeps["refreshSavedPrices"]>(
       async () => {},
     );
-    await handleSearch(
+    const res = await handleSearch(
       post({ queries: ["headphones"] }),
       deps({
         ...withoutTarget,
@@ -385,8 +385,11 @@ describe("POST /api/search admin source switches (#23)", () => {
         getUserId: async () => "user-1",
       }),
     );
-    const seen = refreshSavedPrices.mock.calls[0][1] as { platform?: string }[];
-    expect(seen.some((l) => l.platform === "TARGET")).toBe(false);
+    const served = (await res.json()).listings.map(
+      (l: { url: string }) => l.url,
+    );
+    const seen = refreshSavedPrices.mock.calls[0][1].map((l) => l.url);
+    expect(seen).toEqual(served);
   });
 });
 
