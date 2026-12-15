@@ -19,9 +19,14 @@ export function windowStart(now: Date): Date {
   return new Date(ms - (ms % RATE_LIMIT_WINDOW_MS));
 }
 
-// `count` includes the search being decided.
-export function decide(count: number, now: Date): RateLimitDecision {
-  if (count <= RATE_LIMIT_MAX) return { allowed: true };
+// `count` includes the request being decided. `max` defaults to the search
+// limit; magic links use their own (#56).
+export function decide(
+  count: number,
+  now: Date,
+  max = RATE_LIMIT_MAX,
+): RateLimitDecision {
+  if (count <= max) return { allowed: true };
   const windowEnd = windowStart(now).getTime() + RATE_LIMIT_WINDOW_MS;
   return {
     allowed: false,
@@ -31,14 +36,14 @@ export function decide(count: number, now: Date): RateLimitDecision {
 
 // Per-process limiter for tests and local tools; production uses the
 // PostgreSQL one because serverless instances don't share memory.
-export function createMemoryRateLimiter(): RateLimiter {
+export function createMemoryRateLimiter(max = RATE_LIMIT_MAX): RateLimiter {
   const counts = new Map<string, number>();
   return {
     async hit(key, now) {
       const slot = `${key}@${windowStart(now).getTime()}`;
       const count = (counts.get(slot) ?? 0) + 1;
       counts.set(slot, count);
-      return decide(count, now);
+      return decide(count, now, max);
     },
   };
 }
@@ -51,7 +56,7 @@ export function rateLimitKey(userId: string | null, headers: Headers): string {
   return key.slice(0, MAX_KEY_LENGTH);
 }
 
-function clientIp(headers: Headers): string {
+export function clientIp(headers: Headers): string {
   const forwarded = headers.get("x-forwarded-for")?.split(",")[0];
   return (headers.get("x-real-ip") ?? forwarded)?.trim() || "unknown";
 }

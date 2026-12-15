@@ -2,7 +2,9 @@ import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import Resend from "next-auth/providers/resend";
 import { createAuthAdapter } from "@/lib/auth/adapter";
+import { mayEmailLink } from "@/lib/auth/link-throttle";
 import { sendMagicLink } from "@/lib/auth/magic-link-email";
+import { withLinkThrottle } from "@/lib/auth/throttled-send";
 import { prisma } from "@/lib/db/prisma";
 
 const ONE_DAY_SECONDS = 24 * 60 * 60;
@@ -24,15 +26,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
       apiKey: process.env.AUTH_RESEND_KEY ?? "unused-in-development",
       from: process.env.EMAIL_FROM,
       maxAge: ONE_DAY_SECONDS,
-      sendVerificationRequest: ({ identifier, url }) =>
-        sendMagicLink(
-          { to: identifier, url },
-          {
+      // Rate-limited per address and per IP (#56).
+      sendVerificationRequest: withLinkThrottle(
+        (email) =>
+          sendMagicLink(email, {
             nodeEnv: process.env.NODE_ENV,
             apiKey: process.env.AUTH_RESEND_KEY,
             from: process.env.EMAIL_FROM,
-          },
-        ),
+          }),
+        mayEmailLink,
+      ),
     }),
   ],
   pages: { signIn: "/sign-in", verifyRequest: "/sign-in", error: "/sign-in" },

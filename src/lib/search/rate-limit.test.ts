@@ -85,3 +85,20 @@ describe("rateLimitKey", () => {
     expect(key.length).toBeLessThanOrEqual(64);
   });
 });
+
+describe("custom limits (#56)", () => {
+  const now = new Date(Date.UTC(2026, 11, 13, 12, 0, 0));
+
+  it("decide honours a smaller max", () => {
+    expect(decide(5, now, 5)).toEqual({ allowed: true });
+    expect(decide(6, now, 5).allowed).toBe(false);
+  });
+
+  it("a memory limiter with max 5 refuses the 6th hit in a window", async () => {
+    const limiter = createMemoryRateLimiter(5);
+    for (let i = 0; i < 5; i++) {
+      expect((await limiter.hit("k", now)).allowed).toBe(true);
+    }
+    expect((await limiter.hit("k", now)).allowed).toBe(false);
+  });
+});
