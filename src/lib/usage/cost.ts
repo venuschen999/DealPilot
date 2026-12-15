@@ -11,3 +11,11 @@ const COST_PER_CALL_USD: Record<string, number> = {
 export function estimateCostUsd(source: string, calls: number): number {
   return (COST_PER_CALL_USD[source] ?? 0) * calls;
 }
+
+const SOURCE_LABELS: Record<string, string> = {
+  [GOOGLE_SHOPPING_SOURCE_ID]: "Google Shopping (SerpApi)",
+};
+
+export function sourceLabel(source: string): string {
+  return SOURCE_LABELS[source] ?? source;
+}

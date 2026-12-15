@@ -25,3 +25,13 @@ export function usageTotals(rows: readonly UsageDay[]) {
   const cost = rows.reduce((sum, r) => sum + r.estCostUsd, 0);
   return { calls, estCostUsd: Math.round(cost * 100) / 100 };
 }
+
+const shortDate = new Intl.DateTimeFormat("en-US", {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+});
+
+export function formatUsageDate(date: string): string {
+  return shortDate.format(new Date(`${date}T00:00:00Z`));
+}
