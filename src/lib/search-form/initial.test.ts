@@ -18,7 +18,7 @@ describe("initialSearch (#50)", () => {
     ).toEqual({
       fields: {
         product: "wireless headphones",
-        features: "",
+        features: "ANC",
         budget: "199.5",
         brand: "Sony",
         size: "Large",
@@ -51,5 +51,21 @@ describe("initialSearch (#50)", () => {
     expect(fields.budget).toBe("");
     expect(fields.brand).toBe("");
     expect(platforms).toBeNull();
+  });
+  it("#50 review: carries several accepted features back as one line", () => {
+    const { fields } = initialSearch({
+      a: JSON.stringify({ features: ["ANC", "Long battery"] }),
+    });
+    expect(fields.features).toBe("ANC, Long battery");
+  });
+
+  it("#50 review: leaves out a budget the Search form would reject", () => {
+    expect(initialSearch({ budget: "0" }).fields.budget).toBe("");
+    expect(initialSearch({ budget: "99999999999" }).fields.budget).toBe("");
+  });
+
+  it("#50 review: an oversized attributes value is ignored", () => {
+    const a = JSON.stringify({ brand: "x".repeat(5000) });
+    expect(initialSearch({ a }).fields.brand).toBe("");
   });
 });
