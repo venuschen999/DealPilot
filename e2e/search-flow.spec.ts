@@ -20,11 +20,14 @@ test("US-1, US-5 AC1, #25 AC1: homepage search → Results → Compare", async (
   expect(api.extractFields[0]).toEqual(SHOPPER);
 
   // Results carries the confirmed search: the first query as q, the others as
-  // qs, the edited attributes as a, the typed budget as budget.
+  // qs, the edited attributes as a, the typed budget as budget, the typed
+  // product text as t.
   const url = new URL(page.url());
   expect(url.searchParams.get("q")).toBe(GENERATED_QUERIES[0]);
   expect(url.searchParams.getAll("qs")).toEqual(GENERATED_QUERIES.slice(1));
   expect(url.searchParams.get("budget")).toBe(SHOPPER.budget);
+  // #22: the typed Product text travels as t, for wrong-match reports.
+  expect(url.searchParams.get("t")).toBe(SHOPPER.product);
   expect(JSON.parse(url.searchParams.get("a") ?? "null")).toEqual({
     ...EXTRACTED,
     features: MODEL_FEATURES,

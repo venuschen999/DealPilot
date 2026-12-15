@@ -70,7 +70,7 @@ test.describe("US-2 AC4 (#22): report a wrong match", () => {
     }
   });
 
-  test("US-2 AC4, #22, #25: a report started from the homepage keeps the search's queries and attributes", async ({
+  test("US-2 AC4, #22, #25: a report started from the homepage keeps the typed text, the search's queries and the confirmed attributes", async ({
     page,
     api,
   }, testInfo) => {
@@ -123,9 +123,9 @@ test.describe("US-2 AC4 (#22): report a wrong match", () => {
       userId: user.id,
       listingUrl: expectedListing.url,
       listing: JSON.parse(JSON.stringify(expectedListing)),
-      // The search as run: its first query, and the id of the exact array
-      // the browser sent to /api/search.
-      query: sentQueries[0],
+      // #22 (PR #66): the shopper's own words, not the generated query, and
+      // the id of the exact array the browser sent to /api/search.
+      query: SHOPPER.product,
       queryHash: searchHash(sentQueries),
       reason: "WRONG_COLOR_OR_SIZE",
       note: NOTE,
