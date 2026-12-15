@@ -17,7 +17,9 @@ describe("parseMonthlyBudget (#53)", () => {
 
 describe("budgetNote (#53)", () => {
   it("US-9: shows the budget and how much of it this month has used", () => {
-    expect(budgetNote(250, 44.8)).toBe("Budget $250.00 / month · 18% used");
+    expect(budgetNote(250, 44.8)).toBe(
+      "Budget $250.00 / month · 18% used this month",
+    );
   });
 
   it("says when no budget is set", () => {

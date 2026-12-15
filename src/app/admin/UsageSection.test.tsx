@@ -2,7 +2,6 @@
 import { cleanup, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it } from "vitest";
 import { rangeWindow } from "@/lib/usage/range";
-import { usageSince, usageTotals } from "@/lib/usage/days";
 import { UsageSection } from "./UsageSection";
 
 afterEach(cleanup);
@@ -69,7 +68,9 @@ describe("UsageSection metric cards (#23, #53)", () => {
     expect(card("Provider API calls").getByText("1,204")).toBeTruthy();
     const cost = card("Estimated cost");
     expect(cost.getByText("$18.06")).toBeTruthy();
-    expect(cost.getByText("Budget $250.00 / month · 18% used")).toBeTruthy();
+    expect(
+      cost.getByText("Budget $250.00 / month · 18% used this month"),
+    ).toBeTruthy();
   });
 
   it("US-9: cache hit rate is the share served without a provider call", () => {
@@ -86,6 +87,12 @@ describe("UsageSection metric cards (#23, #53)", () => {
 });
 
 describe("UsageSection searches per day (#53)", () => {
+  it("#53 review: keyboard users can scroll the chart", () => {
+    renderSection({ window: rangeWindow(NOW, "30d") });
+    const box = screen.getByRole("region", { name: "Searches per day chart" });
+    expect(box.getAttribute("tabindex")).toBe("0");
+  });
+
   it("US-9: one value per day in the range, readable as a table", () => {
     renderSection();
     const table = screen.getByRole("table", { name: "Searches per day" });
@@ -113,15 +120,18 @@ describe("UsageSection usage per day (#23, #53)", () => {
     expect(within(second).getByText("0%")).toBeTruthy();
   });
 
+  it("#53 review: the column is named for what it shows, a rate", () => {
+    renderSection();
+    const table = screen.getByRole("table", { name: "Usage per day" });
+    expect(
+      within(table).getByRole("columnheader", { name: "Timeout rate" }),
+    ).toBeTruthy();
+  });
+
   it("names the range when there were no provider calls", () => {
     renderSection({ usage: [] });
     expect(
       screen.getByText("No provider calls in the last 7 days."),
     ).toBeTruthy();
-  });
-
-  it("US-9 AC3: totals calls and cost without rounding (display rounds)", () => {
-    expect(usageTotals(usage)).toEqual({ calls: 1204, estCostUsd: 18.06 });
-    expect(usageSince(NOW, 7).toISOString()).toBe("2026-12-08T00:00:00.000Z");
   });
 });

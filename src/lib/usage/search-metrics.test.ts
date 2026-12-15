@@ -7,6 +7,7 @@ const window = {
   days: 3,
   previousSince: day("2026-12-09"),
   label: "Last 3 days",
+  range: "7d" as const,
 };
 const stats = [
   { date: "2026-12-10", searches: 10, cacheHits: 2 },

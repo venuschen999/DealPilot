@@ -35,4 +35,13 @@ describe("RangeSelect (#53, DESIGN §4.7)", () => {
       scroll: false,
     });
   });
+
+  it("#53 review: shows the chosen range while its figures load", async () => {
+    // replace never re-renders with a new value here: the load is pending.
+    replace.mockImplementation(() => new Promise(() => {}));
+    render(<RangeSelect value="7d" />);
+    const select = screen.getByRole("combobox", { name: "Range" });
+    await userEvent.selectOptions(select, "30d");
+    expect((select as HTMLSelectElement).value).toBe("30d");
+  });
 });

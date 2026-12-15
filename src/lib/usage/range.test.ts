@@ -24,6 +24,7 @@ describe("rangeWindow (#53)", () => {
       days: 7,
       previousSince: day("2026-12-01"),
       label: "Last 7 days",
+      range: "7d",
     });
   });
 
@@ -33,6 +34,7 @@ describe("rangeWindow (#53)", () => {
       days: 30,
       previousSince: day("2026-10-16"),
       label: "Last 30 days",
+      range: "30d",
     });
   });
 
@@ -42,6 +44,7 @@ describe("rangeWindow (#53)", () => {
       days: 14,
       previousSince: day("2026-11-17"),
       label: "This month",
+      range: "month",
     });
   });
 });

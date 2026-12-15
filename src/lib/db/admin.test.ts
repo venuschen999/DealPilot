@@ -19,6 +19,7 @@ const DEC_15 = new Date("2026-12-15T00:00:00Z");
 // no real search can land on, and delete them afterwards.
 const STAT_DAY_1 = new Date("1990-01-01T00:00:00Z");
 const STAT_DAY_2 = new Date("1990-01-02T00:00:00Z");
+const STAT_DAY_3 = new Date("1990-01-03T00:00:00Z");
 
 describe.skipIf(!isTestDb)("#23 admin queries (test database)", () => {
   let db: PrismaClient;
@@ -31,7 +32,7 @@ describe.skipIf(!isTestDb)("#23 admin queries (test database)", () => {
     await db.sourceConfig.deleteMany({ where: { platform: "TARGET" } });
     await db.apiUsage.deleteMany({ where: { source: { startsWith: RUN } } });
     await db.searchStat.deleteMany({
-      where: { date: { gte: STAT_DAY_1, lte: STAT_DAY_2 } },
+      where: { date: { gte: STAT_DAY_1, lte: STAT_DAY_3 } },
     });
     await db.$disconnect();
   });
@@ -108,5 +109,17 @@ describe.skipIf(!isTestDb)("#23 admin queries (test database)", () => {
       { date: "1990-01-01", searches: 2, cacheHits: 1 },
       { date: "1990-01-02", searches: 1, cacheHits: 1 },
     ]);
+  });
+
+  it("#53 review: concurrent first searches of a day all count", async () => {
+    await Promise.all(
+      Array.from({ length: 20 }, () =>
+        recordSearchStat(db, { day: STAT_DAY_3, cached: false }),
+      ),
+    );
+    const [row] = (await readSearchStats(db, STAT_DAY_3)).filter(
+      (r) => r.date === "1990-01-03",
+    );
+    expect(row?.searches).toBe(20);
   });
 });
