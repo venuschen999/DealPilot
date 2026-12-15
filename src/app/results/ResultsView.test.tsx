@@ -698,6 +698,60 @@ describe("ResultsView — pending report and the budget (#22 review 1)", () => {
   });
 });
 
+describe("ResultsView — a pending report whose listing is gone (#61)", () => {
+  const MISSING =
+    "That product isn't in these results any more, so it wasn't reported.";
+
+  function renderPending(pendingReport: string, signedIn = true) {
+    window.history.replaceState(
+      null,
+      "",
+      `/results?q=wireless+headphones&budget=60&report=${pendingReport}`,
+    );
+    stubSearch({ body: response });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        initialBudget={60}
+        signedIn={signedIn}
+        pendingReport={pendingReport}
+      />,
+    );
+  }
+
+  it("US-2 AC4, US-8: a report= listing missing from non-empty results says it wasn't reported", async () => {
+    renderPending("gone-id");
+    await screen.findByRole("list", { name: "Ranked listings" });
+    expect(await screen.findByText(MISSING)).toBeTruthy();
+    await waitFor(() =>
+      expect(window.location.search).toBe("?q=wireless+headphones&budget=60"),
+    );
+    await userEvent
+      .setup()
+      .click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(screen.queryByText(MISSING)).toBeNull();
+  });
+
+  it("US-2 AC4, US-8: an over-budget card still counts as present, so no notice", async () => {
+    polyfillDialog();
+    renderPending("aura-q45-amazon"); // over the $60 budget
+    await screen.findByRole("list", { name: "Ranked listings" });
+    await waitFor(() =>
+      expect(window.location.search).toBe("?q=wireless+headphones&budget=60"),
+    );
+    expect(screen.queryByText(MISSING)).toBeNull();
+  });
+
+  it("US-8: a guest with a stale report= link sees no notice", async () => {
+    renderPending("gone-id", false);
+    await screen.findByRole("list", { name: "Ranked listings" });
+    await waitFor(() =>
+      expect(window.location.search).toBe("?q=wireless+headphones&budget=60"),
+    );
+    expect(screen.queryByText(MISSING)).toBeNull();
+  });
+});
+
 describe("ResultsView — platform filter (#43)", () => {
   const amazonAndTarget = {
     extraQueries: [],
