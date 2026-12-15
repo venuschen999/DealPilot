@@ -3,6 +3,7 @@ import {
   EMPTY_CONTEXT,
   appendContextParams,
   parseSearchContext,
+  refineSearchHref,
 } from "./search-context";
 
 describe("parseSearchContext", () => {
@@ -90,5 +91,39 @@ describe("platforms in the search context (#43)", () => {
     const params = new URLSearchParams();
     appendContextParams(params, parseSearchContext({}));
     expect(params.has("platforms")).toBe(false);
+  });
+});
+
+describe("refineSearchHref (#50)", () => {
+  it("US-1 / #43: carries the whole search back to the Search page", () => {
+    const href = refineSearchHref({
+      query: "wireless headphones",
+      budget: 200,
+      context: {
+        extraQueries: ["anc headphones"],
+        attributes: { brand: "Sony", features: ["ANC"] },
+        platforms: ["AMAZON"],
+      },
+    });
+    const url = new URL(href, "http://x.test");
+    expect(url.pathname).toBe("/");
+    expect(url.searchParams.get("q")).toBe("wireless headphones");
+    expect(url.searchParams.get("budget")).toBe("200");
+    expect(url.searchParams.getAll("qs")).toEqual(["anc headphones"]);
+    expect(JSON.parse(url.searchParams.get("a") ?? "null")).toEqual({
+      brand: "Sony",
+      features: ["ANC"],
+    });
+    expect(url.searchParams.get("platforms")).toBe("AMAZON");
+  });
+
+  it("omits what the search didn't have", () => {
+    expect(
+      refineSearchHref({
+        query: "tv",
+        budget: undefined,
+        context: EMPTY_CONTEXT,
+      }),
+    ).toBe("/?q=tv");
   });
 });

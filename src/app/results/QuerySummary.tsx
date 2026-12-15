@@ -8,9 +8,11 @@ const plural = (n: number, one: string, many: string) =>
 export function QuerySummary({
   query,
   listings,
+  refineHref,
 }: {
   query: string;
   listings: readonly Listing[];
+  refineHref: string; // #50: the Search page with this search filled in
 }) {
   const platforms = new Set(listings.map((l) => l.platform)).size;
   const exact = listings.filter((l) => l.matchType === "EXACT").length;
@@ -29,7 +31,7 @@ export function QuerySummary({
           </div>
         </div>
         <Link
-          href={`/?q=${encodeURIComponent(query)}`}
+          href={refineHref}
           className="inline-flex min-h-11 items-center rounded-control border border-border-strong bg-surface px-4 text-[15px] font-medium hover:border-ink-3"
         >
           Refine search

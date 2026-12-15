@@ -1,4 +1,6 @@
+import { Suspense } from "react";
 import { SearchForm } from "./SearchForm";
+import { SearchFormFromUrl } from "./SearchFormFromUrl";
 
 const STEPS = [
   {
@@ -33,7 +35,11 @@ export default function Home() {
       </p>
 
       <div className="mt-10">
-        <SearchForm />
+        {/* useSearchParams needs a Suspense boundary to keep the shell static;
+            the empty form is the shell's placeholder until it renders (#50). */}
+        <Suspense fallback={<SearchForm />}>
+          <SearchFormFromUrl />
+        </Suspense>
       </div>
 
       <section aria-labelledby="how-heading" className="mt-14">

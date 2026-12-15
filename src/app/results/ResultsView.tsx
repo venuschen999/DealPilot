@@ -9,7 +9,11 @@ import { rankListings, type RankedListing } from "@/lib/ranking/rank";
 import { DEFAULT_WEIGHTS, type Weights } from "@/lib/ranking/score";
 import { searchQueriesFor } from "@/lib/search/client";
 import type { SearchResponse } from "@/lib/search/response";
-import { EMPTY_CONTEXT, type SearchContext } from "@/lib/search/search-context";
+import {
+  EMPTY_CONTEXT,
+  refineSearchHref,
+  type SearchContext,
+} from "@/lib/search/search-context";
 import type { Listing } from "@/lib/sources/types";
 import { CompareButton, CompareToggle, CompareTray } from "./CompareControls";
 import { ListingCard } from "./ListingCard";
@@ -95,6 +99,11 @@ function SearchResults({ query, ...start }: Start & { query: string }) {
         query={query}
         platforms={context.platforms}
         failedSources={state.data.failedSources}
+        refineHref={refineSearchHref({
+          query,
+          budget: start.initialBudget,
+          context,
+        })}
       />
     );
   }
@@ -174,7 +183,11 @@ function RankedResults({
 
   return (
     <main className="flex-1">
-      <QuerySummary query={query} listings={listings} />
+      <QuerySummary
+        query={query}
+        listings={listings}
+        refineHref={refineSearchHref({ query, budget: initialBudget, context })}
+      />
       <div className={`${PAGE} flex flex-wrap items-start gap-6 py-8`}>
         <PrioritiesPanel
           weights={weights}

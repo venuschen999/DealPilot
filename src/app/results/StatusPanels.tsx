@@ -118,10 +118,12 @@ export function NoListingsOnPlatforms({
   query,
   platforms,
   failedSources,
+  refineHref,
 }: {
   query: string;
   platforms: readonly SelectablePlatform[];
   failedSources: FailedSource[];
+  refineHref: string;
 }) {
   const names = orList(platforms.map((p) => platformLabel(p, "")));
   return (
@@ -137,7 +139,7 @@ export function NoListingsOnPlatforms({
       {/* US-2 AC2: a failed source is named even when nothing is shown. */}
       <SourceFailureNotice sources={failedSources} />
       <Link
-        href={`/?q=${encodeURIComponent(query)}`}
+        href={refineHref}
         className="mt-4 inline-flex min-h-11 items-center font-semibold text-primary underline hover:text-primary-hover"
       >
         Refine search
