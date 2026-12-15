@@ -84,3 +84,10 @@ The browser check ran against a production build (`next build && next start`), b
   - With a server-side `signOut({ redirectTo })`, the page had two `<main>` elements. `cacheComponents` keeps the previous `/account` route, with the deleted account's email, hidden in the page for Back.
   - The action now signs out without redirecting, and the client leaves with `location.replace("/account-deleted")`. After that there is one `<main>`, no email in the page, and Back goes to `/`. There are red and green tests, plus an error message if deletion fails.
 - **Previews.** The Vercel preview toolbar (`vercel.live`) is not in the CSP, so it may be blocked on previews. That is acceptable: it is not part of the app.
+
+### Independent review (feature-reviewer, at `5e3ecdb`): approve with nits
+
+1. **Low, fixed.** A `signOut` failure after a successful delete showed "Couldn't delete your account". The action now logs it and returns: the data and the session row are already gone.
+2. **Low, fixed.** Cancel and Escape could close the dialog while the delete was running. That could hide a failure, or look like a cancel just before the page left anyway. The dialog now stays locked while deleting. It uses `onSubmit` rather than a form action, because React 19 defers state set inside an action until the action ends.
+3. **Low, fixed.** The `dp-signin-email` cookie, which remembers the address for the sign-in page for 24 hours, outlived the account. The action now deletes it. The browser re-check confirmed both it and the session cookie are cleared.
+4. **Low, accepted.** No test asserts that `/account/page.tsx` itself calls `requireUser`. The guard is present in the code and covered by the proxy rule and the action test. A page-level check belongs with the Playwright E2E suite (#25).
