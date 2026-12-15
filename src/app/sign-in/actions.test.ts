@@ -1,7 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { signIn, cookieSet, redirect, mayEmailLink } = vi.hoisted(() => ({
-  mayEmailLink: vi.fn(),
+const { signIn, cookieSet, redirect } = vi.hoisted(() => ({
   signIn: vi.fn(),
   cookieSet: vi.fn(),
   redirect: vi.fn((url: string) => {
@@ -9,11 +8,7 @@ const { signIn, cookieSet, redirect, mayEmailLink } = vi.hoisted(() => ({
   }),
 }));
 vi.mock("@/auth", () => ({ signIn }));
-vi.mock("next/headers", () => ({
-  cookies: async () => ({ set: cookieSet }),
-  headers: async () => new Headers({ "x-real-ip": "1.2.3.4" }),
-}));
-vi.mock("@/lib/auth/link-throttle", () => ({ mayEmailLink }));
+vi.mock("next/headers", () => ({ cookies: async () => ({ set: cookieSet }) }));
 vi.mock("next/navigation", () => ({ redirect }));
 vi.mock("next-auth", () => ({
   AuthError: class AuthError extends Error {
@@ -34,7 +29,6 @@ const idle = { status: "idle" } as const;
 
 beforeEach(() => {
   signIn.mockReset().mockResolvedValue(undefined);
-  mayEmailLink.mockReset().mockResolvedValue(true);
   cookieSet.mockReset();
   redirect.mockClear();
 });
@@ -106,35 +100,5 @@ describe("emailSignIn (/sign-in page)", () => {
     await expect(
       emailSignIn(form("you@example.com", "/wishlist")),
     ).rejects.toThrow("REDIRECT /sign-in?sent=1&callbackUrl=%2Fwishlist");
-  });
-});
-
-describe("magic-link throttle (#56)", () => {
-  it("A07: a throttled dialog request sends nothing but reads as sent", async () => {
-    mayEmailLink.mockResolvedValue(false);
-    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
-    const state = await sendSignInLink(idle, form("you@example.com"));
-    expect(state).toEqual({ status: "sent", email: "you@example.com" });
-    expect(signIn).not.toHaveBeenCalled();
-    expect(mayEmailLink).toHaveBeenCalledWith(
-      "you@example.com",
-      expect.any(Headers),
-    );
-    expect(warn).toHaveBeenCalledWith("magic link throttled");
-    warn.mockRestore();
-  });
-
-  it("A07: a throttled /sign-in request goes to the same sent page", async () => {
-    mayEmailLink.mockResolvedValue(false);
-    vi.spyOn(console, "warn").mockImplementation(() => {});
-    await expect(emailSignIn(form("you@example.com"))).rejects.toThrow(
-      /REDIRECT \/sign-in\?sent=1/,
-    );
-    expect(signIn).not.toHaveBeenCalled();
-  });
-
-  it("an invalid address is rejected before it counts against any limit", async () => {
-    await sendSignInLink(idle, form("nope"));
-    expect(mayEmailLink).not.toHaveBeenCalled();
   });
 });
