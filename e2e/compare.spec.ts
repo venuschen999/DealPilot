@@ -1,20 +1,11 @@
 import type { Page } from "@playwright/test";
 import { expectNoCriticalAxeViolations } from "./support/axe";
+import { AURA, VELLUM, compareToggle } from "./support/results";
 import { expect, test } from "./support/test";
 
-// Starts at /results?q=… because the Search page (#16) is still a placeholder.
+// Enters at a /results URL, as a shared or bookmarked link does. The homepage
+// search → Results → Compare path is e2e/search-flow.spec.ts.
 const RESULTS_URL = "/results?q=wireless+headphones&budget=200";
-const AURA = "AuraSound Q45 Wireless ANC Headphones";
-const VELLUM = "Vellum H7 Noise Cancelling Headphones";
-
-const escapeRegExp = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-// The toggle's name follows its visible label: "Compare {title}" when off,
-// "Comparing {title}" when pressed (WCAG 2.5.3 Label in Name).
-const compareToggle = (page: Page, title: string) =>
-  page.getByRole("button", {
-    name: new RegExp(`^Compar(e|ing) ${escapeRegExp(title)}$`),
-  });
 
 async function selectTwoOnResults(page: Page) {
   await page.goto(RESULTS_URL);

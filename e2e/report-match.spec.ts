@@ -1,10 +1,17 @@
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import type { PrismaClient } from "@prisma/client";
-import { searchQueriesFor } from "../src/lib/search/client";
 import { searchHash } from "../src/lib/search/query-hash";
 import { listingSchema } from "../src/lib/sources/types";
 import { expectNoCriticalAxeViolations } from "./support/axe";
+import { card } from "./support/results";
+import {
+  EXTRACTED,
+  GENERATED_QUERIES,
+  MODEL_FEATURES,
+  SHOPPER,
+  searchFromHomepage,
+} from "./support/search-page";
 import { expect, test } from "./support/test";
 import {
   deleteTestUser,
@@ -14,8 +21,7 @@ import {
   testEmail,
 } from "./support/test-auth";
 
-const QUERY = "wireless headphones";
-const RESULTS_URL = "/results?q=wireless+headphones&budget=200";
+const EXTRA_FEATURE = "Folds flat for travel";
 const LISTING_ID = "vellum-h7-target";
 const NOTE = "This is the on-ear H7 Lite, not the over-ear H7.";
 
@@ -64,7 +70,7 @@ test.describe("US-2 AC4 (#22): report a wrong match", () => {
     }
   });
 
-  test("US-2 AC4, #25: a signed-in shopper reports a Results card through POST /api/flags", async ({
+  test("US-2 AC4, #22, #25: a report started from the homepage keeps the search's queries and attributes", async ({
     page,
     api,
   }, testInfo) => {
@@ -75,12 +81,13 @@ test.describe("US-2 AC4 (#22): report a wrong match", () => {
       select: { id: true },
     });
 
-    await page.goto(RESULTS_URL);
-    const card = page.getByRole("article", {
-      name: expectedListing.title,
-      exact: true,
-    });
-    await card
+    await searchFromHomepage(page, { extraFeature: EXTRA_FEATURE });
+    const sentQueries = api.searchQueries[0];
+    expect(sentQueries).toEqual(GENERATED_QUERIES);
+    expect(sentQueries).not.toContain(SHOPPER.product);
+
+    const listingCard = card(page, expectedListing.title);
+    await listingCard
       .getByRole("button", { name: "Not what you searched for?" })
       .click();
 
@@ -106,25 +113,31 @@ test.describe("US-2 AC4 (#22): report a wrong match", () => {
     await dialog.getByRole("button", { name: "Submit report" }).click();
     expect((await posted).status()).toBe(201);
     await expect(dialog).toBeHidden();
-    await expect(card.getByRole("status")).toHaveText(
+    await expect(listingCard.getByRole("status")).toHaveText(
       "Thanks, we'll review this listing",
     );
 
-    // Single-query flow (#16 not merged): Results searched for exactly [q].
-    expect(searchQueriesFor(QUERY)).toEqual([QUERY]);
     const rows = await db.matchFlag.findMany({ where: { userId: user.id } });
     expect(rows).toHaveLength(1);
     expect(rows[0]).toMatchObject({
       userId: user.id,
       listingUrl: expectedListing.url,
       listing: JSON.parse(JSON.stringify(expectedListing)),
-      query: QUERY,
-      queryHash: searchHash(searchQueriesFor(QUERY)),
-      attributes: { budget: 200 },
+      // The search as run: its first query, and the id of the exact array
+      // the browser sent to /api/search.
+      query: sentQueries[0],
+      queryHash: searchHash(sentQueries),
       reason: "WRONG_COLOR_OR_SIZE",
       note: NOTE,
       status: "OPEN",
       resolution: null,
+    });
+    // Every confirmed attribute, including the feature added in Edit
+    // attributes, plus the search's budget. Nothing else.
+    expect(rows[0].attributes).toEqual({
+      ...EXTRACTED,
+      features: [...MODEL_FEATURES, EXTRA_FEATURE],
+      budget: Number(SHOPPER.budget),
     });
     expect(api.flagReports).toBe(1);
     expect(api.searchCalls).toBe(1);

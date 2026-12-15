@@ -1,4 +1,5 @@
 import { defineConfig, devices } from "@playwright/test";
+import { testDatabaseUrl } from "./e2e/support/test-auth";
 
 // E2E runs against a production build (`npm run build` first). The config never
 // builds, so a build can never overlap a running server.
@@ -47,9 +48,23 @@ export default defineConfig({
     env: {
       // `next start` off Vercel: Auth.js must be told to trust localhost.
       AUTH_TRUST_HOST: "true",
-      // The server also inherits DATABASE_URL: signed-in specs need it on a
-      // local *_test database (see e2e/support/test-auth.ts).
       AUTH_SECRET: process.env.AUTH_SECRET,
+      // Empty, even if the shell or .env has real ones: the server can never
+      // reach a live model or shopping provider. The browser's search,
+      // extract and explain calls are answered in the test worker anyway
+      // (e2e/support/search-mock.ts).
+      ANTHROPIC_API_KEY: "",
+      SERPAPI_API_KEY: "",
+      // No email or Google sign-in from a test run, and the same sign-in
+      // page under axe on every machine.
+      AUTH_RESEND_KEY: "",
+      AUTH_GOOGLE_ID: "",
+      AUTH_GOOGLE_SECRET: "",
+      // Only ever the checked local *_test database. Set explicitly so the
+      // server can't fall back to whatever .env names; without one it gets
+      // an address that never connects.
+      DATABASE_URL:
+        testDatabaseUrl() ?? "postgresql://e2e.invalid:1/no_database_test",
     },
   },
 });
