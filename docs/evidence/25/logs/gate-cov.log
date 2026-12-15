@@ -1,0 +1,67 @@
+
+> dealpilot@0.1.0 test:coverage
+> vitest run --coverage
+
+(!) Your Vite config uses features that are unsupported by `configLoader: 'native'`, which is planned to become the default in a future major version of Vite:
+  - ESM syntax in a file loaded as CommonJS (vitest.config.ts:1:1). Use a `.mjs` extension or set `"type": "module"` in the closest package.json
+Set `VITE_CONFIG_NATIVE_IGNORE_WARNING=true` to suppress this warning.
+The plugin "vite-tsconfig-paths" is detected. Vite now supports tsconfig paths resolution natively via the resolve.tsconfigPaths option. You can remove the plugin and set resolve.tsconfigPaths: true in your Vite config instead.
+
+ RUN  v4.1.12 <repo>
+      Coverage enabled with v8
+
+
+ Test Files  106 passed (106)
+      Tests  1133 passed (1133)
+   Start at  00:04:56
+   Duration  7.39s (transform 2.74s, setup 0ms, import 9.58s, tests 17.47s, environment 5.96s)
+
+ % Coverage report from v8
+-------------------|---------|----------|---------|---------|-------------------
+File               | % Stmts | % Branch | % Funcs | % Lines | Uncovered Line #s 
+-------------------|---------|----------|---------|---------|-------------------
+All files          |   98.35 |    94.45 |    98.7 |   99.06 |                   
+ admin             |     100 |       96 |     100 |     100 |                   
+  flag-review.ts   |     100 |    97.22 |     100 |     100 | 86                
+  labels.ts        |     100 |       50 |     100 |     100 | 40                
+ ai                |   99.37 |    93.33 |     100 |     100 |                   
+  ...n-listings.ts |     100 |    88.57 |     100 |     100 | 73,128,190,218    
+  ...attributes.ts |     100 |    92.85 |     100 |     100 | 42                
+  ...ay-fixture.ts |    90.9 |       80 |     100 |     100 | 15                
+ auth              |   95.12 |    97.33 |   90.62 |   94.59 |                   
+  api-session.ts   |       0 |        0 |       0 |       0 | 6                 
+  callback-url.ts  |      95 |      100 |     100 |   94.11 | 13                
+  link-throttle.ts |       0 |      100 |       0 |       0 | 11-17             
+  session.ts       |       0 |      100 |       0 |       0 | 7-8               
+ compare           |     100 |    97.95 |     100 |     100 |                   
+  ...are-params.ts |     100 |    97.43 |     100 |     100 | 99                
+ db                |   97.38 |    83.54 |     100 |     100 |                   
+  flag-review.ts   |   96.25 |    82.35 |     100 |     100 | ...25,234,258-274 
+  prisma.ts        |     100 |       75 |     100 |     100 | 9                 
+  wishlist.ts      |   96.96 |    78.57 |     100 |     100 | 60-80,129         
+ deploy            |   94.64 |    94.33 |     100 |   97.95 |                   
+  build-plan.mts   |   94.64 |    94.33 |     100 |   97.95 | 32                
+ explain           |   98.14 |    94.04 |     100 |   98.78 |                   
+  check.ts         |     100 |    97.36 |     100 |     100 | 53                
+  summary.ts       |    93.1 |       80 |     100 |   95.65 | 75                
+ search            |   99.35 |    95.78 |   98.11 |   99.25 |                   
+  rate-limit.ts    |     100 |    93.75 |     100 |     100 | 76                
+  ...ch-context.ts |     100 |       95 |     100 |     100 | 50                
+  ...h-listings.ts |      95 |    84.61 |   83.33 |   94.44 | 36                
+ search-form       |   98.29 |    94.04 |   96.42 |     100 |                   
+  attributes.ts    |     100 |    92.85 |     100 |     100 | 57,82             
+  ...act-client.ts |   93.54 |     87.5 |      75 |     100 | 59,83,90          
+ ...oogle-shopping |   97.36 |    94.73 |     100 |     100 |                   
+  normalize.ts     |      95 |    93.33 |     100 |     100 | 18,26             
+ wishlist          |   97.72 |    88.88 |     100 |   97.29 |                   
+  client.ts        |   92.85 |      100 |     100 |   91.66 | 46                
+  count-events.ts  |     100 |       50 |     100 |     100 | 12-13             
+  rows.ts          |     100 |       90 |     100 |     100 | 62-63             
+-------------------|---------|----------|---------|---------|-------------------
+
+=============================== Coverage summary ===============================
+Statements   : 98.35% ( 1252/1273 )
+Branches     : 94.45% ( 801/848 )
+Functions    : 98.7% ( 382/387 )
+Lines        : 99.06% ( 1062/1072 )
+================================================================================

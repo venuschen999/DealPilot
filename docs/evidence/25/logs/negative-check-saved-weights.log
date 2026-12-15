@@ -1,0 +1,36 @@
+
+Running 1 test using 1 worker
+
+  ✘  1 [desktop-1440] › e2e/saved-weights.spec.ts:48:3 › US-4 AC3 (#21): saved default weights › US-4 AC3, #25: Lowest price saved as default is restored on a fresh Results URL (6.5s)
+
+
+  1) [desktop-1440] › e2e/saved-weights.spec.ts:48:3 › US-4 AC3 (#21): saved default weights › US-4 AC3, #25: Lowest price saved as default is restored on a fresh Results URL 
+
+    Error: expect(locator).toHaveValue(expected) failed
+
+    Locator:  getByRole('slider', { name: 'Price' })
+    Expected: "70"
+    Received: "30"
+    Timeout:  5000ms
+
+    Call log:
+      - Expect "toHaveValue" getByRole('slider', { name: 'Price' }) with timeout 5000ms
+      - waiting for getByRole('slider', { name: 'Price' })
+        10 × locator resolved to <input min="0" step="5" max="100" id="_r_1_" value="30" type="range" aria-describedby="_r_1_-hint" aria-valuetext="30, 30% of score" class="mt-2 h-11 w-full accent-primary focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"/>
+           - unexpected value "30"
+
+
+      111 |   w: { price: number; quality: number; popularity: number },
+      112 | ) {
+    > 113 |   await expect(page.getByRole("slider", { name: "Price" })).toHaveValue(
+          |                                                             ^
+      114 |     String(w.price),
+      115 |   );
+      116 |   await expect(page.getByRole("slider", { name: "Quality" })).toHaveValue(
+        at expectWeights (<repo>/e2e/saved-weights.spec.ts:113:61)
+        at <repo>/e2e/saved-weights.spec.ts:65:11
+
+    Error Context: test-results/saved-weights-US-4-AC3-21--b00a2-ored-on-a-fresh-Results-URL-desktop-1440/error-context.md
+
+  1 failed
+    [desktop-1440] › e2e/saved-weights.spec.ts:48:3 › US-4 AC3 (#21): saved default weights › US-4 AC3, #25: Lowest price saved as default is restored on a fresh Results URL 

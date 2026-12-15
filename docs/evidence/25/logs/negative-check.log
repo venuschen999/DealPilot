@@ -1,0 +1,34 @@
+
+Running 1 test using 1 worker
+
+  ✘  1 [desktop-1440] › e2e/compare.spec.ts:105:1 › US-5 AC2, #25 AC1: /compare with no ids shows the empty state without searching (450ms)
+
+
+  1) [desktop-1440] › e2e/compare.spec.ts:105:1 › US-5 AC2, #25 AC1: /compare with no ids shows the empty state without searching 
+
+    Error: expect(received).toBe(expected) // Object.is equality
+
+    Expected: 1
+    Received: 0
+
+      115 |   ).toBeVisible();
+      116 |   await expect(page.getByRole("table")).toHaveCount(0);
+    > 117 |   expect(api.searchCalls).toBe(1);
+          |                           ^
+      118 |   await expectNoCriticalAxeViolations(page, testInfo, "compare-empty");
+      119 | });
+      120 |
+        at <repo>/e2e/compare.spec.ts:117:27
+
+    Error Context: test-results/compare-US-5-AC2-25-AC1-co-d7374-pty-state-without-searching-desktop-1440/error-context.md
+
+    attachment #2: trace (application/zip) ─────────────────────────────────────────────────────────
+    test-results/compare-US-5-AC2-25-AC1-co-d7374-pty-state-without-searching-desktop-1440/trace.zip
+    Usage:
+
+        npx playwright show-trace test-results/compare-US-5-AC2-25-AC1-co-d7374-pty-state-without-searching-desktop-1440/trace.zip
+
+    ────────────────────────────────────────────────────────────────────────────────────────────────
+
+  1 failed
+    [desktop-1440] › e2e/compare.spec.ts:105:1 › US-5 AC2, #25 AC1: /compare with no ids shows the empty state without searching 

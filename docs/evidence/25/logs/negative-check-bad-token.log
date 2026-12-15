@@ -1,0 +1,37 @@
+
+Running 1 test using 1 worker
+
+[WebServer] [auth][error] Verification: Read more at https://errors.authjs.dev#verification
+[WebServer]     at oB (<repo>/.next/server/chunks/_0hee_yem1fn88._.js:404:39818)
+[WebServer]     at async oQ (<repo>/.next/server/chunks/_0hee_yem1fn88._.js:404:50265)
+[WebServer]     at async o1 (<repo>/.next/server/chunks/_0hee_yem1fn88._.js:404:54946)
+[WebServer]     at async r0.renderToResponse (<repo>/node_modules/next/dist/compiled/next-server/app-route-turbo.runtime.prod.js:5:14399)
+[WebServer]     at async r0.executeRequest (<repo>/node_modules/next/dist/compiled/next-server/app-route-turbo.runtime.prod.js:5:17556)
+[WebServer]     at async Z (<repo>/.next/server/chunks/_1tjis3pqfxk7_._.js:1:3112)
+[WebServer]     at async r0.handleResponse (<repo>/node_modules/next/dist/compiled/next-server/app-route-turbo.runtime.prod.js:1:134357)
+[WebServer]     at async ee (<repo>/.next/server/chunks/_1tjis3pqfxk7_._.js:1:4104)
+[WebServer]     at async T (<repo>/.next/server/chunks/_1tjis3pqfxk7_._.js:1:6215)
+[WebServer]     at async NextNodeServer.renderToResponseWithComponentsImpl (<repo>/node_modules/next/dist/server/base-server.js:1773:9)
+  ✘  1 [desktop-1440] › e2e/saved-weights.spec.ts:58:3 › US-4 AC3 (#21): saved default weights › US-4 AC3, #25: Lowest price saved as default is restored on a fresh Results URL (436ms)
+
+
+  1) [desktop-1440] › e2e/saved-weights.spec.ts:58:3 › US-4 AC3 (#21): saved default weights › US-4 AC3, #25: Lowest price saved as default is restored on a fresh Results URL 
+
+    Error: sign-in failed: Verification
+
+       at support/test-auth.ts:71
+
+      69 |   const { pathname, searchParams } = new URL(page.url());
+      70 |   if (pathname !== "/") {
+    > 71 |     throw new Error(`sign-in failed: ${searchParams.get("error") ?? pathname}`);
+         |           ^
+      72 |   }
+      73 | }
+      74 |
+        at signInWithMagicLink (<repo>/e2e/support/test-auth.ts:71:11)
+        at <repo>/e2e/saved-weights.spec.ts:63:5
+
+    Error Context: test-results/saved-weights-US-4-AC3-21--b00a2-ored-on-a-fresh-Results-URL-desktop-1440/error-context.md
+
+  1 failed
+    [desktop-1440] › e2e/saved-weights.spec.ts:58:3 › US-4 AC3 (#21): saved default weights › US-4 AC3, #25: Lowest price saved as default is restored on a fresh Results URL 

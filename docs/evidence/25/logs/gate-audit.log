@@ -1,0 +1,19 @@
+# npm audit report
+
+minimatch  7.0.0 - 11.0.7
+Severity: moderate
+minimatch has potential denial of service via globparts amplification - https://github.com/advisories/GHSA-g3hv-75wg-m249
+minimatch: minimatch.escape() output matches more or less than the literal input - https://github.com/advisories/GHSA-c859-jr93-m5j4
+No fix available
+node_modules/@stryker-mutator/core/node_modules/minimatch
+  @stryker-mutator/core  >=6.4.2
+  Depends on vulnerable versions of minimatch
+  node_modules/@stryker-mutator/core
+    @stryker-mutator/vitest-runner  *
+    Depends on vulnerable versions of @stryker-mutator/core
+    node_modules/@stryker-mutator/vitest-runner
+
+3 moderate severity vulnerabilities
+
+Some issues need review, and may require choosing
+a different dependency.

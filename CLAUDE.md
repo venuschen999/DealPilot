@@ -17,12 +17,12 @@ AI-powered shopping assistant: a shopper searches by product name or photo, Deal
 - `npm run test:watch`: Vitest in watch mode
 - Single file: `npx vitest run src/lib/ranking/score.test.ts`; single test: `npx vitest run -t "US-3 AC1"`
 - `npm run test:coverage`: Vitest with coverage (CI fails below 70% overall or below 90% for `src/lib/ranking`; both thresholds live in `vitest.config.ts`)
+- `npm run test:e2e`: Playwright + axe in `e2e/` against `next start -p 3100`; run `npm run build` first (the config never builds) and never build while that server runs. `npx playwright install chromium` once per machine. `/api/search` is mocked in the browser with `tests/fixtures/`. The signed-in spec (`e2e/saved-weights.spec.ts`) needs `DATABASE_URL` on a local `*_test` database with migrations applied (it skips locally without one and fails in CI)
 - `npm run test:mutation`: Stryker on `src/lib/ranking` (on demand, not in CI; fails below a 90% mutation score; HTML report in `reports/mutation/`)
 - `npm audit --audit-level=high`: dependency scan (CI fails on high or critical)
 - `git config core.hooksPath .githooks`: once per clone, enables the Gitleaks pre-commit secrets scan
 
 Added together with the feature that needs them (not in `package.json` yet):
-- `npm run test:e2e`: Playwright
 - `npx prisma migrate dev --name <name>`: create and apply a migration
 - `npx prisma studio`: browse the local database
 - `docker compose up -d db`: start local PostgreSQL (connection string in `.env`, template in `.env.example`)
@@ -30,12 +30,12 @@ Added together with the feature that needs them (not in `package.json` yet):
 Before declaring a task done, run: `npm run lint && npm run format:check && npm run typecheck && npm test`.
 
 ## CI (GitHub Actions)
-- `.github/workflows/ci.yml` on every PR to `main` and push to `main`: lint + format + typecheck; tests with coverage against a job-local `postgres:16` (`dealpilot_test`, `prisma migrate deploy` first); `npm audit --audit-level=high`; Gitleaks over full history.
+- `.github/workflows/ci.yml` on every PR to `main` and push to `main`: lint + format + typecheck; Playwright E2E + axe; tests with coverage against a job-local `postgres:16` (`dealpilot_test`, `prisma migrate deploy` first); `npm audit --audit-level=high`; Gitleaks over full history.
 - `.github/workflows/claude-review.yml`: Claude Code reviews each PR against this file; skipped (with a notice) until the `ANTHROPIC_API_KEY` repo secret exists.
 - A red CI job is fixed, never bypassed: no `continue-on-error`, `|| true`, lowered thresholds or audit suppressions.
 - Integration tests read `DATABASE_URL` from the environment; in CI it is the throwaway service database, never a hosted one.
 - Workflows use least-privilege `permissions`, `pull_request` (never `pull_request_target`) and no secrets in `ci.yml`.
-- Playwright E2E in CI is #25.
+- `e2e` job: job-local `postgres:16` (`dealpilot_test`, `prisma migrate deploy`), `npm run build`, then `npm run test:e2e` (Chromium, 1440 and 390 px, 0 critical axe violations); no secrets.
 
 ## Deployment (Vercel + Neon)
 - One mechanism: the Vercel GitHub integration. PRs get previews; merges to `main` deploy production. Never add a second deploy path (Actions + Vercel CLI) or run `vercel --prod`.

@@ -84,6 +84,64 @@ jobs:
           retention-days: 14
           if-no-files-found: ignore
 
+  e2e:
+    name: E2E (Playwright + axe)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      # Same throwaway database as the test job (keep the two blocks in sync):
+      # the saved-weights spec signs in
+      # and saves through the real app route into it. Not secrets: the
+      # container is reachable only from this runner.
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: dealpilot
+          POSTGRES_PASSWORD: dealpilot
+          POSTGRES_DB: dealpilot_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U dealpilot -d dealpilot_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    env:
+      # Read by next start and by the signed-in spec, which refuses anything
+      # but a local *_test database. POST /api/search stays mocked in the
+      # browser with tests/fixtures/, so no provider key or other secret.
+      DATABASE_URL: postgresql://dealpilot:dealpilot@localhost:5432/dealpilot_test
+      # Same throwaway-secret pattern as the test job.
+      AUTH_SECRET: ci-${{ github.run_id }}-${{ github.run_attempt }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      # The browser comes from Playwright's CDN for the lockfile-pinned
+      # playwright-core version; it is not checksum-pinned like Gitleaks.
+      # Accepted: this job has no secrets and only contents: read.
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+      - name: Apply Prisma migrations to the test database
+        run: npx prisma migrate deploy
+      - name: Production build
+        run: npm run build
+      - name: Playwright E2E with axe (0 critical violations)
+        run: npm run test:e2e
+      - name: Upload Playwright report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report
+          path: playwright-report/
+          retention-days: 14
+          if-no-files-found: ignore
+
   audit:
     name: npm audit (high and critical)
     runs-on: ubuntu-latest
