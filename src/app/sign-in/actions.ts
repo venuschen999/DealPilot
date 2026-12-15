@@ -10,6 +10,32 @@ import { emailSignInSchema, SIGN_IN_EMAIL_COOKIE } from "./sign-in-view";
 const signInUrl = (query: string, callbackUrl: string) =>
   `/sign-in?${query}&callbackUrl=${encodeURIComponent(callbackUrl)}`;
 
+function errorCode(url: unknown): string | null {
+  if (typeof url !== "string") return null;
+  try {
+    return new URL(url, "http://localhost").searchParams.get("error");
+  } catch {
+    return null;
+  }
+}
+
+// Returns the Auth.js error code, or null once the link is on its way. A
+// failed sendVerificationRequest is logged by Auth.js and comes back as its
+// error page URL (pages.error) rather than a throw.
+async function sendLink(email: string, callbackUrl: string) {
+  try {
+    const next = await signIn("resend", {
+      email,
+      redirectTo: callbackUrl,
+      redirect: false,
+    });
+    return errorCode(next);
+  } catch (error) {
+    if (error instanceof AuthError) return error.type;
+    throw error;
+  }
+}
+
 type LinkRequest =
   | { ok: true; email: string; callbackUrl: string }
   | {
@@ -37,14 +63,8 @@ async function requestLink(formData: FormData): Promise<LinkRequest> {
     path: "/sign-in",
     maxAge: 24 * 60 * 60,
   });
-  try {
-    await signIn("resend", { email, redirectTo: callbackUrl, redirect: false });
-  } catch (error) {
-    if (error instanceof AuthError) {
-      return { ok: false, reason: "auth", type: error.type, callbackUrl };
-    }
-    throw error;
-  }
+  const type = await sendLink(email, callbackUrl);
+  if (type) return { ok: false, reason: "auth", type, callbackUrl };
   return { ok: true, email, callbackUrl };
 }
 
