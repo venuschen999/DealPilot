@@ -648,7 +648,11 @@ describe("ResultsView — pending report and the budget (#22 review 1)", () => {
       />,
     );
     await screen.findByRole("list", { name: "Ranked listings" });
-    expect(window.location.search).toBe("?q=wireless+headphones&budget=60");
+    // The drop happens in a passive effect, which can run just after the list
+    // appears (flaked on CI under load), so wait for it.
+    await waitFor(() =>
+      expect(window.location.search).toBe("?q=wireless+headphones&budget=60"),
+    );
   });
 });
 

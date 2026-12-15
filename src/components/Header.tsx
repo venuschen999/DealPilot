@@ -63,13 +63,19 @@ async function AccountNav() {
           Admin
         </Link>
       )}
-      <span
+      <Link
+        href="/account"
         title={user.email ?? undefined}
-        className="ml-1 inline-flex size-9 items-center justify-center rounded-full bg-primary-soft text-sm font-semibold text-primary"
+        className="ml-1 inline-flex size-11 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
-        <span className="sr-only">Signed in as {user.email}</span>
-        <span aria-hidden="true">{initialsFor(user.name, user.email)}</span>
-      </span>
+        <span className="sr-only">{`Account: signed in as ${user.email ?? ""}`}</span>
+        <span
+          aria-hidden="true"
+          className="inline-flex size-9 items-center justify-center rounded-full bg-primary-soft text-sm font-semibold text-primary"
+        >
+          {initialsFor(user.name, user.email)}
+        </span>
+      </Link>
       <form action={signOutAction}>
         <button
           type="submit"

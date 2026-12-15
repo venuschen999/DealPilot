@@ -1,4 +1,4 @@
-const PROTECTED_PREFIXES = ["/wishlist", "/admin"];
+const PROTECTED_PREFIXES = ["/wishlist", "/admin", "/account"];
 
 // Auth.js v5 uses the __Secure- prefix on HTTPS.
 const SESSION_COOKIES = [
