@@ -1018,6 +1018,81 @@ describe("ResultsView — wishlist hearts (#20)", () => {
     expect(changes).toEqual([-1, 1]);
   });
 
+  // The header resets to a new server count; the hearts and the counted set
+  // must follow the saved map rendered with it (#68).
+  function renderResync(others: Record<string, Reply>) {
+    const fetchMock = stubRoutes(
+      [{ body: response }],
+      { body: { error: "off" }, status: 503 },
+      others,
+    );
+    const view = (savedItems: Record<string, string>) => (
+      <ResultsView
+        query="wireless headphones"
+        initialBudget={200}
+        signedIn
+        userEmail="you@example.com"
+        savedItems={savedItems}
+      />
+    );
+    const { rerender } = render(view({}));
+    return {
+      fetchMock,
+      rerender: (s: Record<string, string>) => rerender(view(s)),
+    };
+  }
+
+  it("#68: a new saved map from the server re-seeds the hearts and the header's counted set", async () => {
+    const changes: number[] = [];
+    const stop = onWishlistChange((delta) => changes.push(delta));
+    const user = userEvent.setup();
+    const { fetchMock, rerender } = renderResync({
+      "/api/wishlist/w9": { body: null, status: 204 },
+    });
+    await screen.findByRole("list", { name: "Ranked listings" });
+    expect(heart(AURA).getAttribute("aria-pressed")).toBe("false");
+
+    rerender({ [AURA_URL]: "w9" }); // saved in another tab, then re-rendered
+    expect(heart(AURA).getAttribute("aria-pressed")).toBe("true");
+    await user.click(heart(AURA));
+    await waitFor(() =>
+      expect(callsTo(fetchMock, "/api/wishlist/w9")).toHaveLength(1),
+    );
+    await act(async () => {});
+    stop();
+    expect(changes).toEqual([-1]);
+  });
+
+  it("#68: a listing re-saved elsewhere under a new id is removed by that id", async () => {
+    const user = userEvent.setup();
+    const { fetchMock, rerender } = renderResync({
+      "/api/wishlist/w2": { body: null, status: 204 },
+    });
+    await screen.findByRole("list", { name: "Ranked listings" });
+    rerender({ [AURA_URL]: "w1" });
+    rerender({ [AURA_URL]: "w2" }); // deleted and saved again in another tab
+    await user.click(heart(AURA));
+    await waitFor(() =>
+      expect(heart(AURA).getAttribute("aria-pressed")).toBe("false"),
+    );
+    expect(callsTo(fetchMock, "/api/wishlist/w2")).toHaveLength(1);
+    expect(callsTo(fetchMock, "/api/wishlist/w1")).toHaveLength(0);
+  });
+
+  it("#68: the same saved map in a new object keeps what this page did", async () => {
+    const user = userEvent.setup();
+    const { rerender } = renderResync({
+      "/api/wishlist": { body: { id: "w1" }, status: 201 },
+    });
+    await screen.findByRole("list", { name: "Ranked listings" });
+    await user.click(heart(AURA));
+    await waitFor(() =>
+      expect(heart(AURA).getAttribute("aria-pressed")).toBe("true"),
+    );
+    rerender({});
+    expect(heart(AURA).getAttribute("aria-pressed")).toBe("true");
+  });
+
   it("#20: a failed save does not change the header count", async () => {
     const changes: number[] = [];
     const stop = onWishlistChange((delta) => changes.push(delta));

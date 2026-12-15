@@ -163,10 +163,31 @@ describe("SignInDialog email link (#46)", () => {
     await sendLink();
     await screen.findByRole("heading", { name: "Check your email" });
     act(() => poll.onSignedIn("you@example.com"));
-    await userEvent.click(
-      screen.getByRole("button", { name: "Continue to results" }),
-    );
+    // It goes home, so it doesn't promise results (#68).
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
     expect(leave).toHaveBeenCalledWith("/");
+  });
+
+  it("#68: after a link sign-in from Compare, the button names Compare", async () => {
+    sendSignInLink.mockResolvedValue({ status: "sent", email: "a@b.test" });
+    const leave = vi.fn();
+    render(
+      <SignInDialog
+        title="Sign in"
+        reason="Why."
+        callbackUrl="/compare?ids=a,b&save=a"
+        googleEnabled={false}
+        onClose={vi.fn()}
+        leave={leave}
+      />,
+    );
+    await sendLink();
+    await screen.findByRole("heading", { name: "Check your email" });
+    act(() => poll.onSignedIn("a@b.test"));
+    await userEvent.click(
+      screen.getByRole("button", { name: "Continue to compare" }),
+    );
+    expect(leave).toHaveBeenCalledWith("/compare?ids=a%2Cb");
   });
 });
 

@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { safeCallbackUrl, withoutPendingAction } from "./callback-url";
+import {
+  continueLabel,
+  safeCallbackUrl,
+  withoutPendingAction,
+} from "./callback-url";
 
 describe("safeCallbackUrl", () => {
   it.each([
@@ -57,5 +61,21 @@ describe("withoutPendingAction", () => {
   it("leaves a path with no pending action untouched", () => {
     expect(withoutPendingAction("/wishlist")).toBe("/wishlist");
     expect(withoutPendingAction("/compare?ids=a,b")).toBe("/compare?ids=a,b");
+  });
+});
+
+describe("continueLabel (#68)", () => {
+  it("names the page the dialog returns to", () => {
+    expect(continueLabel("/results?q=headphones&save=a")).toBe(
+      "Continue to results",
+    );
+    expect(continueLabel("/compare?ids=a,b")).toBe("Continue to compare");
+  });
+
+  it("says plain Continue anywhere else, or for an unsafe URL", () => {
+    expect(continueLabel("/")).toBe("Continue");
+    expect(continueLabel("/wishlist")).toBe("Continue");
+    expect(continueLabel("/resultsx")).toBe("Continue");
+    expect(continueLabel("https://evil.example/results")).toBe("Continue");
   });
 });
