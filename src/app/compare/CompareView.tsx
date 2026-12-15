@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useMemo } from "react";
 import { ArrowLeftIcon } from "@/components/icons";
+import { SignInDialog } from "@/components/SignInDialog";
 import {
   MAX_COMPARE,
   type ParsedIds,
@@ -15,11 +16,15 @@ import { weightShares } from "@/lib/ranking/presets";
 import type { Weights } from "@/lib/ranking/score";
 import type { Listing } from "@/lib/sources/types";
 import { formatPrice } from "@/lib/format/listing-text";
+import { callbackWithPending } from "../results/pending-action";
+import { SaveButton } from "../results/SaveButton";
+import { SavedBanner } from "../results/SavedBanner";
 import { SearchFailed } from "../results/StatusPanels";
 import { PAGE } from "../results/styles";
 import { useExplanations } from "../results/use-explanations";
 import { usePlatformFilter } from "../results/use-platform-filter";
 import { useSearch } from "../results/use-search";
+import { useWishlist } from "../results/use-wishlist";
 import { EMPTY_CONTEXT, type SearchContext } from "@/lib/search/search-context";
 import { CompareEmpty } from "./CompareEmpty";
 import { CompareSummary } from "./CompareSummary";
@@ -34,6 +39,12 @@ type Props = {
   weights: Weights;
   // #16: the Search page's other generated queries and edited attributes.
   context?: SearchContext;
+  // #47: wishlist hearts per column, as on Results (#20).
+  signedIn?: boolean;
+  savedItems?: Record<string, string>; // url → wishlist item id
+  pendingSave?: string | null;
+  googleEnabled?: boolean;
+  userEmail?: string | null;
 };
 
 const plural = (n: number, one: string, many: string) =>
@@ -46,13 +57,8 @@ const NO_QUERY =
 // /compare?q=…&ids=…&budget=…&w=…: the URL is the whole state. Listings are
 // not stored, so the page re-runs the search (#14 serves it from its 30-minute
 // cache) and ranks it with the shared engine (docs/plans/19-compare.md).
-export function CompareView({
-  query,
-  rawIds,
-  budget,
-  weights,
-  context = EMPTY_CONTEXT,
-}: Props) {
+export function CompareView(props: Props) {
+  const { query, rawIds, budget, context = EMPTY_CONTEXT } = props;
   // Before the search runs every id counts as known; the real check happens
   // once the listings are loaded.
   const parsed = parseCompareIds(rawIds);
@@ -69,15 +75,7 @@ export function CompareView({
       />
     );
   }
-  return (
-    <CompareSearch
-      query={query}
-      rawIds={rawIds}
-      budget={budget}
-      weights={weights}
-      context={context}
-    />
-  );
+  return <CompareSearch {...props} query={query} />;
 }
 
 function CompareSearch(props: Props & { query: string }) {
@@ -112,6 +110,7 @@ function CompareResults({
   weights,
   listings,
   context = EMPTY_CONTEXT,
+  ...account
 }: Props & { query: string; listings: Listing[] }) {
   const selection = useMemo(() => {
     const known = new Set(listings.map((l) => l.id));
@@ -122,6 +121,21 @@ function CompareResults({
     [listings, selection.ids, weights, budget],
   );
   const summary = useSummary(listings, selection.ids, columns, weights, budget);
+  const scored = useMemo(() => columns.map((c) => c.listing), [columns]);
+  const wishlist = useWishlist({
+    signedIn: account.signedIn ?? false,
+    initial: account.savedItems ?? {},
+    scored,
+    pendingSave: account.pendingSave ?? null,
+  });
+
+  const banner = wishlist.banner && (
+    <SavedBanner
+      banner={wishlist.banner}
+      email={account.userEmail ?? null}
+      onDismiss={wishlist.dismissBanner}
+    />
+  );
 
   if (columns.length < 2 || !summary) {
     const [first, ...rest] = notesFor(selection);
@@ -129,6 +143,7 @@ function CompareResults({
     return (
       <CompareEmpty
         resultsHref={resultsHref({ query, budget, ids: [], context })}
+        banner={banner}
         notes={
           selection.missing > 0
             ? [`${first} ${again}`, ...rest]
@@ -157,12 +172,37 @@ function CompareResults({
         {`Compare ${columns.length} products`}
       </h1>
       <p className="mt-1 text-muted">{weightsLine(weights, budget)}</p>
+      {banner}
       <Notices notes={notesFor(selection)} />
       <CompareSummary summary={summary} />
-      <CompareTable columns={columns} />
+      <CompareTable
+        columns={columns}
+        renderSave={({ listing }) => (
+          <SaveButton
+            title={listing.title}
+            saved={wishlist.isSaved(listing)}
+            failed={wishlist.failedId === listing.id}
+            onToggle={() => wishlist.toggle(listing)}
+            labelled
+          />
+        )}
+      />
       <p className="mt-4 text-sm text-muted">
         Prices refresh each time results are loaded.
       </p>
+      {wishlist.signInFor && (
+        <SignInDialog
+          title={`Sign in to save ${wishlist.signInFor.title} to your wishlist`}
+          reason="Your wishlist keeps products and their store links in one place."
+          callbackUrl={callbackWithPending(
+            "save",
+            wishlist.signInFor.id,
+            budget,
+          )}
+          googleEnabled={account.googleEnabled ?? false}
+          onClose={wishlist.closeSignIn}
+        />
+      )}
     </main>
   );
 }

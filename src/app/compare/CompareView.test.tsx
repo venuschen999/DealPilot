@@ -1,10 +1,30 @@
 // @vitest-environment jsdom
 import { cleanup, render, screen, within } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import userEvent from "@testing-library/user-event";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { polyfillDialog } from "../../../tests/helpers/dialog";
 import fixture from "../../../tests/fixtures/search/headphones-results.json";
 import { DEFAULT_WEIGHTS, type Weights } from "@/lib/ranking/score";
 import type { SearchContext } from "@/lib/search/search-context";
+import { onWishlistChange } from "@/lib/wishlist/count-events";
 import { CompareView } from "./CompareView";
+
+// The guest heart opens SignInDialog, which imports the sign-in server
+// actions (Auth.js, Prisma).
+vi.mock("@/app/sign-in/actions", () => ({
+  sendSignInLink: vi.fn(),
+  googleSignIn: vi.fn(),
+}));
+
+beforeAll(polyfillDialog);
 
 const AURA = "AuraSound Q45 Wireless ANC Headphones";
 const VELLUM = "Vellum H7 Noise Cancelling Headphones";
@@ -484,5 +504,190 @@ describe("/compare recommendation summary (#18 / US-6 AC2)", () => {
       ],
     });
     expect(body.listings).toHaveLength(fixture.listings.length);
+  });
+});
+
+describe("/compare Saved heart per column (#47, US-5 / US-7)", () => {
+  const AURA_URL = "https://www.amazon.com/dp/fixture-aura-q45";
+  const IDS = "aura-q45-amazon,vellum-h7-target";
+  type Reply = { body: unknown; status: number };
+
+  // /api/search gets the fixture; other routes their reply; /api/explain 503.
+  function stubRoutes(others: Record<string, Reply> = {}) {
+    const fetchMock = vi.fn<
+      (url: unknown, init?: RequestInit) => Promise<Response>
+    >(async (url) => {
+      const key = String(url);
+      const reply =
+        key === "/api/search"
+          ? { body: fixture, status: 200 }
+          : (others[key] ?? { body: { error: "off" }, status: 503 });
+      return new Response(
+        reply.body === null ? null : JSON.stringify(reply.body),
+        {
+          status: reply.status,
+          headers: { "content-type": "application/json" },
+        },
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    return fetchMock;
+  }
+  const callsTo = (m: ReturnType<typeof stubRoutes>, url: string) =>
+    m.mock.calls.filter(([u]) => u === url);
+
+  function renderWishlist(
+    props: Partial<Parameters<typeof CompareView>[0]> = {},
+  ) {
+    return render(
+      <CompareView
+        query={Q}
+        rawIds={IDS}
+        weights={DEFAULT_WEIGHTS}
+        budget={200}
+        {...props}
+      />,
+    );
+  }
+
+  const heart = (title: string) =>
+    screen.getByRole("button", { name: `Save ${title} to wishlist` });
+
+  let stops: (() => void)[] = [];
+  const listen = (deltas: number[]) => {
+    stops.push(onWishlistChange((d) => deltas.push(d)));
+  };
+  beforeEach(() => window.history.replaceState(null, "", "/compare"));
+  afterEach(() => {
+    stops.forEach((stop) => stop());
+    stops = [];
+  });
+
+  it("US-7 AC1: each column shows whether it is saved", async () => {
+    stubRoutes();
+    renderWishlist({ signedIn: true, savedItems: { [AURA_URL]: "w1" } });
+    await table();
+    expect(heart(AURA).getAttribute("aria-pressed")).toBe("true");
+    expect(heart(VELLUM).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("US-7 AC1: a signed-in heart saves and updates the header count", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubRoutes({
+      "/api/wishlist": { body: { id: "w2" }, status: 201 },
+    });
+    const deltas: number[] = [];
+    listen(deltas);
+    renderWishlist({ signedIn: true });
+    await table();
+    await user.click(heart(VELLUM));
+    expect(heart(VELLUM).getAttribute("aria-pressed")).toBe("true");
+    const [[, init]] = callsTo(fetchMock, "/api/wishlist");
+    expect(JSON.parse(String(init?.body)).listing.id).toBe("vellum-h7-target");
+    expect(deltas).toEqual([1]);
+  });
+
+  it("US-7 AC1: tapping a saved heart removes it", async () => {
+    const user = userEvent.setup();
+    const fetchMock = stubRoutes({
+      "/api/wishlist/w1": { body: null, status: 204 },
+    });
+    const deltas: number[] = [];
+    listen(deltas);
+    renderWishlist({ signedIn: true, savedItems: { [AURA_URL]: "w1" } });
+    await table();
+    await user.click(heart(AURA));
+    expect(heart(AURA).getAttribute("aria-pressed")).toBe("false");
+    expect(callsTo(fetchMock, "/api/wishlist/w1")[0]?.[1]?.method).toBe(
+      "DELETE",
+    );
+    expect(deltas).toEqual([-1]);
+  });
+
+  it("US-8 AC2: a guest heart opens the sign-in dialog with the save in the return URL", async () => {
+    window.history.replaceState(null, "", `/compare?q=headphones&ids=${IDS}`);
+    const user = userEvent.setup();
+    const fetchMock = stubRoutes();
+    renderWishlist();
+    await table();
+    await user.click(heart(AURA));
+    const dialog = screen.getByRole("dialog", {
+      name: `Sign in to save ${AURA} to your wishlist`,
+    });
+    expect(
+      dialog.querySelector<HTMLInputElement>('input[name="callbackUrl"]')
+        ?.value,
+    ).toBe(
+      "/compare?q=headphones&ids=aura-q45-amazon%2Cvellum-h7-target&budget=200&save=aura-q45-amazon",
+    );
+    expect(callsTo(fetchMock, "/api/wishlist")).toHaveLength(0);
+  });
+
+  it("US-7 AC1: back from sign-in, save= saves once and confirms on Compare", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      `/compare?q=headphones&ids=${IDS}&save=aura-q45-amazon`,
+    );
+    const fetchMock = stubRoutes({
+      "/api/wishlist": { body: { id: "w1" }, status: 201 },
+    });
+    renderWishlist({
+      signedIn: true,
+      userEmail: "you@example.com",
+      pendingSave: "aura-q45-amazon",
+    });
+    expect(
+      await screen.findByText(
+        `Signed in as you@example.com. ${AURA} was saved to your wishlist.`,
+      ),
+    ).toBeTruthy();
+    expect(callsTo(fetchMock, "/api/wishlist")).toHaveLength(1);
+    expect(heart(AURA).getAttribute("aria-pressed")).toBe("true");
+    expect(window.location.search).not.toContain("save=");
+  });
+
+  it("US-7 AC1: a save= that is not a column says it wasn't saved", async () => {
+    const fetchMock = stubRoutes();
+    renderWishlist({ signedIn: true, pendingSave: "kestrel-studio-walmart" });
+    expect(
+      await screen.findByText(
+        "That product isn't in these results any more, so it wasn't saved.",
+      ),
+    ).toBeTruthy();
+    expect(callsTo(fetchMock, "/api/wishlist")).toHaveLength(0);
+  });
+  it("US-7 AC1: each column labels its heart Save or Saved (DESIGN §4.3)", async () => {
+    stubRoutes();
+    renderWishlist({ signedIn: true, savedItems: { [AURA_URL]: "w1" } });
+    await table();
+    expect(heart(AURA).textContent).toBe("Saved");
+    expect(heart(VELLUM).textContent).toBe("Save");
+  });
+
+  it("US-7 AC1: a pending save still confirms when Compare falls back to its empty state", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/compare?q=headphones&ids=aura-q45-amazon,gone-id&save=aura-q45-amazon",
+    );
+    const fetchMock = stubRoutes({
+      "/api/wishlist": { body: { id: "w1" }, status: 201 },
+    });
+    renderWishlist({
+      rawIds: "aura-q45-amazon,gone-id",
+      signedIn: true,
+      userEmail: "you@example.com",
+      pendingSave: "aura-q45-amazon",
+    });
+    expect(
+      await screen.findByText(
+        `Signed in as you@example.com. ${AURA} was saved to your wishlist.`,
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("heading", { name: "No products selected yet" }),
+    ).toBeTruthy();
+    expect(callsTo(fetchMock, "/api/wishlist")).toHaveLength(1);
   });
 });

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import type { ReactNode } from "react";
 import { ArrowLeftIcon, CompareIcon } from "@/components/icons";
 import { PAGE, PANEL, PRIMARY_BUTTON } from "../results/styles";
 import { Notices } from "./Notices";
@@ -22,9 +23,12 @@ const STEPS = [
 export function CompareEmpty({
   resultsHref,
   notes = [],
+  banner,
 }: {
   resultsHref: string;
   notes?: string[];
+  // A pending save can still finish here (#47 review), so its banner shows.
+  banner?: ReactNode;
 }) {
   return (
     <main className={`${PAGE} max-w-[1200px] py-10`}>
@@ -36,6 +40,7 @@ export function CompareEmpty({
         Back to results
       </Link>
       <h1 className="font-display text-[34px] font-bold">Compare products</h1>
+      {banner}
       <Notices notes={notes} />
       <section
         aria-labelledby="compare-empty-heading"
