@@ -359,7 +359,9 @@ describe("SearchForm — platforms (#43, DESIGN §4.1)", () => {
       await user.click(box(name));
     }
     await user.click(findDeals());
-    const error = screen.getByText("Choose at least one platform.");
+    // Announced: nothing moves focus to the group when this is the only error.
+    const error = screen.getByRole("alert");
+    expect(error.textContent).toBe("Choose at least one platform.");
     expect(
       screen
         .getByRole("group", { name: "Platforms" })

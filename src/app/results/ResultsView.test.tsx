@@ -710,6 +710,28 @@ describe("ResultsView — platform filter (#43)", () => {
       screen.getByRole("link", { name: "Refine search" }).getAttribute("href"),
     ).toBe("/?q=wireless%20headphones");
   });
+
+  it("#43 review: a failed source is still named when the chosen platforms have nothing", async () => {
+    stubSearch({
+      body: {
+        ...response,
+        listings: response.listings.filter((l) => l.platform === "AMAZON"),
+        failedSources: [{ source: "google-shopping", reason: "timeout" }],
+      },
+    });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        context={{ ...amazonAndTarget, platforms: ["EBAY"] }}
+      />,
+    );
+    await screen.findByRole("heading", {
+      name: "No listings from eBay for “wireless headphones”",
+    });
+    expect(
+      screen.getByRole("status", { name: "Some sources didn't respond" }),
+    ).toBeTruthy();
+  });
 });
 
 describe("ResultsView — search history (#21)", () => {
