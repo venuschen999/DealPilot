@@ -44,6 +44,7 @@ function deps(overrides: Partial<SearchDeps> = {}): SearchDeps {
     enabledPlatforms: async () =>
       new Set(["AMAZON", "EBAY", "WALMART", "BEST_BUY", "TARGET"]),
     recordUsage: async () => {},
+    recordSearchStat: async () => {},
     readOverrides: async () => [],
     now: () => new Date("2026-12-13T12:00:00Z"),
     ...overrides,
@@ -408,6 +409,7 @@ describe("POST /api/search usage (#23)", () => {
       "google-shopping",
       2,
       new Date("2026-12-13T00:00:00Z"),
+      0,
     );
   });
 
@@ -424,8 +426,8 @@ describe("POST /api/search usage (#23)", () => {
       deps({ sources: [broken, fixtureSource()], recordUsage }),
     );
     const day = new Date("2026-12-13T00:00:00Z");
-    expect(recordUsage).toHaveBeenCalledWith("broken", 1, day);
-    expect(recordUsage).toHaveBeenCalledWith("google-shopping", 1, day);
+    expect(recordUsage).toHaveBeenCalledWith("broken", 1, day, 0);
+    expect(recordUsage).toHaveBeenCalledWith("google-shopping", 1, day, 0);
   });
 
   it("US-9 AC3: a cached search makes no provider call and records none", async () => {
@@ -454,6 +456,67 @@ describe("POST /api/search usage (#23)", () => {
     );
     expect(res.status).toBe(200);
     expect(warn).toHaveBeenCalledWith("usage write failed", "db down");
+    warn.mockRestore();
+  });
+});
+
+describe("POST /api/search counters (#53)", () => {
+  const DAY = new Date("2026-12-13T00:00:00Z");
+
+  it("US-9: a source that timed out adds one timeout to its usage", async () => {
+    vi.useFakeTimers();
+    try {
+      const recordUsage = vi.fn<SearchDeps["recordUsage"]>(async () => {});
+      const hung: ProductSource = {
+        id: "hung",
+        search: () => new Promise(() => {}),
+      };
+      const pending = handleSearch(
+        post({ queries: ["headphones"] }),
+        deps({ sources: [hung, fixtureSource()], recordUsage }),
+      );
+      await vi.advanceTimersByTimeAsync(8_000);
+      expect((await pending).status).toBe(200);
+      expect(recordUsage).toHaveBeenCalledWith("hung", 1, DAY, 1);
+      expect(recordUsage).toHaveBeenCalledWith("google-shopping", 1, DAY, 0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("US-9: records each search, and whether the cache served it", async () => {
+    const recordSearchStat = vi.fn<SearchDeps["recordSearchStat"]>(
+      async () => {},
+    );
+    const shared = deps({ recordSearchStat });
+    await handleSearch(post({ queries: ["headphones"] }), shared);
+    await handleSearch(post({ queries: ["headphones"] }), shared);
+    expect(recordSearchStat.mock.calls).toEqual([
+      [false, DAY],
+      [true, DAY],
+    ]);
+  });
+
+  it("US-9: rejected searches are not counted", async () => {
+    const recordSearchStat = vi.fn<SearchDeps["recordSearchStat"]>(
+      async () => {},
+    );
+    await handleSearch(post({ queries: [] }), deps({ recordSearchStat }));
+    expect(recordSearchStat).not.toHaveBeenCalled();
+  });
+
+  it("US-9: a failed counter write never breaks search", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const res = await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({
+        recordSearchStat: async () => {
+          throw new Error("db down");
+        },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(warn).toHaveBeenCalledWith("search stat write failed", "db down");
     warn.mockRestore();
   });
 });
