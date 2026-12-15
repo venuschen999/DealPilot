@@ -18,7 +18,10 @@ Issue #50 is a follow-up from the #43 review. Refine search (in the Results summ
 - **`initialSearch(params)`** in `src/lib/search-form/initial.ts`. It calls `parseResultsParams` and returns the typed fields and platforms.
   - Typed fields: Product from `q`, Max budget from `budget`, and Brand, Size and Color from `a` when it has those string keys. The Search page fills only typed fields, so the shopper can edit and re-extract.
   - Platforms: `null` (all five) when the parameter is absent or invalid.
-- **Search page:** `page.tsx` keeps a static shell. The form renders inside `Suspense`; the fallback is the empty form and the inner part awaits `searchParams` (cacheComponents). `SearchForm` and `useSearchFlow` take an optional `initial` and use it as their starting state.
+- **Search page** (changed after review): `SearchFormFromUrl` is a client component that reads `useSearchParams()` inside `Suspense`, with the empty form as fallback. `/` keeps its static shell.
+  - On a client navigation the form renders directly, so no live fallback form is swapped out under the shopper.
+  - `key={params.toString()}` starts a fresh form when the URL changes (for example, the logo goes back to `/`).
+  - `SearchForm` and `useSearchFlow` take an optional `initial`.
 - `qs` and `a` are carried in the link but not shown as an extraction. The second press re-extracts from the pre-filled fields, so attributes are never trusted from the URL as if the model had produced them.
 
 ## TDD cycles
@@ -46,3 +49,21 @@ Issue #50 is a follow-up from the #43 review. Refine search (in the Results summ
     - only Amazon and Target checked.
   - **Plain `/`:** an empty form with all five platforms checked.
   - **Junk parameters** (`budget=1e3`, `platforms=MOON`, broken `a`): ignored. A `<script>` in `q` only shows up as plain text in the Product field.
+- **After the review** (production build, 3 s network latency):
+  - "Bose" typed into Brand right after Refine search is still there 6 s later.
+  - The logo then gives an empty form with all five platforms.
+  - Back restores the refined search.
+  - `/` is still `◐`.
+  - The gate passes (1036 tests), coverage passes, and audit exits 0.
+
+## Review (feature-reviewer, approve with nits → addressed)
+
+| Finding                                                                                   | Severity             | Outcome                                                                                |
+| ----------------------------------------------------------------------------------------- | -------------------- | -------------------------------------------------------------------------------------- |
+| The interactive fallback form could be swapped out under the shopper on client navigation | Low (Medium if real) | Fixed: client `useSearchParams` seeding (`SearchFormFromUrl`); checked with throttling |
+| A new Search URL may not reset the form                                                   | Low                  | Fixed: keyed on the URL; test plus browser check (logo, back)                          |
+| Refine uses the search's budget, not the slider's                                         | Low, design          | Kept on purpose: matches how reports define "the search"                               |
+| Features not carried back                                                                 | Low                  | Fixed: `a.features` joined with ", "                                                   |
+| Out-of-range budgets pre-filled then rejected                                             | Nit                  | Fixed: blank unless 0 < budget ≤ 100,000                                               |
+| Oversized `a` not tested here; page wiring untested                                       | Nit                  | Test added for oversized `a`; the wrapper now has its own test                         |
+| lib importing from app (`results-params`)                                                 | Nit                  | Kept; there's a precedent (`search-context` → flags schema)                            |
