@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   type RateLimiter,
   createMemoryRateLimiter,
@@ -19,6 +19,10 @@ function limiters() {
     ip: createMemoryRateLimiter(LINK_MAX_PER_IP),
   };
 }
+
+// Guests get per-IP limits only on Vercel, which sets the IP headers (#64).
+beforeEach(() => vi.stubEnv("VERCEL", "1"));
+afterEach(() => vi.unstubAllEnvs());
 
 describe("linkLimitKeys (#56)", () => {
   it("A07: keys the email by a hash, case-insensitively, never the address", () => {

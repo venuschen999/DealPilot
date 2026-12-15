@@ -1,5 +1,5 @@
 import Anthropic from "@anthropic-ai/sdk";
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import notJson from "../../../../tests/fixtures/anthropic/extract-not-json.json";
 import valid from "../../../../tests/fixtures/anthropic/extract-valid.json";
 import { MAX_IMAGE_BYTES } from "@/lib/ai/image";
@@ -54,6 +54,10 @@ const file = (
   name = "photo.jpg",
   type = "image/jpeg",
 ) => new File([bytes], name, { type });
+
+// Guests get per-IP limits only on Vercel, which sets the IP headers (#64).
+beforeEach(() => vi.stubEnv("VERCEL", "1"));
+afterEach(() => vi.unstubAllEnvs());
 
 describe("POST /api/extract", () => {
   it("US-1 AC3: returns extracted attributes and queries for a product name", async () => {

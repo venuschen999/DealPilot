@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../../tests/fixtures/google-shopping/headphones.json";
 import type {
   CachedEntry,
@@ -58,6 +58,10 @@ function post(body: unknown, headers: Record<string, string> = {}) {
     body: typeof body === "string" ? body : JSON.stringify(body),
   });
 }
+
+// Guests get per-IP limits only on Vercel, which sets the IP headers (#64).
+beforeEach(() => vi.stubEnv("VERCEL", "1"));
+afterEach(() => vi.unstubAllEnvs());
 
 describe("POST /api/search", () => {
   it("US-2 AC1/AC5: returns normalized listings from the recorded fixture", async () => {

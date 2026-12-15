@@ -1,7 +1,8 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   RATE_LIMIT_MAX,
   RATE_LIMIT_WINDOW_MS,
+  clientIp,
   createMemoryRateLimiter,
   decide,
   rateLimitKey,
@@ -60,6 +61,9 @@ describe("createMemoryRateLimiter", () => {
 
 describe("rateLimitKey", () => {
   const headers = (init: Record<string, string>) => new Headers(init);
+  // Production runs on Vercel, which sets these headers itself (#64).
+  beforeEach(() => vi.stubEnv("VERCEL", "1"));
+  afterEach(() => vi.unstubAllEnvs());
 
   it("US-2 AC4: a signed-in shopper is limited by user id, wherever they connect from", () => {
     expect(rateLimitKey("user_1", headers({ "x-real-ip": "1.2.3.4" }))).toBe(
@@ -83,6 +87,33 @@ describe("rateLimitKey", () => {
   it("US-2 AC4: an oversized header cannot create an oversized key", () => {
     const key = rateLimitKey(null, headers({ "x-real-ip": "9".repeat(500) }));
     expect(key.length).toBeLessThanOrEqual(64);
+  });
+});
+
+describe("clientIp (#64)", () => {
+  const spoofed = new Headers({
+    "x-real-ip": "1.2.3.4",
+    "x-forwarded-for": "5.6.7.8",
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("trusts the platform's headers on Vercel, x-real-ip first", () => {
+    expect(clientIp(spoofed, true)).toBe("1.2.3.4");
+    expect(clientIp(new Headers({ "x-forwarded-for": "5.6.7.8" }), true)).toBe(
+      "5.6.7.8",
+    );
+  });
+
+  it("off Vercel a client could set them, so every guest shares one key", () => {
+    expect(clientIp(spoofed, false)).toBe("unknown");
+  });
+
+  it("knows it is on Vercel from VERCEL=1, read at call time", () => {
+    vi.stubEnv("VERCEL", "");
+    expect(clientIp(spoofed)).toBe("unknown");
+    expect(rateLimitKey(null, spoofed)).toBe("ip:unknown");
+    vi.stubEnv("VERCEL", "1");
+    expect(clientIp(spoofed)).toBe("1.2.3.4");
   });
 });
 
