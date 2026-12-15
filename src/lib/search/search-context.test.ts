@@ -127,3 +127,51 @@ describe("refineSearchHref (#50)", () => {
     ).toBe("/?q=tv");
   });
 });
+
+describe("typed text in the search context (#22 original query)", () => {
+  it("US-2 AC4: reads the shopper's typed text from t=, normalized like q", () => {
+    expect(
+      parseSearchContext({ t: "  comfy   headphones for long-haul flights " })
+        .typedText,
+    ).toBe("comfy headphones for long-haul flights");
+    expect(parseSearchContext({ t: ["first", "second"] }).typedText).toBe(
+      "first",
+    );
+  });
+
+  it("leaves typedText unset when t= is absent, blank or over 200 characters (untrusted URL)", () => {
+    for (const t of [undefined, "", "   ", "x".repeat(201)]) {
+      const context = parseSearchContext({ t });
+      expect(context.typedText).toBeUndefined();
+      expect("typedText" in context).toBe(false);
+    }
+    expect(parseSearchContext({ t: "x".repeat(200) }).typedText).toHaveLength(
+      200,
+    );
+  });
+
+  it("US-2 AC4: appendContextParams writes t= back so Results ↔ Compare keeps it", () => {
+    const params = new URLSearchParams({ q: "anc headphones" });
+    appendContextParams(params, {
+      ...EMPTY_CONTEXT,
+      typedText: "comfy headphones for flights",
+    });
+    expect(params.get("t")).toBe("comfy headphones for flights");
+    expect(
+      parseSearchContext({ t: params.get("t") ?? undefined }).typedText,
+    ).toBe("comfy headphones for flights");
+  });
+
+  it("refineSearchHref carries t= back to the Search page", () => {
+    const url = new URL(
+      refineSearchHref({
+        query: "anc headphones",
+        budget: undefined,
+        context: { ...EMPTY_CONTEXT, typedText: "comfy headphones" },
+      }),
+      "http://x.test",
+    );
+    expect(url.searchParams.get("q")).toBe("anc headphones");
+    expect(url.searchParams.get("t")).toBe("comfy headphones");
+  });
+});

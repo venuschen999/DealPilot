@@ -167,6 +167,28 @@ describe("hrefs", () => {
     }
   });
 
+  it("#22: compareHref and resultsHref keep the shopper's typed text (t=)", () => {
+    const context = {
+      extraQueries: [],
+      attributes: null,
+      platforms: null,
+      typedText: "comfy headphones for flights",
+    };
+    for (const href of [
+      compareHref({
+        query: "q",
+        ids: ["a", "b"],
+        weights: DEFAULT_WEIGHTS,
+        context,
+      }),
+      resultsHref({ query: "q", ids: ["a"], context }),
+    ]) {
+      const params = new URL(href, "http://localhost").searchParams;
+      expect(params.get("q")).toBe("q");
+      expect(params.get("t")).toBe("comfy headphones for flights");
+    }
+  });
+
   it("#19: resultsHref keeps q, budget and the selection", () => {
     expect(resultsHref({ query: "q x", budget: 150, ids: ["a", "b"] })).toBe(
       "/results?q=q+x&budget=150&ids=a,b",

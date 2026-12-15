@@ -579,6 +579,45 @@ describe("ResultsView — report a wrong match (#22)", () => {
     });
   });
 
+  it("#22: reports the shopper's typed text (t=) as query and the searched array as queries", async () => {
+    polyfillDialog();
+    const fetchMock = stubSearch({ body: response });
+    render(
+      <ResultsView
+        query="anc over-ear headphones"
+        context={{
+          extraQueries: ["travel headphones"],
+          attributes: { features: [] },
+          platforms: null,
+          typedText: "comfy headphones for long-haul flights",
+        }}
+        signedIn
+        googleEnabled={false}
+      />,
+    );
+    await screen.findByRole("list", { name: "Ranked listings" });
+    const searchInit = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
+    const searched = JSON.parse(String(searchInit.body)).queries as string[];
+    expect(searched).toEqual(["anc over-ear headphones", "travel headphones"]);
+
+    const user = userEvent.setup();
+    await user.click(
+      within(card("AuraSound Q45 Wireless ANC Headphones")).getByRole(
+        "button",
+        { name: "Not what you searched for?" },
+      ),
+    );
+    await user.click(screen.getByRole("radio", { name: "Other" }));
+    await user.click(screen.getByRole("button", { name: "Submit report" }));
+    const [, init] = callsTo(fetchMock, "/api/flags").at(-1) as [
+      unknown,
+      RequestInit,
+    ];
+    const body = JSON.parse(String(init.body));
+    expect(body.query).toBe("comfy headphones for long-haul flights");
+    expect(body.queries).toEqual(searched);
+  });
+
   it("US-8: report=<id> reopens the report dialog for that card once signed in", async () => {
     polyfillDialog();
     stubSearch({ body: response });

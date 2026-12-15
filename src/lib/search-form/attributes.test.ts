@@ -158,3 +158,34 @@ describe("resultsHrefFor platforms (#43)", () => {
     expect(all.searchParams.has("platforms")).toBe(false);
   });
 });
+
+describe("resultsHrefFor typed text (#22 original query)", () => {
+  const read = (href: string) => new URL(href, "http://localhost");
+
+  it("US-2 AC4: carries the shopper's own text as t= beside the generated queries", () => {
+    const url = read(
+      resultsHrefFor({
+        queries: ["anc over-ear headphones"],
+        attributes: { features: [] },
+        typedText: "  comfy headphones for long-haul flights ",
+      }),
+    );
+    expect(url.searchParams.get("q")).toBe("anc over-ear headphones");
+    expect(url.searchParams.get("t")).toBe(
+      "comfy headphones for long-haul flights",
+    );
+  });
+
+  it("adds no t= for a photo-only search (no typed text)", () => {
+    for (const typedText of [undefined, "", "   "]) {
+      const url = read(
+        resultsHrefFor({
+          queries: ["lamp"],
+          attributes: { features: [] },
+          typedText,
+        }),
+      );
+      expect(url.searchParams.has("t")).toBe(false);
+    }
+  });
+});

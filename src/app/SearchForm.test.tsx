@@ -204,6 +204,8 @@ describe("SearchForm", () => {
     expect(JSON.parse(url.searchParams.get("a") ?? "")).toMatchObject({
       color: "Matte black",
     });
+    // #22: the shopper's own words travel too, for wrong-match reports.
+    expect(url.searchParams.get("t")).toBe("Over-ear headphones");
   });
 
   it("#16 AC3: Edit attributes lets the shopper change attributes and queries before results load", async () => {
