@@ -12,13 +12,13 @@ describe("usage days", () => {
     expect(usageSince(NOW, 7).toISOString()).toBe("2026-12-09T00:00:00.000Z");
   });
 
-  it("US-9 AC2: totals calls and cost, with cost rounded to cents", () => {
+  it("US-9 AC3: totals calls and cost without rounding (display rounds)", () => {
     expect(
       usageTotals([
         { date: "2026-12-15", source: "a", calls: 3, estCostUsd: 0.045 },
         { date: "2026-12-14", source: "a", calls: 2, estCostUsd: 0.03 },
       ]),
-    ).toEqual({ calls: 5, estCostUsd: 0.08 });
+    ).toEqual({ calls: 5, estCostUsd: 0.045 + 0.03 });
   });
 });
 

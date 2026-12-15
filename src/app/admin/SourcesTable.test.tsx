@@ -42,6 +42,7 @@ describe("SourcesTable (#23)", () => {
     expect(toggle("Amazon").getAttribute("aria-checked")).toBe("true");
     expect(toggle("Target").getAttribute("aria-checked")).toBe("false");
     expect(screen.getAllByRole("switch")).toHaveLength(5);
+    expect(screen.getByRole("columnheader", { name: "On/off" })).toBeTruthy();
   });
 
   it("US-9 AC2: turning a platform off saves it and updates the row", async () => {
@@ -66,14 +67,17 @@ describe("SourcesTable (#23)", () => {
     fetchMock.mockReturnValue(new Promise<Response>((r) => (finish = r)));
     render(<SourcesTable rows={rows} />);
     await userEvent.click(toggle("Target"));
-    expect(toggle("Target").hasAttribute("disabled")).toBe(true);
+    // aria-disabled, not disabled: a natively disabled button drops focus.
+    expect(toggle("Target").getAttribute("aria-disabled")).toBe("true");
+    expect(toggle("Target").hasAttribute("disabled")).toBe(false);
+    expect(document.activeElement).toBe(toggle("Target"));
     await userEvent.click(toggle("Target"));
     expect(fetchMock).toHaveBeenCalledOnce();
     finish(Response.json({ platform: "TARGET", enabled: true }));
     await waitFor(() =>
       expect(toggle("Target").getAttribute("aria-checked")).toBe("true"),
     );
-    expect(toggle("Target").hasAttribute("disabled")).toBe(false);
+    expect(toggle("Target").hasAttribute("aria-disabled")).toBe(false);
   });
 
   it("US-9 AC2: a failed save keeps the old state and says so", async () => {

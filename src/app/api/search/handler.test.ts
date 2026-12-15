@@ -402,7 +402,11 @@ describe("POST /api/search usage (#23)", () => {
       post({ queries: ["headphones", "anc headphones"] }),
       deps({ recordUsage }),
     );
-    expect(recordUsage).toHaveBeenCalledExactlyOnceWith("google-shopping", 2);
+    expect(recordUsage).toHaveBeenCalledExactlyOnceWith(
+      "google-shopping",
+      2,
+      new Date("2026-12-13T00:00:00Z"),
+    );
   });
 
   it("US-9 AC3: a failed source still counts, since the provider bills the call", async () => {
@@ -417,8 +421,9 @@ describe("POST /api/search usage (#23)", () => {
       post({ queries: ["headphones"] }),
       deps({ sources: [broken, fixtureSource()], recordUsage }),
     );
-    expect(recordUsage).toHaveBeenCalledWith("broken", 1);
-    expect(recordUsage).toHaveBeenCalledWith("google-shopping", 1);
+    const day = new Date("2026-12-13T00:00:00Z");
+    expect(recordUsage).toHaveBeenCalledWith("broken", 1, day);
+    expect(recordUsage).toHaveBeenCalledWith("google-shopping", 1, day);
   });
 
   it("US-9 AC3: a cached search makes no provider call and records none", async () => {

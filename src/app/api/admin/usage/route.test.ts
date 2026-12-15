@@ -64,7 +64,7 @@ describe("GET /api/admin/usage", () => {
           estCostUsd: 0.03,
         },
       ],
-      totals: { calls: 6, estCostUsd: 0.09 },
+      totals: { calls: 6, estCostUsd: 0.75 },
     });
     expect(readUsage).toHaveBeenCalledWith(
       {},
