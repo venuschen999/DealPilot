@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { makeListing } from "@/lib/search/listing-fixture";
-import { compareAttributes, maskEmail, mismatchSummary } from "./flag-review";
+import {
+  compareAttributes,
+  maskEmail,
+  mismatchSummary,
+  reviewComparison,
+} from "./flag-review";
 
 const listing = makeListing({
   title: "AuraSound Q45 Wireless ANC Over-Ear Headphones, Silver",
@@ -159,5 +164,58 @@ describe("mismatchSummary grammar", () => {
         },
       ]),
     ).toBe("Color from the search doesn't appear in the listing.");
+  });
+});
+
+describe("compareAttributes word boundaries (#24 review)", () => {
+  it("US-9 AC3: a term inside another word is not a match", () => {
+    const rows = compareAttributes(
+      { size: "M", color: "Red" },
+      makeListing({ title: "Premium Bluetooth headphones, Infrared remote" }),
+    );
+    expect(rows.map((r) => r.result)).toEqual(["MISMATCH", "MISMATCH"]);
+  });
+
+  it("US-9 AC3: whole words and phrases still match", () => {
+    const rows = compareAttributes(
+      { size: "M", color: "red", category: "over-ear headphones" },
+      makeListing({ title: "Over-Ear Headphones (Red), size M" }),
+    );
+    expect(rows.map((r) => r.result)).toEqual(["MATCH", "MATCH", "MATCH"]);
+  });
+
+  it("treats regex characters in a term literally", () => {
+    const rows = compareAttributes(
+      { features: ["USB-C (2.0)"] },
+      makeListing({ title: "Cable USB-C (2.0) braided" }),
+    );
+    expect(rows[0].result).toBe("MATCH");
+  });
+});
+
+describe("reviewComparison (#24 review)", () => {
+  it("US-9 AC3: compares and summarizes a listing", () => {
+    expect(
+      reviewComparison({ attributes: { brand: "AuraSound" }, listing }),
+    ).toEqual({
+      rows: [
+        {
+          label: "Brand",
+          searched: "AuraSound",
+          fromListing: "AuraSound",
+          result: "MATCH",
+        },
+      ],
+      summary: "Every searched attribute appears in the listing.",
+    });
+  });
+
+  it("US-9 AC3: says plainly when the listing snapshot can't be shown", () => {
+    expect(
+      reviewComparison({ attributes: { color: "Black" }, listing: null }),
+    ).toEqual({
+      rows: [],
+      summary: "The listing snapshot can't be shown, so nothing was compared.",
+    });
   });
 });

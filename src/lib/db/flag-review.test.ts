@@ -1,5 +1,5 @@
 import { PrismaClient } from "@prisma/client";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { makeListing } from "../search/listing-fixture";
 import {
   getFlagReview,
@@ -174,5 +174,105 @@ describe.skipIf(!isTestDb)("#24 flag review queries (test database)", () => {
     expect(await readOverrides(db, [u])).toEqual([]);
     expect(await reopenFlagGroup(db, flag.id)).toBe("not-resolved");
     expect(await reopenFlagGroup(db, "nope")).toBe("not-found");
+  });
+
+  it("US-9 AC3: a repeat report's decision can't overwrite another group's override", async () => {
+    const u = listingUrl("repeat-conflict");
+    const a = await report(u, `h-${RUN}@example.test`);
+    await resolveFlagGroup(db, a.id, {
+      action: "REMOVE_FROM_SEARCH",
+      adminNote: null,
+      admin: ADMIN,
+    });
+    const b = await report(u, `i-${RUN}@example.test`);
+    expect(
+      await resolveFlagGroup(db, b.id, {
+        action: "RELABEL_SIMILAR",
+        adminNote: null,
+        admin: ADMIN,
+      }),
+    ).toBe("conflict");
+    expect(await readOverrides(db, [u])).toEqual([
+      { listingUrl: u, queryHash: HASH, action: "REMOVE_FROM_SEARCH" },
+    ]);
+    const row = await db.matchFlag.findUnique({ where: { id: b.id } });
+    expect(row?.status).toBe("OPEN");
+  });
+
+  it("US-9 AC3: reopening one group keeps an override another resolved group relies on", async () => {
+    const u = listingUrl("repeat-reopen");
+    const relabel = {
+      action: "RELABEL_SIMILAR" as const,
+      adminNote: null,
+      admin: ADMIN,
+    };
+    const a = await report(u, `j-${RUN}@example.test`);
+    await resolveFlagGroup(db, a.id, relabel);
+    const b = await report(u, `k-${RUN}@example.test`);
+    expect(await resolveFlagGroup(db, b.id, relabel)).toBe("resolved");
+    await reopenFlagGroup(db, b.id);
+    expect(await readOverrides(db, [u])).toEqual([
+      { listingUrl: u, queryHash: HASH, action: "RELABEL_SIMILAR" },
+    ]);
+    await reopenFlagGroup(db, a.id);
+    expect(await readOverrides(db, [u])).toEqual([]);
+  });
+
+  it("US-9 AC3: reopening one search's block keeps a block another search decided", async () => {
+    const u = listingUrl("block-reopen");
+    const block = {
+      action: "BLOCK_EVERYWHERE" as const,
+      adminNote: null,
+      admin: ADMIN,
+    };
+    const a = await report(u, `l-${RUN}@example.test`);
+    const b = await report(u, `m-${RUN}@example.test`, {
+      queryHash: "y".repeat(64),
+    });
+    await resolveFlagGroup(db, a.id, block);
+    await resolveFlagGroup(db, b.id, block);
+    await reopenFlagGroup(db, a.id);
+    expect(await readOverrides(db, [u])).toEqual([
+      { listingUrl: u, queryHash: null, action: "BLOCK_EVERYWHERE" },
+    ]);
+  });
+});
+
+// A second admin's transaction can pass the OPEN check, then wait on the
+// first's row lock and update nothing (#24 review). Simulated with a fake
+// transaction so the race is deterministic.
+describe("resolveFlagGroup when another admin got there first", () => {
+  it("US-9 AC3: updates nothing, writes no override and reports it as already resolved", async () => {
+    const flag = {
+      id: "f1",
+      listingUrl: "https://example.com/x",
+      queryHash: HASH,
+      status: "OPEN",
+      resolvedAt: null,
+    };
+    const upsert = vi.fn();
+    const create = vi.fn();
+    const tx = {
+      matchFlag: {
+        findUnique: vi.fn(async () => flag),
+        findFirst: vi.fn(async () => null),
+        updateMany: vi.fn(async () => ({ count: 0 })),
+      },
+      listingOverride: { upsert, create, findFirst: vi.fn(async () => null) },
+    };
+    const db = {
+      $transaction: (fn: (t: typeof tx) => Promise<unknown>) => fn(tx),
+    } as unknown as PrismaClient;
+    for (const action of ["RELABEL_SIMILAR", "BLOCK_EVERYWHERE"] as const) {
+      expect(
+        await resolveFlagGroup(db, "f1", {
+          action,
+          adminNote: null,
+          admin: ADMIN,
+        }),
+      ).toBe("already-resolved");
+    }
+    expect(upsert).not.toHaveBeenCalled();
+    expect(create).not.toHaveBeenCalled();
   });
 });

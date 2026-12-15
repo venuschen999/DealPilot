@@ -138,4 +138,70 @@ describe("DecisionPanel (#24)", () => {
       screen.getByRole("link", { name: "Cancel" }).getAttribute("href"),
     ).toBe("/admin");
   });
+
+  const resolved = {
+    id: "f1",
+    status: "RESOLVED" as const,
+    resolution: "RELABEL_SIMILAR" as const,
+    adminNote: null,
+  };
+
+  it("US-9 AC3: a failed reopen keeps the decision and says so", async () => {
+    fetchMock.mockResolvedValue(Response.json({ error: "x" }, { status: 409 }));
+    render(<DecisionPanel {...resolved} />);
+    await userEvent.click(screen.getByRole("button", { name: "Reopen" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Someone already changed this flag. Reload to see it.",
+    );
+    expect(screen.getByRole("button", { name: "Reopen" })).toBeTruthy();
+  });
+
+  it("US-9 AC3: a network error on reopen says so instead of failing silently", async () => {
+    fetchMock.mockRejectedValue(new TypeError("offline"));
+    render(<DecisionPanel {...resolved} />);
+    await userEvent.click(screen.getByRole("button", { name: "Reopen" }));
+    expect((await screen.findByRole("alert")).textContent).toBe(
+      "Couldn't reopen the flag. Try again.",
+    );
+  });
+
+  it("US-9 AC3: ignores a second Reopen tap while the first is saving", async () => {
+    fetchMock.mockReturnValue(new Promise(() => {}));
+    render(<DecisionPanel {...resolved} />);
+    const reopen = screen.getByRole("button", { name: "Reopen" });
+    await userEvent.click(reopen);
+    await userEvent.click(reopen);
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(reopen.getAttribute("aria-disabled")).toBe("true");
+  });
+
+  it("US-9 AC3: moves focus to the saved decision, and back to the choices after reopening", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        Response.json({
+          id: "f1",
+          status: "RESOLVED",
+          resolution: "DISMISSED",
+        }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ id: "f1", status: "OPEN", resolution: null }),
+      );
+    render(<DecisionPanel {...open} />);
+    await userEvent.click(screen.getByRole("radio", { name: /Dismiss/ }));
+    await userEvent.click(save());
+    const banner = await screen.findByRole("status");
+    expect(document.activeElement).toBe(banner);
+    await userEvent.click(screen.getByRole("button", { name: "Reopen" }));
+    await waitFor(() =>
+      expect(document.activeElement).toBe(
+        screen.getByRole("radio", { name: /Change label/ }),
+      ),
+    );
+  });
+
+  it("US-9 AC3: does not grab focus when the page first loads", () => {
+    render(<DecisionPanel {...resolved} />);
+    expect(document.activeElement).toBe(document.body);
+  });
 });

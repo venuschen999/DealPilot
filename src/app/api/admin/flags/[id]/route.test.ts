@@ -151,4 +151,23 @@ describe("PATCH /api/admin/flags/:id", () => {
     }
     expect(resolveFlagGroup).not.toHaveBeenCalled();
   });
+
+  it("US-9 AC3: a decision that would undo another group's override is a 409", async () => {
+    resolveFlagGroup.mockResolvedValue("conflict");
+    const res = await patch("f1", { action: "RELABEL_SIMILAR" });
+    expect(res.status).toBe(409);
+    expect(await res.json()).toEqual({
+      error:
+        "Another decision already applies to this listing in this search. Reopen that flag first.",
+    });
+  });
+
+  it("US-9 AC3: says so when the listing snapshot can't be shown", async () => {
+    getFlagReview.mockResolvedValue({ ...review, listing: null });
+    const body = await (await get("f1")).json();
+    expect(body.comparison).toEqual({
+      rows: [],
+      summary: "The listing snapshot can't be shown, so nothing was compared.",
+    });
+  });
 });
