@@ -1063,6 +1063,22 @@ describe("ResultsView — wishlist hearts (#20)", () => {
     expect(changes).toEqual([-1]);
   });
 
+  it("#68: a listing re-saved elsewhere under a new id is removed by that id", async () => {
+    const user = userEvent.setup();
+    const { fetchMock, rerender } = renderResync({
+      "/api/wishlist/w2": { body: null, status: 204 },
+    });
+    await screen.findByRole("list", { name: "Ranked listings" });
+    rerender({ [AURA_URL]: "w1" });
+    rerender({ [AURA_URL]: "w2" }); // deleted and saved again in another tab
+    await user.click(heart(AURA));
+    await waitFor(() =>
+      expect(heart(AURA).getAttribute("aria-pressed")).toBe("false"),
+    );
+    expect(callsTo(fetchMock, "/api/wishlist/w2")).toHaveLength(1);
+    expect(callsTo(fetchMock, "/api/wishlist/w1")).toHaveLength(0);
+  });
+
   it("#68: the same saved map in a new object keeps what this page did", async () => {
     const user = userEvent.setup();
     const { rerender } = renderResync({
