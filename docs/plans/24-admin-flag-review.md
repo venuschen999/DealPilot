@@ -77,3 +77,37 @@ Issue #24 (US-9 AC3, DESIGN §4.7 Flagged matches and §4.9 review page):
 
 - Gate, coverage against `dealpilot_test`, and `npm audit --audit-level=high`.
 - Browser check: seed an admin, a shopper and two reports in the dev DB. Review the flag, relabel it, and check that the banner appears and the override row exists. Reopen it, then block it. Check at 390 px.
+
+## Results
+
+- **Gate:** lint, format, typecheck and tests all pass: 1,033 tests, including the DB integration tests against `dealpilot_test`. Coverage is 98.5% of statements, and the production build passes.
+  - One coverage run reported a single failing test that I couldn't identify. It didn't recur in three more full coverage runs or six targeted reruns.
+- **Build fix:**
+  - With `cacheComponents`, `usePathname` suspends while Next prerenders a route that has a dynamic param, and the header's `NavLinks` failed the build for `/admin/flags/[id]`.
+  - The links now sit inside Suspense, with a fallback that shows the same links without the active pill.
+- **Browser check** (production build; throwaway admin, two reporters and two reports seeded in the dev DB, then removed):
+  - `/admin` lists one row with "2 reports", and Review opens the review page.
+  - The page matches `05b-admin-review.png`.
+  - Relabel resolved both reports and wrote one scoped override. Reopen removed it. Block wrote one global override.
+  - At 390 px, sr-only text inside the flags table escaped the scroll box and made the page scroll sideways. Making `TABLE_BOX` `relative` fixed it.
+  - The attribute table now has a minimum width and scrolls inside its box.
+
+## Review findings (feature-reviewer: request changes, then fixed)
+
+| Finding                                                                                                                                        | Fix                                                                                                                                                                                                                                                     |
+| ---------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Medium:** two admins resolving at once could both get "resolved", leaving a stray override                                                   | `resolveFlagGroup` checks the `updateMany` count; 0 means "already-resolved" and no override is written. A test with a fake transaction makes the race deterministic. Reopen checks its count the same way.                                             |
+| **Medium:** a repeat report's group shared the scoped override, so reopening it undid an earlier decision, and a different action overwrote it | Resolving returns 409 `conflict` when another resolved group holds a different search-scoped action. Reopen deletes an override only when no other resolved group still relies on it, which also fixes the global-block edge case. DB tests cover both. |
+| **Low:** title matching used substrings (size "M" matched "Premium")                                                                           | Matching is now whole-word, with regex characters escaped.                                                                                                                                                                                              |
+| **Low:** Reopen failed silently, could reject unhandled, and could be double-clicked                                                           | It shows an alert on 409, a server error or a network error, and is `aria-disabled` while pending.                                                                                                                                                      |
+| **Low:** focus fell to `<body>` after Save or Reopen, and the banner might not be announced                                                    | Focus moves to the status banner after saving and to the first choice after reopening, but never on first load.                                                                                                                                         |
+| **Low:** two functions were over 40 lines                                                                                                      | Split into `NoteField`, `DecisionSummary`, `ReviewHeader` and `ComparisonSection`.                                                                                                                                                                      |
+| **Low:** the list caps raw flags at 500 before grouping                                                                                        | Accepted for v1. Above 500 reports, the oldest groups drop off the list.                                                                                                                                                                                |
+| **Nit:** an unparseable snapshot said "judge from the title" without showing a title                                                           | `reviewComparison()` now says the snapshot can't be shown. The page and the API share it.                                                                                                                                                               |
+| **Nit:** no single test ties the flag hash to the search hash                                                                                  | Already covered by the `#24 contract` test in `query-hash.test.ts`.                                                                                                                                                                                     |
+
+Remaining differences from DESIGN §4.9, unchanged:
+
+- Attributes the shopper didn't give are hidden rather than shown as "Not compared".
+- There is no "shown in N searches" figure, because nothing counts impressions.
+- There is no uploaded photo, because images are not retained.
