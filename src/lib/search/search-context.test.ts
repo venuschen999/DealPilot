@@ -15,12 +15,17 @@ describe("parseSearchContext", () => {
     ).toEqual({
       extraQueries: ["sony headphones", "anc headphones"],
       attributes: { color: "White", features: ["ANC"] },
+      platforms: null,
     });
   });
 
   it("is empty when the URL has neither, so links built before #16 behave as before", () => {
     expect(parseSearchContext({})).toEqual(EMPTY_CONTEXT);
-    expect(EMPTY_CONTEXT).toEqual({ extraQueries: [], attributes: null });
+    expect(EMPTY_CONTEXT).toEqual({
+      extraQueries: [],
+      attributes: null,
+      platforms: null,
+    });
   });
 
   it("#16: keeps at most 2 extra queries (3 in all), trimmed, skipping blank or over-long ones", () => {
@@ -68,5 +73,21 @@ describe("appendContextParams", () => {
     const params = new URLSearchParams({ q: "lamp" });
     appendContextParams(params, EMPTY_CONTEXT);
     expect(params.toString()).toBe("q=lamp");
+  });
+});
+
+describe("platforms in the search context (#43)", () => {
+  it("#43: reads platforms= and writes it back for Results ↔ Compare", () => {
+    const context = parseSearchContext({ platforms: "EBAY,AMAZON" });
+    expect(context.platforms).toEqual(["AMAZON", "EBAY"]);
+    const params = new URLSearchParams();
+    appendContextParams(params, context);
+    expect(params.get("platforms")).toBe("AMAZON,EBAY");
+  });
+
+  it("#43: every platform adds no parameter", () => {
+    const params = new URLSearchParams();
+    appendContextParams(params, parseSearchContext({}));
+    expect(params.has("platforms")).toBe(false);
   });
 });
