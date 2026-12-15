@@ -146,3 +146,18 @@ describe("maskEmail", () => {
     expect(maskEmail("not-an-email")).toBe("•••");
   });
 });
+
+describe("mismatchSummary grammar", () => {
+  it("US-9 AC3: uses the singular for one missing attribute", () => {
+    expect(
+      mismatchSummary([
+        {
+          label: "Color",
+          searched: "Black",
+          fromListing: "",
+          result: "MISMATCH",
+        },
+      ]),
+    ).toBe("Color from the search doesn't appear in the listing.");
+  });
+});
