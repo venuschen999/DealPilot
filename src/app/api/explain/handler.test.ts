@@ -153,6 +153,21 @@ describe("POST /api/explain", () => {
     expect(hit.mock.calls[0][0]).toMatch(/^explain:/);
   });
 
+  it("#64: a guest is keyed by IP on Vercel, and shares one key elsewhere", async () => {
+    const limiter = createMemoryRateLimiter();
+    const hit = vi.spyOn(limiter, "hit");
+    const guest = { "x-real-ip": "203.0.113.7" };
+    vi.stubEnv("VERCEL", "1");
+    await handleExplain(post(BODY, guest), deps({ limiter }));
+    vi.stubEnv("VERCEL", "");
+    await handleExplain(post(BODY, guest), deps({ limiter }));
+    vi.unstubAllEnvs();
+    expect(hit.mock.calls.map(([key]) => key)).toEqual([
+      "explain:ip:203.0.113.7",
+      "explain:ip:unknown",
+    ]);
+  });
+
   it("#18: a signed-in shopper is limited by user id", async () => {
     const limiter = createMemoryRateLimiter();
     const hit = vi.spyOn(limiter, "hit");

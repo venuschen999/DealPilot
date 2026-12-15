@@ -49,14 +49,22 @@ export function createMemoryRateLimiter(max = RATE_LIMIT_MAX): RateLimiter {
 }
 
 // The user id comes from the server session, never the request. Guests are
-// keyed by the IP the hosting platform reports (Vercel sets x-real-ip and
-// the first x-forwarded-for entry itself).
+// keyed by the IP the hosting platform reports.
 export function rateLimitKey(userId: string | null, headers: Headers): string {
   const key = userId ? `user:${userId}` : `ip:${clientIp(headers)}`;
   return key.slice(0, MAX_KEY_LENGTH);
 }
 
-export function clientIp(headers: Headers): string {
+// Vercel overwrites x-real-ip and x-forwarded-for with the real client IP,
+// so they are trusted only there (it sets VERCEL=1). On any other host a
+// client could send its own and get a fresh bucket per request, so every
+// guest shares one key instead (#64). (`vercel dev` also sets VERCEL=1, but
+// only on a developer's machine, never a deploy path.)
+export function clientIp(
+  headers: Headers,
+  onVercel = process.env.VERCEL === "1",
+): string {
+  if (!onVercel) return "unknown";
   const forwarded = headers.get("x-forwarded-for")?.split(",")[0];
   return (headers.get("x-real-ip") ?? forwarded)?.trim() || "unknown";
 }
