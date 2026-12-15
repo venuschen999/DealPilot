@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render,
@@ -952,6 +953,69 @@ describe("ResultsView — wishlist hearts (#20)", () => {
     stop();
     // A route refresh would re-render the page and re-run the search (#20 review).
     expect(routerRefresh).not.toHaveBeenCalled();
+  });
+
+  // The header shows the server's count plus what this page announces, and
+  // that count includes exactly the listings in savedItems (#57).
+  async function headerChanges(
+    others: Record<string, Reply>,
+    props: Partial<Parameters<typeof ResultsView>[0]>,
+    taps: number,
+  ) {
+    const changes: number[] = [];
+    const stop = onWishlistChange((delta) => changes.push(delta));
+    const user = userEvent.setup();
+    const fetchMock = renderSignedIn(others, props);
+    await screen.findByRole("list", { name: "Ranked listings" });
+    for (let i = 0; i < taps; i++) {
+      const before = fetchMock.mock.calls.length;
+      await user.click(heart(AURA));
+      await waitFor(() =>
+        expect(fetchMock.mock.calls.length).toBeGreaterThan(before),
+      );
+      await act(async () => {});
+    }
+    await waitFor(() =>
+      expect(callsTo(fetchMock, "/api/wishlist").length).toBeGreaterThan(0),
+    );
+    await act(async () => {});
+    stop();
+    return changes;
+  }
+
+  it("#57: a pending save of a listing the header already counts adds nothing", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/results?q=wireless+headphones&save=aura-q45-amazon",
+    );
+    const changes = await headerChanges(
+      { "/api/wishlist": { body: { id: "w1" }, status: 200 } },
+      { savedItems: { [AURA_URL]: "w1" }, pendingSave: "aura-q45-amazon" },
+      0,
+    );
+    expect(changes).toEqual([]);
+  });
+
+  it("#57: a listing saved in another tab after this page loaded still adds one", async () => {
+    const changes = await headerChanges(
+      { "/api/wishlist": { body: { id: "w0" }, status: 200 } },
+      {},
+      1,
+    );
+    expect(changes).toEqual([1]);
+  });
+
+  it("#57: removing a counted listing and saving it again nets zero", async () => {
+    const changes = await headerChanges(
+      {
+        "/api/wishlist/w1": { body: null, status: 204 },
+        "/api/wishlist": { body: { id: "w2" }, status: 201 },
+      },
+      { savedItems: { [AURA_URL]: "w1" } },
+      2,
+    );
+    expect(changes).toEqual([-1, 1]);
   });
 
   it("#20: a failed save does not change the header count", async () => {

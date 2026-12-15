@@ -40,6 +40,11 @@ export function useWishlist({
   const [failed, setFailed] = useState<string | null>(null);
   const [signInFor, setSignInFor] = useState<ScoredListing | null>(null);
   const [banner, setBanner] = useState<SaveBanner>(null);
+  // The header shows the server's count plus what this page announces; that
+  // count covers exactly the listings saved when the page rendered. Tracking
+  // them keeps it right when a save turns out to be a duplicate (#57): one
+  // already counted adds nothing, one saved elsewhere since still adds one.
+  const counted = useRef(new Set(Object.keys(initial)));
 
   const save = useCallback(async (l: ScoredListing) => {
     setFailed(null);
@@ -47,7 +52,10 @@ export function useWishlist({
     const res = await saveToWishlist(toListing(l), l.dealScore);
     if (res.ok) {
       setSaved((s) => ({ ...s, [l.url]: res.id }));
-      announceWishlistChange(1);
+      if (!counted.current.has(l.url)) {
+        counted.current.add(l.url);
+        announceWishlistChange(1);
+      }
       return true;
     }
     setSaved((s) => without(s, l.url));
@@ -62,7 +70,10 @@ export function useWishlist({
     setRemoving((r) => new Set(r).add(l.url));
     const ok = await removeFromWishlist(id);
     setRemoving((r) => new Set([...r].filter((u) => u !== l.url)));
-    if (ok) return announceWishlistChange(-1);
+    if (ok) {
+      if (counted.current.delete(l.url)) announceWishlistChange(-1);
+      return;
+    }
     setSaved((s) => ({ ...s, [l.url]: id }));
     setFailed(l.id);
   }, []);

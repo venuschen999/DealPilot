@@ -264,7 +264,12 @@ describe("ReportMatch — guest (US-2 AC4, US-8)", () => {
     expect(
       within(dialog).queryByRole("button", { name: "Continue with Google" }),
     ).toBeNull();
-    expect(fetchMock).not.toHaveBeenCalled();
+    // The dialog may ask for the session (#57); it never posts a flag.
+    expect(
+      (fetchMock.mock.calls as unknown[][]).filter(
+        ([url]) => String(url) === "/api/flags",
+      ),
+    ).toEqual([]);
   });
 
   it("US-8: the sign-in returns to these results with the report pending for this card", async () => {

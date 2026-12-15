@@ -14,14 +14,14 @@ import { polyfillDialog } from "../../tests/helpers/dialog";
 
 const { sendSignInLink, poll } = vi.hoisted(() => ({
   sendSignInLink: vi.fn(),
-  poll: { active: false, onSignedIn: () => {} },
+  poll: { active: false, onSignedIn: (() => {}) as (email: string) => void },
 }));
 vi.mock("@/app/sign-in/actions", () => ({
   sendSignInLink,
   googleSignIn: vi.fn(),
 }));
 vi.mock("@/lib/auth/use-signed-in-poll", () => ({
-  useSignedInPoll: (active: boolean, onSignedIn: () => void) => {
+  useSignedInPoll: (active: boolean, onSignedIn: (email: string) => void) => {
     poll.active = active;
     poll.onSignedIn = onSignedIn;
   },
@@ -77,7 +77,7 @@ describe("SignInDialog email link (#46)", () => {
     expect(poll.active).toBe(true);
   });
 
-  it("US-8 AC4: Use a different email goes back to the form and stops polling", async () => {
+  it("US-8 AC4: Use a different email goes back to the form and keeps watching for a session", async () => {
     sendSignInLink.mockResolvedValue({
       status: "sent",
       email: "you@example.com",
@@ -88,7 +88,7 @@ describe("SignInDialog email link (#46)", () => {
       await screen.findByRole("button", { name: "Use a different email" }),
     );
     expect(screen.getByRole("textbox", { name: "Email" })).toBeTruthy();
-    expect(poll.active).toBe(false);
+    expect(poll.active).toBe(true);
   });
 
   it("US-8 AC4: a rejected address shows the error in the dialog", async () => {
@@ -101,7 +101,28 @@ describe("SignInDialog email link (#46)", () => {
     expect((await screen.findByRole("alert")).textContent).toBe(
       "Enter a valid email address.",
     );
+  });
+
+  it("#57: watches for a session from the moment it opens", () => {
+    renderDialog();
+    expect(poll.active).toBe(true);
+  });
+
+  it("#57: already signed in elsewhere when it opens, Continue completes this action", async () => {
+    const leave = renderDialog();
+    act(() => poll.onSignedIn("shopper@example.com"));
+    expect(
+      screen.getByRole("heading", { name: "You're signed in" }),
+    ).toBeTruthy();
+    expect(screen.getByText("shopper@example.com")).toBeTruthy();
+    expect(screen.queryByRole("textbox", { name: "Email" })).toBeNull();
+    expect(sendSignInLink).not.toHaveBeenCalled();
     expect(poll.active).toBe(false);
+    // No link from this dialog ran the action, so don't claim one did.
+    expect(screen.queryByText(/tab the link opened/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    // The full-page load runs the pending save= for the listing just tapped.
+    expect(leave).toHaveBeenCalledWith(CALLBACK);
   });
 
   it("US-8 AC4: once the link is used elsewhere, shows You're signed in and waits for Continue", async () => {
@@ -112,7 +133,7 @@ describe("SignInDialog email link (#46)", () => {
     const leave = renderDialog();
     await sendLink();
     await screen.findByRole("heading", { name: "Check your email" });
-    act(() => poll.onSignedIn());
+    act(() => poll.onSignedIn("you@example.com"));
     expect(
       screen.getByRole("heading", { name: "You're signed in" }),
     ).toBeTruthy();
@@ -141,7 +162,7 @@ describe("SignInDialog email link (#46)", () => {
     );
     await sendLink();
     await screen.findByRole("heading", { name: "Check your email" });
-    act(() => poll.onSignedIn());
+    act(() => poll.onSignedIn("you@example.com"));
     await userEvent.click(
       screen.getByRole("button", { name: "Continue to results" }),
     );
@@ -161,7 +182,7 @@ describe("SignInDialog focus and announcements (#46)", () => {
       name: "Check your email",
     });
     expect(document.activeElement).toBe(checkHeading);
-    act(() => poll.onSignedIn());
+    act(() => poll.onSignedIn("you@example.com"));
     expect(document.activeElement).toBe(
       screen.getByRole("heading", { name: "You're signed in" }),
     );
@@ -196,7 +217,7 @@ describe("SignInDialog focus and announcements (#46)", () => {
     expect(status.textContent).toContain(
       "We sent a sign-in link to you@example.com",
     );
-    act(() => poll.onSignedIn());
+    act(() => poll.onSignedIn("you@example.com"));
     expect(screen.getByRole("status")).toBe(status);
     expect(status.textContent).toContain("You're signed in");
   });
