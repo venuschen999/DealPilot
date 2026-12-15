@@ -657,6 +657,61 @@ describe("ResultsView — pending report and the budget (#22 review 1)", () => {
   });
 });
 
+describe("ResultsView — platform filter (#43)", () => {
+  const amazonAndTarget = {
+    extraQueries: [],
+    attributes: null,
+    platforms: ["AMAZON", "TARGET"] as ["AMAZON", "TARGET"],
+  };
+
+  it("#43: ranks only the chosen platforms, with prices scored among them", async () => {
+    const fetchMock = stubSearch({ body: response });
+    render(
+      <ResultsView query="wireless headphones" context={amazonAndTarget} />,
+    );
+    await screen.findByRole("list", { name: "Ranked listings" });
+    // Hand-worked with 30/45/25 over Amazon + Target only (price range
+    // $69.99–$179.99): Brio 55, Aura 52, Vellum 49. Unfiltered, Aura leads
+    // with 61, so the price range really is recomputed.
+    expect(rankedTitles()).toEqual([
+      "Brio Lite ANC Over-Ear",
+      "AuraSound Q45 Wireless ANC Headphones",
+      "Vellum H7 Noise Cancelling Headphones",
+    ]);
+    expect(within(card("Brio Lite ANC Over-Ear")).getByText("55")).toBeTruthy();
+    expect(
+      screen.getByText("2 platforms · 3 listings found · 1 exact match"),
+    ).toBeTruthy();
+    // Same search request as without a filter: no new API call.
+    expect(
+      JSON.parse(String(callsTo(fetchMock, "/api/search")[0][1]?.body)),
+    ).toEqual({ queries: ["wireless headphones"], recordHistory: true });
+  });
+
+  it("#43: says so when none of the chosen platforms had listings", async () => {
+    stubSearch({
+      body: {
+        ...response,
+        listings: response.listings.filter((l) => l.platform === "AMAZON"),
+      },
+    });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        context={{ ...amazonAndTarget, platforms: ["EBAY", "BEST_BUY"] }}
+      />,
+    );
+    expect(
+      await screen.findByRole("heading", {
+        name: "No listings from eBay or Best Buy for “wireless headphones”",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Refine search" }).getAttribute("href"),
+    ).toBe("/?q=wireless%20headphones");
+  });
+});
+
 describe("ResultsView — search history (#21)", () => {
   it("#21 AC2: the Results search asks the server to record it in history", async () => {
     const fetchMock = await renderReady();
