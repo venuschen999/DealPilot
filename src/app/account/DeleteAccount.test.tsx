@@ -1,5 +1,11 @@
 // @vitest-environment jsdom
-import { cleanup, render, screen, within } from "@testing-library/react";
+import {
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { polyfillDialog } from "../../../tests/helpers/dialog";
@@ -45,13 +51,37 @@ describe("DeleteAccount (#27 AC3)", () => {
     expect(action).not.toHaveBeenCalled();
   });
 
-  it("#27 AC3: confirming submits the delete action", async () => {
-    const action = vi.fn();
-    render(<DeleteAccount email="you@example.com" action={action} />);
+  it("#27 AC3: confirming submits the delete action, then leaves with a full-page load", async () => {
+    const order: string[] = [];
+    const action = vi.fn(async () => {
+      order.push("action");
+    });
+    const leave = vi.fn(() => order.push("leave"));
+    render(
+      <DeleteAccount email="you@example.com" action={action} leave={leave} />,
+    );
     const { user, dialog } = await openDialog();
     await user.click(
       within(dialog).getByRole("button", { name: "Delete account" }),
     );
-    expect(action).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(order).toEqual(["action", "leave"]));
+  });
+
+  it("#27: a failed delete stays on the page and says so", async () => {
+    const action = vi.fn(async () => {
+      throw new Error("db down");
+    });
+    const leave = vi.fn();
+    render(
+      <DeleteAccount email="you@example.com" action={action} leave={leave} />,
+    );
+    const { user, dialog } = await openDialog();
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete account" }),
+    );
+    expect((await screen.findByRole("alert")).textContent).toContain(
+      "Couldn't delete your account",
+    );
+    expect(leave).not.toHaveBeenCalled();
   });
 });

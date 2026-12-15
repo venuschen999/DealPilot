@@ -11,8 +11,8 @@ const { calls, requireUser, deleteAccount, signOut } = vi.hoisted(() => {
     deleteAccount: vi.fn(async (_db: unknown, id: string) => {
       calls.push(`deleteAccount ${id}`);
     }),
-    signOut: vi.fn(async ({ redirectTo }: { redirectTo: string }) => {
-      calls.push(`signOut ${redirectTo}`);
+    signOut: vi.fn(async (opts: { redirect: boolean }) => {
+      calls.push(`signOut redirect=${opts.redirect}`);
     }),
   };
 });
@@ -31,10 +31,12 @@ beforeEach(() => {
 describe("deleteAccountAction (#27 AC3)", () => {
   it("#27 AC3: checks the session, deletes that user's account, then signs out", async () => {
     await deleteAccountAction();
+    // No server redirect: the browser does a full-page navigation instead,
+    // so the hidden cached /account route (with the email) is dropped.
     expect(calls).toEqual([
       "requireUser /account",
       "deleteAccount u1",
-      "signOut /account-deleted",
+      "signOut redirect=false",
     ]);
   });
 
