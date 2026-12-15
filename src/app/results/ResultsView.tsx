@@ -91,7 +91,11 @@ function SearchResults({ query, ...start }: Start & { query: string }) {
   }
   if (!listings?.length && context.platforms) {
     return (
-      <NoListingsOnPlatforms query={query} platforms={context.platforms} />
+      <NoListingsOnPlatforms
+        query={query}
+        platforms={context.platforms}
+        failedSources={state.data.failedSources}
+      />
     );
   }
   return (

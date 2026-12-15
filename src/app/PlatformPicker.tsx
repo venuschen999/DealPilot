@@ -40,7 +40,7 @@ export function PlatformPicker({
         ))}
       </div>
       {error && (
-        <p id={errorId} className={FIELD_ERROR}>
+        <p id={errorId} role="alert" className={FIELD_ERROR}>
           {error}
         </p>
       )}

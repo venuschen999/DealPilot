@@ -3,6 +3,7 @@ import type { SearchError } from "@/lib/search/client";
 import { platformLabel } from "@/lib/format/listing-text";
 import type { SelectablePlatform } from "@/lib/search/platforms";
 import { type FailedSource, sourceLabel } from "@/lib/search/response";
+import { SourceFailureNotice } from "./SourceFailureNotice";
 import { PAGE, PANEL, PRIMARY_BUTTON } from "./styles";
 
 export function NoQuery() {
@@ -116,9 +117,11 @@ function orList(names: string[]): string {
 export function NoListingsOnPlatforms({
   query,
   platforms,
+  failedSources,
 }: {
   query: string;
   platforms: readonly SelectablePlatform[];
+  failedSources: FailedSource[];
 }) {
   const names = orList(platforms.map((p) => platformLabel(p, "")));
   return (
@@ -131,6 +134,8 @@ export function NoListingsOnPlatforms({
           Other platforms had results. Refine your search to include them.
         </p>
       </div>
+      {/* US-2 AC2: a failed source is named even when nothing is shown. */}
+      <SourceFailureNotice sources={failedSources} />
       <Link
         href={`/?q=${encodeURIComponent(query)}`}
         className="mt-4 inline-flex min-h-11 items-center font-semibold text-primary underline hover:text-primary-hover"
