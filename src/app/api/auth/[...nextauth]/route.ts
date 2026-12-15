@@ -3,8 +3,10 @@ import { mayEmailLink } from "@/lib/auth/link-throttle";
 
 export const { GET } = handlers;
 
-// Where Auth.js sends a browser after emailing a link (pages.verifyRequest).
-const VERIFY_REQUEST = "/sign-in?provider=resend&type=email";
+// The redirect Auth.js answers a real send with (@auth/core send-token); it
+// then forwards to pages.verifyRequest. Matching it keeps a throttled
+// response identical to a send all the way down the redirect chain.
+const VERIFY_REQUEST = "/api/auth/verify-request?provider=resend&type=email";
 
 // #56: Auth.js's own email sign-in endpoint gets the same magic-link
 // throttle as the sign-in forms. Over the limit it answers exactly like a
