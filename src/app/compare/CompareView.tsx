@@ -129,12 +129,21 @@ function CompareResults({
     pendingSave: account.pendingSave ?? null,
   });
 
+  const banner = wishlist.banner && (
+    <SavedBanner
+      banner={wishlist.banner}
+      email={account.userEmail ?? null}
+      onDismiss={wishlist.dismissBanner}
+    />
+  );
+
   if (columns.length < 2 || !summary) {
     const [first, ...rest] = notesFor(selection);
     const again = "Search again to pick new ones.";
     return (
       <CompareEmpty
         resultsHref={resultsHref({ query, budget, ids: [], context })}
+        banner={banner}
         notes={
           selection.missing > 0
             ? [`${first} ${again}`, ...rest]
@@ -163,13 +172,7 @@ function CompareResults({
         {`Compare ${columns.length} products`}
       </h1>
       <p className="mt-1 text-muted">{weightsLine(weights, budget)}</p>
-      {wishlist.banner && (
-        <SavedBanner
-          banner={wishlist.banner}
-          email={account.userEmail ?? null}
-          onDismiss={wishlist.dismissBanner}
-        />
-      )}
+      {banner}
       <Notices notes={notesFor(selection)} />
       <CompareSummary summary={summary} />
       <CompareTable
@@ -180,6 +183,7 @@ function CompareResults({
             saved={wishlist.isSaved(listing)}
             failed={wishlist.failedId === listing.id}
             onToggle={() => wishlist.toggle(listing)}
+            labelled
           />
         )}
       />
