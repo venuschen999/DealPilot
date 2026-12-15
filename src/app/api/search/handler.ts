@@ -7,7 +7,9 @@ import {
   type SearchCacheStore,
   searchListings,
 } from "@/lib/search/search-listings";
-import type { Listing, ProductSource } from "@/lib/sources/types";
+import { dropDisabled } from "@/lib/admin/sources";
+import { usageDay } from "@/lib/usage/days";
+import type { Listing, Platform, ProductSource } from "@/lib/sources/types";
 import { searchRequestSchema } from "./schema";
 
 export type SearchDeps = {
@@ -23,6 +25,10 @@ export type SearchDeps = {
     userId: string,
     listings: readonly Pick<Listing, "url" | "price">[],
   ) => Promise<void>;
+  // Platforms an admin left on (#23); a platform without a row is on.
+  enabledPlatforms: () => Promise<ReadonlySet<Platform>>;
+  // Adds provider calls to today's usage for this source (#23).
+  recordUsage: (source: string, calls: number, day: Date) => Promise<void>;
   now: () => Date;
 };
 
@@ -55,17 +61,54 @@ export async function handleSearch(
     });
   }
 
-  const result = await searchListings({
-    queries: parsed.data.queries,
+  const { queries } = parsed.data;
+  const found = await searchListings({
+    queries,
     sources: deps.sources,
     cache: deps.cache,
     now: deps.now,
   });
+  // Applied when serving, not before caching, so a switch takes effect on
+  // cached results at once and turning a platform back on restores it.
+  const [enabled] = await Promise.all([
+    enabledPlatforms(deps),
+    found.cached ? undefined : recordUsage(deps, queries.length),
+  ]);
+  const result = enabled
+    ? { ...found, listings: dropDisabled(found.listings, enabled) }
+    : found;
   if (userId && parsed.data.recordHistory) {
     await recordHistory(deps, userId, parsed.data.queries[0]);
   }
   if (userId) await refreshPrices(deps, userId, result.listings);
   return Response.json(result);
+}
+
+// A broken switch table must not take search down: serve every platform.
+async function enabledPlatforms(deps: SearchDeps) {
+  try {
+    return await deps.enabledPlatforms();
+  } catch (e) {
+    warn("source config read failed", e);
+    return null;
+  }
+}
+
+// Each (source, query) pair is one provider call, billed even when it failed
+// or timed out. Usage is for the admin view only: a failed write is logged.
+async function recordUsage(deps: SearchDeps, queryCount: number) {
+  const day = usageDay(deps.now());
+  await Promise.all(
+    deps.sources.map((source) =>
+      deps
+        .recordUsage(source.id, queryCount, day)
+        .catch((e: unknown) => warn("usage write failed", e)),
+    ),
+  );
+}
+
+function warn(message: string, e: unknown) {
+  console.warn(message, e instanceof Error ? e.message : e);
 }
 
 // A broken session lookup must not take search down: fall back to the guest

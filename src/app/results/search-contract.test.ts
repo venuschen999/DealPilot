@@ -41,6 +41,9 @@ function deps(overrides: Partial<SearchDeps> = {}): SearchDeps {
     getUserId: async () => null,
     recordSearch: async () => {},
     refreshSavedPrices: async () => {},
+    enabledPlatforms: async () =>
+      new Set(["AMAZON", "EBAY", "WALMART", "BEST_BUY", "TARGET"]),
+    recordUsage: async () => {},
     now: () => new Date("2026-12-13T12:00:00Z"),
     ...overrides,
   };
