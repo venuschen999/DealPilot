@@ -20,6 +20,7 @@ import { ResultsView } from "./ResultsView";
 // ReportMatch (#22) imports the sign-in server actions (Auth.js, Prisma).
 vi.mock("@/app/sign-in/actions", () => ({
   emailSignIn: vi.fn(),
+  sendSignInLink: vi.fn(),
   googleSignIn: vi.fn(),
 }));
 // ResultsView reads the compare selection from the URL (#19).
