@@ -108,7 +108,7 @@ describe("SignInDialog email link (#46)", () => {
     expect(poll.active).toBe(true);
   });
 
-  it("#57: reopened after the link was used elsewhere, it goes straight to You're signed in", async () => {
+  it("#57: already signed in elsewhere when it opens, Continue completes this action", async () => {
     const leave = renderDialog();
     act(() => poll.onSignedIn("shopper@example.com"));
     expect(
@@ -118,10 +118,11 @@ describe("SignInDialog email link (#46)", () => {
     expect(screen.queryByRole("textbox", { name: "Email" })).toBeNull();
     expect(sendSignInLink).not.toHaveBeenCalled();
     expect(poll.active).toBe(false);
-    await userEvent.click(
-      screen.getByRole("button", { name: "Continue to results" }),
-    );
-    expect(leave).toHaveBeenCalledWith("/results?q=headphones");
+    // No link from this dialog ran the action, so don't claim one did.
+    expect(screen.queryByText(/tab the link opened/)).toBeNull();
+    await userEvent.click(screen.getByRole("button", { name: "Continue" }));
+    // The full-page load runs the pending save= for the listing just tapped.
+    expect(leave).toHaveBeenCalledWith(CALLBACK);
   });
 
   it("US-8 AC4: once the link is used elsewhere, shows You're signed in and waits for Continue", async () => {
