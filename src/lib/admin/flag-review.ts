@@ -94,7 +94,8 @@ export function mismatchSummary(rows: readonly AttributeRow[]): string {
   ];
   if (missing.length === 0)
     return "Every searched attribute appears in the listing.";
-  return `${joinNames(missing)} from the search don't appear in the listing.`;
+  const verb = missing.length === 1 ? "doesn't" : "don't";
+  return `${joinNames(missing)} from the search ${verb} appear in the listing.`;
 }
 
 // Reporter emails are personal data: the admin sees enough to tell reports
