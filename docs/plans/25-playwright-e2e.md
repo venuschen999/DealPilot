@@ -181,12 +181,12 @@ The existing desktop and mobile tests stay as they are.
 
 ### Deterministic AI and search
 - **`/api/search`:** still answered in the browser from the recorded fixture. The mock now also records each request body, so a test can check the exact `queries` array that was sent.
-- **`/api/extract`:** answered in the test worker by the app's own `extractAttributes()`, with the recorded model response (`tests/fixtures/anthropic/extract-valid.json`) replayed through the Anthropic SDK's `fetch` option. That is the same server code path the route runs, with no network call. The real route can't use a fixture under `next start`: without a key it only returns the fallback, whose query is the product name.
-- **`/api/explain`:** goes through to the real route. Results and Compare call it about 1 s after the page settles.
+- **`/api/extract`:** answered in the test worker by the route's real `handleExtract()` (review fix: first drafted with `extractAttributes()` alone), with the recorded model response (`tests/fixtures/anthropic/extract-valid.json`) replayed through the Anthropic SDK's `fetch` option. That is the same server code path the route runs, with no network call. The real route can't use a fixture under `next start`: without a key it only returns the fallback, whose query is the product name.
+- **`/api/explain`:** answered in the test worker by the real `handleExplain()` with no model client, so it gives the template fallback. Results and Compare call it about 1 s after the page settles. Review fix: it first went through to the server, where it wrote `RateLimit` rows under one shared guest key.
 - **Server keys:** the E2E server gets `ANTHROPIC_API_KEY=""` and `SERPAPI_API_KEY=""`. Even a request that got past the browser mock could not reach a live provider, and explain always answers with its template fallback.
 
 ### Pass-through routes
-These reach the real server and database: `/api/auth/*`, `PATCH /api/me/weights`, `POST /api/flags`, `POST /api/explain`, `POST /api/wishlist` and `DELETE /api/wishlist/:id`. Any other API call is still aborted and fails the test.
+These reach the real server and database: `/api/auth/*`, `PATCH /api/me/weights`, `POST /api/flags`, `POST /api/wishlist` and `DELETE /api/wishlist/:id`. The server's `DATABASE_URL` is set explicitly to the checked `*_test` database (review fix). Any other API call is still aborted and fails the test.
 
 ### Sign-in helper
 `signInWithMagicLink` takes a `callbackUrl` (default `/`), so a test can return to the URL the sign-in dialog would send. The test reads that URL from the dialog's own hidden `callbackUrl` input; it is never typed by hand.
@@ -211,7 +211,7 @@ These reach the real server and database: `/api/auth/*`, `PATCH /api/me/weights`
      - `query`, the first query sent to `/api/search`;
      - `queryHash = searchHash(<the queries array the browser sent>)`;
      - the full edited attributes (category, color, connectivity, use case, every feature) plus `budget`.
-  3. The test also checks whether the shopper's original typed text is kept anywhere in the row. If the app drops it, the evidence names the failing check and where the text is lost.
+  3. Whether the shopper's original typed text is kept anywhere in the row is checked once, by a diagnostic copy of the test that is not committed. If the app drops it, the evidence names the failing check and where the text is lost. A committed test would either fail CI or assert the gap as correct behaviour.
 
 ### Isolation
 Each signed-in test creates and deletes only its own user, found by its unique email. Deleting the user cascades its sessions, wishlist items and flags. The admin test sets ADMIN on its own user only.

@@ -1,0 +1,38 @@
+
+Running 1 test using 1 worker
+
+[1/1] [desktop-1440] › e2e/zz-neg-attrs.spec.ts:73:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #22, #25: a report started from the homepage keeps the search's queries and attributes
+[desktop-1440] › e2e/zz-neg-attrs.spec.ts:73:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #22, #25: a report started from the homepage keeps the search's queries and attributes
+
+  1) [desktop-1440] › e2e/zz-neg-attrs.spec.ts:73:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #22, #25: a report started from the homepage keeps the search's queries and attributes 
+
+    Error: expect(received).toEqual(expected) // deep equality
+
+    - Expected  - 1
+    + Received  + 0
+
+    @@ -4,9 +4,8 @@
+        "color": "Midnight blue",
+        "connectivity": "Bluetooth",
+        "features": Array [
+          "Active noise cancelling",
+          "Long battery life",
+    -     "Folds flat for travel",
+        ],
+        "useCase": "Travel",
+      }
+
+      135 |     // Every confirmed attribute, including the feature added in Edit
+      136 |     // attributes, plus the search's budget. Nothing else.
+    > 137 |     expect(rows[0].attributes).toEqual({
+          |                                ^
+      138 |       ...EXTRACTED,
+      139 |       features: [...MODEL_FEATURES, EXTRA_FEATURE],
+      140 |       budget: Number(SHOPPER.budget),
+        at <repo>/e2e/zz-neg-attrs.spec.ts:137:32
+
+    Error Context: test-results/zz-neg-attrs-US-2-AC4-22-r-16e11-ch-s-queries-and-attributes-desktop-1440/error-context.md
+
+
+  1 failed
+    [desktop-1440] › e2e/zz-neg-attrs.spec.ts:73:3 › US-2 AC4 (#22): report a wrong match › US-2 AC4, #22, #25: a report started from the homepage keeps the search's queries and attributes 

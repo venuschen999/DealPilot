@@ -1,0 +1,26 @@
+
+Running 1 test using 1 worker
+
+[1/1] [desktop-1440] › e2e/zz-neg-save.spec.ts:64:3 › US-7 (#20): wishlist › US-7 AC1–AC2, US-8 AC2, #25 AC1: guest taps the heart → signs in → the item is saved → Wishlist row
+[desktop-1440] › e2e/zz-neg-save.spec.ts:64:3 › US-7 (#20): wishlist › US-7 AC1–AC2, US-8 AC2, #25 AC1: guest taps the heart → signs in → the item is saved → Wishlist row
+
+  1) [desktop-1440] › e2e/zz-neg-save.spec.ts:64:3 › US-7 (#20): wishlist › US-7 AC1–AC2, US-8 AC2, #25 AC1: guest taps the heart → signs in → the item is saved → Wishlist row 
+
+    Test timeout of 30000ms exceeded.
+
+    Error: page.waitForResponse: Test timeout of 30000ms exceeded.
+
+      92 |     // Opening the link returns to Results, where the save completes through
+      93 |     // the real POST /api/wishlist.
+    > 94 |     const saved = page.waitForResponse(
+         |                        ^
+      95 |       (r) =>
+      96 |         new URL(r.url()).pathname === "/api/wishlist" &&
+      97 |         r.request().method() === "POST",
+        at <repo>/e2e/zz-neg-save.spec.ts:94:24
+
+    Error Context: test-results/zz-neg-save-US-7-20-wishli-be917-tem-is-saved-→-Wishlist-row-desktop-1440/error-context.md
+
+
+  1 failed
+    [desktop-1440] › e2e/zz-neg-save.spec.ts:64:3 › US-7 (#20): wishlist › US-7 AC1–AC2, US-8 AC2, #25 AC1: guest taps the heart → signs in → the item is saved → Wishlist row 

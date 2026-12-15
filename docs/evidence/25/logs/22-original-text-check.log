@@ -1,0 +1,34 @@
+# #22 diagnostic, run once locally on 2026-12-15 against the merged main (ff9309a) and not committed as a test.
+# It is a copy of e2e/report-match.spec.ts with one extra assertion: the stored MatchFlag row contains the text the shopper typed in Product.
+# Result: FAILS. The row stores query = the first generated query, and the typed text is nowhere in the row. See docs/evidence/25-playwright-e2e.md section 14.
+# The ids are random cuid values for a throwaway user, deleted after the run.
+
+
+Running 1 test using 1 worker
+
+[1/1] [desktop-1440] › e2e/zz-diag-original-text.spec.ts:73:3 › DIAG original text › US-2 AC4, #22, #25: a report started from the homepage keeps the search's queries and attributes
+[desktop-1440] › e2e/zz-diag-original-text.spec.ts:73:3 › DIAG original text › US-2 AC4, #22, #25: a report started from the homepage keeps the search's queries and attributes
+
+  1) [desktop-1440] › e2e/zz-diag-original-text.spec.ts:73:3 › DIAG original text › US-2 AC4, #22, #25: a report started from the homepage keeps the search's queries and attributes 
+
+    Error: row keeps the shopper's typed product text
+
+    expect(received).toContain(expected) // indexOf
+
+    Expected substring: "comfy headphones for long-haul flights"
+    Received string:    "{\"id\":\"cmxoex0im0002xsi560ace4sg\",\"userId\":\"cmxoewyre0000xsi52if3qu8h\",\"listingUrl\":\"https://www.target.com/p/fixture-vellum-h7\",\"listing\":{\"id\":\"vellum-h7-target\",\"url\":\"https://www.target.com/p/fixture-vellum-h7\",\"gtin\":null,\"brand\":\"Vellum\",\"model\":\"H7\",\"price\":139.5,\"title\":\"Vellum H7 Noise Cancelling Headphones\",\"rating\":4.4,\"source\":\"google-shopping\",\"imageUrl\":null,\"platform\":\"TARGET\",\"shipping\":\"$4.99 shipping\",\"matchType\":\"SIMILAR\",\"storeName\":\"Target\",\"returnDays\":30,\"reviewCount\":6210},\"query\":\"over-ear wireless ANC headphones black bluetooth\",\"queryHash\":\"f2d5d520800a715e3c01a4b80c5338a50435f684423ea7d29a7a1ba30b734806\",\"attributes\":{\"color\":\"Midnight blue\",\"budget\":200,\"useCase\":\"Travel\",\"category\":\"Over-ear headphones\",\"features\":[\"Active noise cancelling\",\"Long battery life\",\"Folds flat for travel\"],\"connectivity\":\"Bluetooth\"},\"reason\":\"WRONG_COLOR_OR_SIZE\",\"note\":\"This is the on-ear H7 Lite, not the over-ear H7.\",\"status\":\"OPEN\",\"resolution\":null,\"adminNote\":null,\"resolvedBy\":null,\"resolvedAt\":null,\"createdAt\":\"2026-12-15T08:01:10.366Z\"}"
+
+      141 |     });
+      142 |     // Diagnostic: the shopper's own typed text, anywhere in the stored row.
+    > 143 |     expect(JSON.stringify(rows[0]), "row keeps the shopper's typed product text").toContain(SHOPPER.product);
+          |                                                                                   ^
+      144 |     expect(api.flagReports).toBe(1);
+      145 |     expect(api.searchCalls).toBe(1);
+      146 |   });
+        at <repo>/e2e/zz-diag-original-text.spec.ts:143:83
+
+    Error Context: test-results/zz-diag-original-text-DIAG-ed3b8-ch-s-queries-and-attributes-desktop-1440/error-context.md
+
+
+  1 failed
+    [desktop-1440] › e2e/zz-diag-original-text.spec.ts:73:3 › DIAG original text › US-2 AC4, #22, #25: a report started from the homepage keeps the search's queries and attributes 

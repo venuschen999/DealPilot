@@ -98,15 +98,15 @@ Project agent `ci-reviewer` (read-only, `.claude/agents/ci-reviewer.md`) reviewe
 | 4   | `mobile-390` is desktop Chromium at 390 px, no touch (Nit)                                                                  | **Documented** in `playwright.config.ts`                                                                                          |
 | 5   | Evidence files uncommitted at review time (Nit)                                                                             | Committed with this file                                                                                                          |
 
-## 9. Remaining before #25 can close
+## 9. #25 acceptance criteria (status as of §14)
 
-| Acceptance criterion         | Status                                                                                                                                                                                                                    |
-| ---------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| search → results → compare   | **Partial.** Results → Compare verified; the Search step starts at `/results?q=…` because `/` is still a placeholder (#16 open, no PR). `/api/search` exists on `main` (#14) but E2E uses the recorded fixture by design. |
-| sign in → save → wishlist    | **Pending #20** (no heart, no save, no wishlist list, no guest sign-in dialog).                                                                                                                                           |
-| both empty states            | **Partial.** Compare empty state verified; Wishlist empty state pending #20.                                                                                                                                              |
-| 0 critical axe on every page | **Partial.** 4 page states × 2 viewports scanned (incl. signed-in Results, §12), 0 critical. `/`, `/sign-in`, `/wishlist`, sign-in dialog, `/admin` not scanned.                                                          |
-| Runs in CI                   | Job added; PR #35 targets `main` since 2026-12-14; result of the run on the published head is in the PR #35 description.                                                                                                  |
+| Acceptance criterion         | Status                                                                                                                                                                                                                      |
+| ---------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| search → results → compare   | **Done (§14).** `/` → attributes → Results → Compare, with the generated queries checked at `/api/search` (recorded fixtures for search and extraction).                                                                    |
+| sign in → save → wishlist    | **Done (§14).** Guest heart → sign-in dialog → signed in through the dialog's callback → real `POST /api/wishlist` → `/wishlist` row with prices and Open listing → remove.                                                 |
+| both empty states            | **Done.** Compare empty state (§4) and Wishlist empty state (§14).                                                                                                                                                          |
+| 0 critical axe on every page | **Done (§14).** Every route: `/`, `/sign-in`, `/results`, `/compare`, `/wishlist`, `/account`, `/account-deleted`, `/admin`, `/admin/flags/:id`, plus the sign-in and report dialogs; 32 scans, 0 violations of any impact. |
+| Runs in CI                   | Job added; PR #35 targets `main` since 2026-12-14; result of the run on the published head is in the PR #35 description.                                                                                                    |
 
 ## 10. Update 2026-12-14: rebased onto `main` by merge
 
@@ -278,6 +278,108 @@ axe ran 10 scans, all with 0 violations, each at 1440 and 390 px:
 
 - #22 stays open until #16 passes the full extracted attributes and they are verified in a browser.
 - #25 stays open for homepage search (#16), and for sign in → save → wishlist and the Wishlist empty state (#20).
+
+## 14. Update 2026-12-15: homepage search, Wishlist, #22 from the homepage, and every page under axe
+
+### Merge
+
+- `origin/main` was at `ff9309a`. It brings in 14 merged PRs since round 5, among them #42 (extract API), #44 (Search page, #16), #45 (explanations), #48 (Wishlist, #20), #54 and #55 (admin), #58 (dialog "Check your email") and #65 (magic-link rate limit).
+- Merged normally as `d2f4c49`. There was one conflict, in the README environment-variable table: I took `main`'s table and kept the #25 E2E row.
+- The existing 12 tests passed unchanged on the merged build before any new test was added.
+
+### Deterministic inputs (plan addendum, `6e2c424`)
+
+| Call                           | In E2E                                                                                                                                                                                                                                                 |
+| ------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /api/search`             | Answered in the browser from `tests/fixtures/search/headphones-results.json`. Every request's `queries` array is recorded.                                                                                                                             |
+| `POST /api/extract`            | Answered in the test worker by the route's real `handleExtract()`, with `tests/fixtures/anthropic/extract-valid.json` replayed through the Anthropic SDK's `fetch` option and an in-memory, unlimited rate limiter. No network and no database writes. |
+| `POST /api/explain`            | Answered in the test worker by the real `handleExplain()` with no model client, so it gives the template fallback. `search-flow.spec.ts` asserts every answer is `200` with `source: "fallback"`.                                                      |
+| wishlist, flags, weights, auth | Real routes and the real `*_test` database.                                                                                                                                                                                                            |
+
+The E2E server (`playwright.config.ts`) gets empty `ANTHROPIC_API_KEY`, `SERPAPI_API_KEY`, `AUTH_RESEND_KEY` and `AUTH_GOOGLE_*`, so even a request that got past the browser mock could not reach a live model or provider, and no test run can send email. Its `DATABASE_URL` is set explicitly to the checked local `*_test` database; with no such database it gets an address that never connects, so `.env` can't supply one. Locally without a database: 12 guest tests pass and the 10 signed-in tests skip.
+
+### New and changed tests (each at 1440 and 390 px)
+
+| Test                                                                      | What it proves                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `search-flow.spec.ts`: homepage search → Results → Compare                | The shopper types product, features, budget and color on `/`, then presses Find deals. `POST /api/extract` gets exactly those fields. The attributes panel shows the model's two features, the typed color, the budget and both generated queries. The second Find deals opens Results with `q` = query 1, `qs` = query 2, `budget=200` and `a` = the confirmed attributes. `POST /api/search` is sent exactly the generated queries. Selecting two listings and Compare side by side opens the comparison table, and Compare re-runs the same queries. axe: `home`, `home-attributes`, `compare-from-home`.                                                                                                                                                                   |
+| `wishlist.spec.ts`: guest heart → sign in → saved → Wishlist row → remove | As a guest, the heart opens "Sign in to save Vellum H7… to your wishlist" (axe `sign-in-dialog`). The dialog's own hidden `callbackUrl` is `/results?…budget=200&save=vellum-h7-target`. Signing in through that URL returns to Results, the pending save goes through the real `POST /api/wishlist` (201), the banner says "…was saved to your wishlist.", the heart is pressed, and `save=` leaves the URL. The `WishlistItem` row belongs to the user, with the URL, title, platform, `priceAtSave` 139.5 and the listing snapshot. `/wishlist` shows "$139.50" and "$139.50 when saved", with Open listing linking to the original URL in a new tab (axe `wishlist`). Remove goes through the real `DELETE /api/wishlist/:id`, the empty state appears, and 0 rows remain. |
+| `wishlist.spec.ts`: a new shopper's empty Wishlist                        | "Your wishlist is empty", Start a new search → `/`, no rows, no search call. axe `wishlist-empty`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| `pages-a11y.spec.ts`: guest pages                                         | A guest opening `/wishlist` is redirected to `/sign-in?callbackUrl=%2Fwishlist` (axe `sign-in`). `/account-deleted` is also scanned (axe `account-deleted`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `pages-a11y.spec.ts`: `/account`, then `/admin` as shopper and admin      | Signed in: `/account` (axe `account`). As a shopper, `/admin` shows the 403 screen with no admin content. After setting ADMIN on this test's own user in the database, `/admin` is scanned (axe `admin`), then `/admin/flags/:id` for a flag of this user (axe `admin-flag-review`).                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `report-match.spec.ts`: rewritten to start from the homepage (#22)        | See below.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
+
+### #22 evidence: report started from the homepage
+
+The shopper types:
+
+- Product "comfy headphones for long-haul flights";
+- Features "Strong noise cancelling, long battery life";
+- Max budget 200;
+- Color "Midnight blue".
+
+The model fixture generates the queries `over-ear wireless ANC headphones black bluetooth` and `noise cancelling travel headphones`. The shopper's text is not one of them, and the test asserts that. The shopper then adds a third feature, "Folds flat for travel", in Edit attributes, and confirms. On Results they report the Vellum H7 card as "Wrong color or size" with a note. `POST /api/flags` returns 201 and the card shows "Thanks, we'll review this listing".
+
+The stored `MatchFlag` row (the only row for the test's user):
+
+| Field                      | Expected and verified                                                                                                                                                                                                                                                                                                                     |
+| -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `userId`                   | the signed-in user                                                                                                                                                                                                                                                                                                                        |
+| `listing`, `listingUrl`    | `listingSchema.parse(<fixture listing>)`                                                                                                                                                                                                                                                                                                  |
+| `query`                    | `over-ear wireless ANC headphones black bluetooth`, the first query sent to `/api/search`                                                                                                                                                                                                                                                 |
+| `queryHash`                | `searchHash(<the exact queries array the browser sent to /api/search>)`, taken from the mock's record of the request, not rebuilt from constants                                                                                                                                                                                          |
+| `attributes`               | deep-equal to `{ category: "Over-ear headphones", color: "Midnight blue", connectivity: "Bluetooth", useCase: "Travel", features: ["Active noise cancelling", "Long battery life", "Folds flat for travel"], budget: 200 }`: every confirmed attribute, including the typed color that overrode the model's and the feature added by hand |
+| `reason`, `note`, `status` | `WRONG_COLOR_OR_SIZE`, the note, `OPEN`                                                                                                                                                                                                                                                                                                   |
+
+**Finding: the shopper's original typed text is not stored.**
+
+- **Check:** a one-off copy of the test, run once locally and not committed, asserted that the row contains "comfy headphones for long-haul flights". It **fails** (`logs/22-original-text-check.log`): the text appears nowhere in the row.
+- **Where it is lost:** `goToResults` in `src/app/use-search-flow.ts` builds the Results URL with `resultsHrefFor({ ...edited, budget, platforms })` (`src/lib/search-form/attributes.ts`). It passes the generated queries and the edited attributes, but not `fields.product`, and the URL has no parameter for it. Results, and the report sent from it, never see the typed text.
+- **Effect:** `POST /api/flags` stores `query` = the first generated query. `MatchFlag` has no field for the shopper's text.
+- **What is kept:** the typed color and budget survive as attributes. The typed features text goes to the model, which returns its own feature list; that list, as confirmed, is what gets stored.
+
+### Negative checks (one-off copies, not committed)
+
+- **Report without the hand-added feature:** the `attributes` deep-equal fails (`- Expected - 1`; `logs/negative-check-report-attributes.log`).
+- **Sign-in through a callback without `save=`:** no `POST /api/wishlist` is sent, and the test times out waiting for it (`logs/negative-check-wishlist-save.log`).
+
+### Local results
+
+| Check                                  | Result                                                                                                                                                       |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `npm run build`                        | OK (`logs/gate-build.log`)                                                                                                                                   |
+| `npm run test:e2e`                     | **22 passed**, × 2 viewports: 4 compare, 1 homepage search flow, 1 saved-weights, 1 report from homepage, 2 wishlist, 2 page-axe tests (`logs/gate-e2e.log`) |
+| `--repeat-each=3`                      | 66 passed                                                                                                                                                    |
+| Rows left in the test database         | 0 in `User`, `Session`, `MatchFlag`, `WishlistItem` and `VerificationToken`                                                                                  |
+| Credential scan                        | 0 hits for `callback/resend`, `session-token` or `token=` in the decoded HTML report, `test-results/` and `logs/`                                            |
+| lint, `format:check`, typecheck        | OK                                                                                                                                                           |
+| `npm test`                             | 1089 passed, 44 skipped (database suites skip without `DATABASE_URL`; `logs/gate-test.log`)                                                                  |
+| `npm run test:coverage`, test database | 1133 passed; 98.35 % statements (`logs/gate-cov.log`)                                                                                                        |
+| `npm audit --audit-level=high`         | exit 0; 3 moderate advisories (`logs/gate-audit.log`)                                                                                                        |
+
+### axe: pages actually scanned
+
+Each page state was scanned at 1440 and 390 px: 16 states, 32 scans, **0 violations of any impact**.
+
+| Page               | Scan labels                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------------- |
+| `/`                | `home` (form filled), `home-attributes` (attributes panel open)                                   |
+| `/sign-in`         | `sign-in`                                                                                         |
+| Sign-in dialog     | `sign-in-dialog` (guest heart on Results)                                                         |
+| `/results`         | `results-two-selected` (guest), `results-signed-in`, `results-report-dialog` (report dialog open) |
+| `/compare?ids=`    | `compare-two`, `compare-from-home`                                                                |
+| `/compare`         | `compare-empty`                                                                                   |
+| `/wishlist`        | `wishlist` (one row), `wishlist-empty`                                                            |
+| `/account`         | `account`                                                                                         |
+| `/account-deleted` | `account-deleted`                                                                                 |
+| `/admin`           | `admin`                                                                                           |
+| `/admin/flags/:id` | `admin-flag-review`                                                                               |
+
+**Not scanned:** the magic-link "Check your email" and "You're signed in" states. A production build only reaches them after Resend sends the email.
+
+### Other finding (outside #25, for the admin issues)
+
+A signed-in shopper opening `/admin` sees the 403 screen, but the HTTP status is **200**, not 403. `requireAdmin` runs inside a `<Suspense>` boundary (`src/app/admin/page.tsx`), after the 200 shell has started streaming under `cacheComponents`, so `forbidden()` can only render its UI. No admin content is shown; the test asserts the screen and the absence of the Admin heading. PRD US-9 AC1 says "others get 403". This was not changed here.
 
 ## 11. AI disclosure
 
