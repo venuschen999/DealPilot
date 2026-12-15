@@ -22,6 +22,7 @@ import { PrioritiesPanel } from "./PrioritiesPanel";
 import { QuerySummary } from "./QuerySummary";
 import { ReportMatch } from "./ReportMatch";
 import { dropPendingReport } from "./pending-report";
+import { PendingNotFound } from "./PendingNotFound";
 import { parseBudget } from "./results-params";
 import { SourceFailureNotice } from "./SourceFailureNotice";
 import {
@@ -88,9 +89,23 @@ function SearchResults({ query, ...start }: Start & { query: string }) {
   if (state.status === "error") {
     return <SearchFailed error={state.error} onRetry={retry} />;
   }
+  const notice = (
+    <PendingNotFound
+      pendingSave={start.pendingSave ?? null}
+      pendingReport={start.pendingReport ?? null}
+      signedIn={start.signedIn ?? false}
+    />
+  );
   if (state.data.listings.length === 0) {
+    // Every source failing says nothing about the listing: keep save= and
+    // report= so a reload can still finish them (#51 review).
+    const outage = state.data.failedSources.length > 0;
     return (
-      <NoListings query={query} failedSources={state.data.failedSources} />
+      <NoListings
+        query={query}
+        failedSources={state.data.failedSources}
+        notice={outage ? null : notice}
+      />
     );
   }
   if (!listings?.length && context.platforms) {
@@ -99,6 +114,7 @@ function SearchResults({ query, ...start }: Start & { query: string }) {
         query={query}
         platforms={context.platforms}
         failedSources={state.data.failedSources}
+        notice={notice}
         refineHref={refineSearchHref({
           query,
           budget: start.initialBudget,

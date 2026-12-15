@@ -15,7 +15,7 @@ export function SavedBanner({
   const text =
     banner.kind === "saved"
       ? `${email ? `Signed in as ${email}. ` : ""}${banner.title} was saved to your wishlist.`
-      : "That product isn't in these results any more, so it wasn't saved.";
+      : `That product isn't in these results any more, so it wasn't ${banner.action ?? "saved"}.`;
   const tone =
     banner.kind === "saved"
       ? "border-match bg-match-soft text-match"

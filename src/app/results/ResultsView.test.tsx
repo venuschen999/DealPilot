@@ -1075,3 +1075,103 @@ describe("ResultsView — wishlist hearts (#20)", () => {
     expect(window.location.search).toBe("?q=wireless+headphones");
   });
 });
+
+describe("ResultsView — pending actions on empty results (#51)", () => {
+  const SAVE_NOTE =
+    "That product isn't in these results any more, so it wasn't saved.";
+  const REPORT_NOTE =
+    "That product isn't in these results any more, so it wasn't reported.";
+
+  it("US-7 AC1: an empty search still resolves save= and says so", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/results?q=wireless+headphones&save=aura-q45-amazon",
+    );
+    const fetchMock = stubSearch({
+      body: { ...response, listings: [] },
+    });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        signedIn
+        pendingSave="aura-q45-amazon"
+      />,
+    );
+    expect(await screen.findByText(SAVE_NOTE)).toBeTruthy();
+    expect(window.location.search).toBe("?q=wireless+headphones");
+    expect(callsTo(fetchMock, "/api/wishlist")).toHaveLength(0);
+  });
+
+  it("US-8: the platform-filtered empty panel resolves report= and says so", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/results?q=wireless+headphones&platforms=EBAY&report=aura-q45-amazon",
+    );
+    stubSearch({
+      body: {
+        ...response,
+        listings: response.listings.filter((l) => l.platform === "AMAZON"),
+      },
+    });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        signedIn
+        pendingReport="aura-q45-amazon"
+        context={{ extraQueries: [], attributes: null, platforms: ["EBAY"] }}
+      />,
+    );
+    expect(await screen.findByText(REPORT_NOTE)).toBeTruthy();
+    expect(window.location.search).toBe(
+      "?q=wireless+headphones&platforms=EBAY",
+    );
+  });
+
+  it("US-8: a guest's leftover save= is cleaned up without a note", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/results?q=wireless+headphones&save=aura-q45-amazon",
+    );
+    stubSearch({ body: { ...response, listings: [] } });
+    render(
+      <ResultsView query="wireless headphones" pendingSave="aura-q45-amazon" />,
+    );
+    await screen.findByRole("heading", {
+      name: "No listings found for “wireless headphones”",
+    });
+    expect(screen.queryByText(SAVE_NOTE)).toBeNull();
+    await waitFor(() =>
+      expect(window.location.search).toBe("?q=wireless+headphones"),
+    );
+  });
+
+  it("#51 review: when every source failed, save= stays for a reload to retry", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/results?q=wireless+headphones&save=aura-q45-amazon",
+    );
+    stubSearch({
+      body: {
+        ...response,
+        listings: [],
+        failedSources: [{ source: "google-shopping", reason: "timeout" }],
+      },
+    });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        signedIn
+        pendingSave="aura-q45-amazon"
+      />,
+    );
+    await screen.findByRole("heading", { name: "No source responded" });
+    expect(screen.queryByText(SAVE_NOTE)).toBeNull();
+    expect(window.location.search).toBe(
+      "?q=wireless+headphones&save=aura-q45-amazon",
+    );
+  });
+});
