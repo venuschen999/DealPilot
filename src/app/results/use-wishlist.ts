@@ -28,55 +28,83 @@ const toListing = (l: ScoredListing): Listing => listingSchema.parse(l);
 const without = (map: Record<string, string>, key: string) =>
   Object.fromEntries(Object.entries(map).filter(([k]) => k !== key));
 
+// Content, not identity: the same saved map can arrive as a new object.
+const urlsKey = (map: Record<string, string>) =>
+  JSON.stringify(Object.keys(map).sort());
+const urlsOf = (key: string): string[] => JSON.parse(key) as string[];
+
+// A new saved map from the server comes with a new header count, which
+// already includes it (WishlistNavLink's useLiveCount resets). The hearts
+// and the counted set follow it the same way (#68).
+function useSyncedSaved(initial: Record<string, string>) {
+  const [saved, setSaved] = useState(initial);
+  const key = urlsKey(initial);
+  const [seededFrom, setSeededFrom] = useState(key);
+  if (seededFrom !== key) {
+    setSeededFrom(key);
+    setSaved(initial);
+  }
+  const counted = useRef(new Set(urlsOf(key)));
+  useEffect(() => {
+    counted.current = new Set(urlsOf(key));
+  }, [key]);
+  return { saved, setSaved, counted };
+}
+
 export function useWishlist({
   signedIn,
   initial,
   scored,
   pendingSave,
 }: Options) {
-  const [saved, setSaved] = useState(initial);
+  // The header shows the server's count plus what this page announces; that
+  // count covers exactly the listings in the server's saved map. Tracking
+  // them keeps it right when a save turns out to be a duplicate (#57): one
+  // already counted adds nothing, one saved elsewhere since still adds one.
+  const { saved, setSaved, counted } = useSyncedSaved(initial);
   // URLs whose DELETE is in flight; taps on them wait (see toggle).
   const [removing, setRemoving] = useState<ReadonlySet<string>>(new Set());
   const [failed, setFailed] = useState<string | null>(null);
   const [signInFor, setSignInFor] = useState<ScoredListing | null>(null);
   const [banner, setBanner] = useState<SaveBanner>(null);
-  // The header shows the server's count plus what this page announces; that
-  // count covers exactly the listings saved when the page rendered. Tracking
-  // them keeps it right when a save turns out to be a duplicate (#57): one
-  // already counted adds nothing, one saved elsewhere since still adds one.
-  const counted = useRef(new Set(Object.keys(initial)));
 
-  const save = useCallback(async (l: ScoredListing) => {
-    setFailed(null);
-    setSaved((s) => ({ ...s, [l.url]: "" })); // optimistic, id unknown yet
-    const res = await saveToWishlist(toListing(l), l.dealScore);
-    if (res.ok) {
-      setSaved((s) => ({ ...s, [l.url]: res.id }));
-      if (!counted.current.has(l.url)) {
-        counted.current.add(l.url);
-        announceWishlistChange(1);
+  const save = useCallback(
+    async (l: ScoredListing) => {
+      setFailed(null);
+      setSaved((s) => ({ ...s, [l.url]: "" })); // optimistic, id unknown yet
+      const res = await saveToWishlist(toListing(l), l.dealScore);
+      if (res.ok) {
+        setSaved((s) => ({ ...s, [l.url]: res.id }));
+        if (!counted.current.has(l.url)) {
+          counted.current.add(l.url);
+          announceWishlistChange(1);
+        }
+        return true;
       }
-      return true;
-    }
-    setSaved((s) => without(s, l.url));
-    if (res.reason === "signed-out") setSignInFor(l);
-    else setFailed(l.id);
-    return false;
-  }, []);
+      setSaved((s) => without(s, l.url));
+      if (res.reason === "signed-out") setSignInFor(l);
+      else setFailed(l.id);
+      return false;
+    },
+    [counted, setSaved],
+  );
 
-  const remove = useCallback(async (l: ScoredListing, id: string) => {
-    setFailed(null);
-    setSaved((s) => without(s, l.url));
-    setRemoving((r) => new Set(r).add(l.url));
-    const ok = await removeFromWishlist(id);
-    setRemoving((r) => new Set([...r].filter((u) => u !== l.url)));
-    if (ok) {
-      if (counted.current.delete(l.url)) announceWishlistChange(-1);
-      return;
-    }
-    setSaved((s) => ({ ...s, [l.url]: id }));
-    setFailed(l.id);
-  }, []);
+  const remove = useCallback(
+    async (l: ScoredListing, id: string) => {
+      setFailed(null);
+      setSaved((s) => without(s, l.url));
+      setRemoving((r) => new Set(r).add(l.url));
+      const ok = await removeFromWishlist(id);
+      setRemoving((r) => new Set([...r].filter((u) => u !== l.url)));
+      if (ok) {
+        if (counted.current.delete(l.url)) announceWishlistChange(-1);
+        return;
+      }
+      setSaved((s) => ({ ...s, [l.url]: id }));
+      setFailed(l.id);
+    },
+    [counted, setSaved],
+  );
 
   const toggle = (l: ScoredListing) => {
     if (!signedIn) return setSignInFor(l);

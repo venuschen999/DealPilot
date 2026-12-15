@@ -187,7 +187,7 @@ describe("SignInDialog email link (#46)", () => {
     await userEvent.click(
       screen.getByRole("button", { name: "Continue to compare" }),
     );
-    expect(leave).toHaveBeenCalledWith("/compare?ids=a,b");
+    expect(leave).toHaveBeenCalledWith("/compare?ids=a%2Cb");
   });
 });
 

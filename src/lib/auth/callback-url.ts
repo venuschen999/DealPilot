@@ -30,3 +30,15 @@ export function withoutPendingAction(path: string): string {
   url.searchParams.delete("report");
   return `${url.pathname}${url.search}${url.hash}`;
 }
+
+const CONTINUE_TO: Record<string, string> = {
+  "/results": "Continue to results",
+  "/compare": "Continue to compare",
+};
+
+// The sign-in dialog's button names the page it returns to (#68), so it
+// never promises results while going somewhere else.
+export function continueLabel(callbackUrl: string): string {
+  const { pathname } = new URL(safeCallbackUrl(callbackUrl, "/"), BASE);
+  return CONTINUE_TO[pathname] ?? "Continue";
+}

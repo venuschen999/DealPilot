@@ -6,7 +6,11 @@ import {
   type LinkState,
   sendSignInLink,
 } from "@/app/sign-in/actions";
-import { safeCallbackUrl, withoutPendingAction } from "@/lib/auth/callback-url";
+import {
+  continueLabel,
+  safeCallbackUrl,
+  withoutPendingAction,
+} from "@/lib/auth/callback-url";
 import { useSignedInPoll } from "@/lib/auth/use-signed-in-poll";
 import { CheckIcon, MailIcon } from "./icons";
 import { ModalDialog } from "./ModalDialog";
@@ -61,6 +65,7 @@ export function SignInDialog({ leave = goTo, ...props }: Props) {
           titleId={titleId}
           email={email}
           viaLink={viaLink}
+          buttonLabel={viaLink ? continueLabel(props.callbackUrl) : "Continue"}
           onContinue={() => leave(back)}
         />
       ) : (
@@ -303,10 +308,17 @@ type SignedInProps = {
   titleId: string;
   email: string;
   viaLink: boolean;
+  buttonLabel: string;
   onContinue: () => void;
 };
 
-function SignedIn({ titleId, email, viaLink, onContinue }: SignedInProps) {
+function SignedIn({
+  titleId,
+  email,
+  viaLink,
+  buttonLabel,
+  onContinue,
+}: SignedInProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), []);
   return (
@@ -331,7 +343,7 @@ function SignedIn({ titleId, email, viaLink, onContinue }: SignedInProps) {
         onClick={onContinue}
         className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-control bg-primary px-5 text-base font-semibold text-white hover:bg-primary-hover"
       >
-        {viaLink ? "Continue to results" : "Continue"}
+        {buttonLabel}
       </button>
       {/* Without a link tab, this tab still has the action to finish. */}
       {viaLink && (
