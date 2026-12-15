@@ -374,3 +374,38 @@ describe("SearchForm — platforms (#43, DESIGN §4.1)", () => {
     expect(screen.queryByText("Choose at least one platform.")).toBeNull();
   });
 });
+
+describe("SearchForm — pre-filled from Refine search (#50)", () => {
+  it("US-1 / #43: starts from the search the shopper is refining", () => {
+    render(
+      <SearchForm
+        prepareImage={prepareImage}
+        initial={{
+          fields: {
+            product: "wireless headphones",
+            features: "",
+            budget: "200",
+            brand: "Sony",
+            size: "",
+            color: "",
+          },
+          platforms: ["AMAZON"],
+        }}
+      />,
+    );
+    const value = (name: string) =>
+      (screen.getByRole("textbox", { name }) as HTMLInputElement).value;
+    expect(value("Product")).toBe("wireless headphones");
+    expect(value("Brand")).toBe("Sony");
+    expect(
+      (screen.getByLabelText("Max budget") as HTMLInputElement).value,
+    ).toBe("200");
+    const group = within(screen.getByRole("group", { name: "Platforms" }));
+    expect(
+      group
+        .getAllByRole("checkbox")
+        .filter((b) => (b as HTMLInputElement).checked)
+        .map((b) => (b as HTMLInputElement).labels?.[0]?.textContent),
+    ).toEqual(["Amazon"]);
+  });
+});

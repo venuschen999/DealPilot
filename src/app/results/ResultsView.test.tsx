@@ -709,7 +709,24 @@ describe("ResultsView — platform filter (#43)", () => {
     ).toBeTruthy();
     expect(
       screen.getByRole("link", { name: "Refine search" }).getAttribute("href"),
-    ).toBe("/?q=wireless%20headphones");
+    ).toBe("/?q=wireless+headphones&platforms=EBAY%2CBEST_BUY");
+  });
+
+  it("#50: the summary bar's Refine search carries the whole search", async () => {
+    stubSearch({ body: response });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        initialBudget={200}
+        context={{ ...amazonAndTarget, extraQueries: ["anc headphones"] }}
+      />,
+    );
+    await screen.findByRole("list", { name: "Ranked listings" });
+    expect(
+      screen.getByRole("link", { name: "Refine search" }).getAttribute("href"),
+    ).toBe(
+      "/?q=wireless+headphones&budget=200&qs=anc+headphones&platforms=AMAZON%2CTARGET",
+    );
   });
 
   it("#43 review: a failed source is still named when the chosen platforms have nothing", async () => {
