@@ -21,7 +21,7 @@ import { OverBudgetList } from "./OverBudgetList";
 import { PrioritiesPanel } from "./PrioritiesPanel";
 import { QuerySummary } from "./QuerySummary";
 import { ReportMatch } from "./ReportMatch";
-import { dropPendingReport } from "./pending-report";
+import { useMissingPendingReport } from "./pending-report";
 import { PendingNotFound } from "./PendingNotFound";
 import { parseBudget } from "./results-params";
 import { SourceFailureNotice } from "./SourceFailureNotice";
@@ -36,7 +36,7 @@ import { PAGE } from "./styles";
 import { useSaveWeights } from "./save-weights";
 import { useCompareSelection } from "./use-compare-selection";
 import { useExplanations } from "./use-explanations";
-import { useWishlist } from "./use-wishlist";
+import { type SaveBanner, useWishlist } from "./use-wishlist";
 import { SaveButton } from "./SaveButton";
 import { SavedBanner } from "./SavedBanner";
 import { callbackWithPending } from "./pending-action";
@@ -170,11 +170,14 @@ function RankedResults({
     scored,
     pendingSave,
   });
-  // Once the results are here, the pending report has had its one chance to
-  // reopen (its card may be over budget); never reopen it on reload.
-  useEffect(() => {
-    if (pendingReport) dropPendingReport();
-  }, [pendingReport]);
+  const report = useMissingPendingReport({ pendingReport, signedIn, scored });
+  // The save banner wins if both were pending; one sign-in carries only one.
+  const banner: SaveBanner =
+    wishlist.banner ??
+    (report.missing ? { kind: "missing", action: "reported" } : null);
+  const dismissBanner = wishlist.banner
+    ? wishlist.dismissBanner
+    : report.dismiss;
   // The search's own attributes for wrong-match reports: the Search page's
   // edited attributes (#16) plus the URL budget (the slider is a ranking
   // preference, not part of the search). The same queries useSearch sent to
@@ -247,11 +250,11 @@ function RankedResults({
             />
           </div>
           <SourceFailureNotice sources={failedSources} />
-          {wishlist.banner && (
+          {banner && (
             <SavedBanner
-              banner={wishlist.banner}
+              banner={banner}
               email={userEmail}
-              onDismiss={wishlist.dismissBanner}
+              onDismiss={dismissBanner}
             />
           )}
           <ol aria-label="Ranked listings" className="mt-4 flex flex-col gap-4">
