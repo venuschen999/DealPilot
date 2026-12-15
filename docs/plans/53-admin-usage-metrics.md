@@ -60,3 +60,26 @@ Issue #53 covers the parts of DESIGN §4.7 (screen `05-admin.png`) that #23 left
 - Gate, coverage, audit.
 - `prisma migrate dev` on the local Docker database only. The test database gets `migrate deploy`.
 - Browser check as a seeded admin: seeded stats render in the cards and the chart; Range changes the window; works at 390 px.
+
+## Results
+
+- Gate passes: lint (0 errors), format, typecheck, 1080 tests. Coverage with the test database: 98.5% statements, both thresholds pass. `npm audit --audit-level=high` exits 0.
+- Migration `20261215065311_admin_metrics` (expand only) was applied to the local dev and test databases.
+- **Browser check** (dev server, throwaway admin, 20–30 days of seeded stats deleted afterwards, `ADMIN_MONTHLY_BUDGET_USD=250`):
+  - The figures match a hand calculation from the seed: 7,077 searches, −8% vs 7,690 the week before; cache hit rate 36%; budget note "· 74% used this month".
+  - Last 30 days shows 30 days.
+  - With 2.5 s latency, the select shows "Last 30 days" with `aria-busy="true"` until the figures arrive.
+  - Both the 7-day and 30-day charts fit the card on desktop (`scrollWidth` = `clientWidth`).
+  - The page doesn't overflow at 390 px.
+
+## Review (feature-reviewer, approve with nits → addressed)
+
+| Finding                                                                                      | Severity | Outcome                                                                             |
+| -------------------------------------------------------------------------------------------- | -------- | ----------------------------------------------------------------------------------- |
+| The budget % read as part of the range's cost                                                | Low      | Fixed: "· N% used this month"                                                       |
+| The Range select snapped back to the old value while loading, with no pending state          | Low      | Fixed: `useOptimistic` + transition, `aria-busy`; checked with throttling           |
+| A timeout after an error on an earlier query counted as an error                             | Low      | Fixed: `runSources` prefers timeout (test with two queries)                         |
+| The 30-day chart always scrolled, and keyboard users couldn't scroll it                      | Low      | Fixed: focusable labelled region; a month labels every fifth day and fits the card  |
+| The "Timeouts" header held a rate                                                            | Low      | Renamed to "Timeout rate"                                                           |
+| `SearchesChart` was too long; `during()` keyed on a label; a test that never rendered the UI | Nit      | Fixed: split into Bars, DateLabels and DataTable; `RangeWindow.range`; test removed |
+| Concurrent first `SearchStat` upserts                                                        | Nit      | Integration test with 20 parallel writes: all counted (Prisma native upsert)        |
