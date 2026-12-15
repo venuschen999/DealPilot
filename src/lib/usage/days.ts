@@ -22,8 +22,9 @@ export function usageSince(now: Date, days: number): Date {
 
 export function usageTotals(rows: readonly UsageDay[]) {
   const calls = rows.reduce((sum, r) => sum + r.calls, 0);
-  const cost = rows.reduce((sum, r) => sum + r.estCostUsd, 0);
-  return { calls, estCostUsd: Math.round(cost * 100) / 100 };
+  // Not rounded here: money is rounded at display time only (CLAUDE.md).
+  const estCostUsd = rows.reduce((sum, r) => sum + r.estCostUsd, 0);
+  return { calls, estCostUsd };
 }
 
 const shortDate = new Intl.DateTimeFormat("en-US", {

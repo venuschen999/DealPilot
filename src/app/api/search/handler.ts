@@ -8,6 +8,7 @@ import {
   searchListings,
 } from "@/lib/search/search-listings";
 import { dropDisabled } from "@/lib/admin/sources";
+import { usageDay } from "@/lib/usage/days";
 import type { Listing, Platform, ProductSource } from "@/lib/sources/types";
 import { searchRequestSchema } from "./schema";
 
@@ -27,7 +28,7 @@ export type SearchDeps = {
   // Platforms an admin left on (#23); a platform without a row is on.
   enabledPlatforms: () => Promise<ReadonlySet<Platform>>;
   // Adds provider calls to today's usage for this source (#23).
-  recordUsage: (source: string, calls: number) => Promise<void>;
+  recordUsage: (source: string, calls: number, day: Date) => Promise<void>;
   now: () => Date;
 };
 
@@ -67,10 +68,12 @@ export async function handleSearch(
     cache: deps.cache,
     now: deps.now,
   });
-  if (!found.cached) await recordUsage(deps, queries.length);
   // Applied when serving, not before caching, so a switch takes effect on
   // cached results at once and turning a platform back on restores it.
-  const enabled = await enabledPlatforms(deps);
+  const [enabled] = await Promise.all([
+    enabledPlatforms(deps),
+    found.cached ? undefined : recordUsage(deps, queries.length),
+  ]);
   const result = enabled
     ? { ...found, listings: dropDisabled(found.listings, enabled) }
     : found;
@@ -94,13 +97,14 @@ async function enabledPlatforms(deps: SearchDeps) {
 // Each (source, query) pair is one provider call, billed even when it failed
 // or timed out. Usage is for the admin view only: a failed write is logged.
 async function recordUsage(deps: SearchDeps, queryCount: number) {
-  for (const source of deps.sources) {
-    try {
-      await deps.recordUsage(source.id, queryCount);
-    } catch (e) {
-      warn("usage write failed", e);
-    }
-  }
+  const day = usageDay(deps.now());
+  await Promise.all(
+    deps.sources.map((source) =>
+      deps
+        .recordUsage(source.id, queryCount, day)
+        .catch((e: unknown) => warn("usage write failed", e)),
+    ),
+  );
 }
 
 function warn(message: string, e: unknown) {

@@ -59,7 +59,7 @@ export function SourcesTable({ rows: initial }: { rows: SourceRow[] }) {
         <div role="row" className={`${HEAD_ROW} ${COLUMNS}`}>
           <span role="columnheader">Platform</span>
           <span role="columnheader">Status</span>
-          <span role="columnheader">Enabled</span>
+          <span role="columnheader">On/off</span>
         </div>
         {rows.map((row) => (
           <SourceRowView
@@ -114,9 +114,11 @@ function Switch({ label, checked, disabled, onToggle }: SwitchProps) {
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      disabled={disabled}
+      // aria-disabled, not disabled: a natively disabled button drops keyboard
+      // focus to <body>. The table ignores taps while a save is in flight.
+      aria-disabled={disabled || undefined}
       onClick={onToggle}
-      className="flex h-11 w-14 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary disabled:cursor-wait disabled:opacity-60"
+      className="flex h-11 w-14 items-center justify-center rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary aria-disabled:cursor-wait aria-disabled:opacity-60"
     >
       <span
         aria-hidden="true"

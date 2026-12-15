@@ -9,7 +9,6 @@ import {
   createPrismaSearchCache,
 } from "@/lib/search/prisma-stores";
 import { estimateCostUsd } from "@/lib/usage/cost";
-import { usageDay } from "@/lib/usage/days";
 import { handleSearch } from "./handler";
 import { configuredSources } from "./sources";
 
@@ -26,10 +25,10 @@ export async function POST(request: Request) {
     },
     enabledPlatforms: async () =>
       enabledPlatforms(await readSourceConfig(prisma)),
-    recordUsage: (source, calls) =>
+    recordUsage: (source, calls, day) =>
       recordUsage(prisma, {
         source,
-        day: usageDay(new Date()),
+        day,
         calls,
         estCostUsd: estimateCostUsd(source, calls),
       }),

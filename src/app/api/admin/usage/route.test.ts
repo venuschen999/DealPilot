@@ -22,13 +22,13 @@ beforeEach(() => {
       date: "2026-12-14",
       source: "google-shopping",
       calls: 4,
-      estCostUsd: 0.06,
+      estCostUsd: 0.5,
     },
     {
       date: "2026-12-13",
       source: "google-shopping",
       calls: 2,
-      estCostUsd: 0.03,
+      estCostUsd: 0.25,
     },
   ]);
 });
@@ -55,13 +55,13 @@ describe("GET /api/admin/usage", () => {
           date: "2026-12-14",
           source: "google-shopping",
           calls: 4,
-          estCostUsd: 0.06,
+          estCostUsd: 0.5,
         },
         {
           date: "2026-12-13",
           source: "google-shopping",
           calls: 2,
-          estCostUsd: 0.03,
+          estCostUsd: 0.25,
         },
       ],
       totals: { calls: 6, estCostUsd: 0.75 },

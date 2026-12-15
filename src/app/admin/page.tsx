@@ -52,10 +52,6 @@ async function AdminContent() {
         </div>
         <SourcesTable rows={sourceRows(config)} />
       </section>
-      <p className="mt-6 text-[14px] text-muted">
-        Only accounts with the ADMIN role can open this page; everyone else
-        receives a 403.
-      </p>
     </>
   );
 }
