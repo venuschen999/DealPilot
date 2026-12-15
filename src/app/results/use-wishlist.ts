@@ -8,8 +8,11 @@ import { announceWishlistChange } from "@/lib/wishlist/count-events";
 import { dropPending } from "./pending-action";
 
 // The banner after a save that was pending through sign-in (DESIGN §4.2).
+// "missing" also covers a report=, on an empty search (#51).
 export type SaveBanner =
-  { kind: "saved"; title: string } | { kind: "missing" } | null;
+  | { kind: "saved"; title: string }
+  | { kind: "missing"; action?: "saved" | "reported" }
+  | null;
 
 type Options = {
   signedIn: boolean;

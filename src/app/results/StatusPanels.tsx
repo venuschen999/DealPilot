@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import Link from "next/link";
 import type { SearchError } from "@/lib/search/client";
 import { platformLabel } from "@/lib/format/listing-text";
@@ -70,13 +71,16 @@ export function SearchFailed({
 export function NoListings({
   query,
   failedSources,
+  notice,
 }: {
   query: string;
   failedSources: FailedSource[];
+  notice?: ReactNode; // #51: a pending action that can't finish
 }) {
   const names = failedSources.map((f) => sourceLabel(f.source)).join(", ");
   return (
     <main className={`${PAGE} py-10`}>
+      {notice}
       {failedSources.length > 0 ? (
         <div role="alert" className={`${PANEL} p-6`}>
           <h1 className="font-display text-2xl font-bold">
@@ -119,15 +123,18 @@ export function NoListingsOnPlatforms({
   platforms,
   failedSources,
   refineHref,
+  notice,
 }: {
   query: string;
   platforms: readonly SelectablePlatform[];
   failedSources: FailedSource[];
   refineHref: string;
+  notice?: ReactNode; // #51: a pending action that can't finish
 }) {
   const names = orList(platforms.map((p) => platformLabel(p, "")));
   return (
     <main className={`${PAGE} py-10`}>
+      {notice}
       <div className={`${PANEL} p-6`}>
         <h1 className="font-display text-2xl font-bold">
           {`No listings from ${names} for “${query}”`}
