@@ -168,3 +168,50 @@ The search mock now also lets `POST /api/flags` through to the server, and count
 **Isolation:** setup and cleanup touch only this test's own user, found by its unique email. Deleting the user cascades its sessions and `MatchFlag` rows. Nothing is deleted by pattern.
 
 **Artifacts:** trace is off, as in the saved-weights spec.
+
+## Addendum (2026-12-14): homepage search, Wishlist and the remaining axe scans after #16 (PR #44) and #20 (PR #48) merged
+
+**Request:**
+1. Homepage search → Results → Compare.
+2. Sign in → save → Wishlist, and the empty Wishlist page.
+3. Start the report test from the homepage, as #22 evidence.
+4. axe on `/`, `/sign-in`, the sign-in dialog, `/wishlist` and `/admin`.
+
+The existing desktop and mobile tests stay as they are.
+
+### Deterministic AI and search
+- **`/api/search`:** still answered in the browser from the recorded fixture. The mock now also records each request body, so a test can check the exact `queries` array that was sent.
+- **`/api/extract`:** answered in the test worker by the app's own `extractAttributes()`, with the recorded model response (`tests/fixtures/anthropic/extract-valid.json`) replayed through the Anthropic SDK's `fetch` option. That is the same server code path the route runs, with no network call. The real route can't use a fixture under `next start`: without a key it only returns the fallback, whose query is the product name.
+- **`/api/explain`:** goes through to the real route. Results and Compare call it about 1 s after the page settles.
+- **Server keys:** the E2E server gets `ANTHROPIC_API_KEY=""` and `SERPAPI_API_KEY=""`. Even a request that got past the browser mock could not reach a live provider, and explain always answers with its template fallback.
+
+### Pass-through routes
+These reach the real server and database: `/api/auth/*`, `PATCH /api/me/weights`, `POST /api/flags`, `POST /api/explain`, `POST /api/wishlist` and `DELETE /api/wishlist/:id`. Any other API call is still aborted and fails the test.
+
+### Sign-in helper
+`signInWithMagicLink` takes a `callbackUrl` (default `/`), so a test can return to the URL the sign-in dialog would send. The test reads that URL from the dialog's own hidden `callbackUrl` input; it is never typed by hand.
+
+### Tests
+- **`e2e/search-flow.spec.ts`** (guest):
+  1. Type a product, features, budget and color on `/`, then press Find deals. The attributes panel shows the generated queries and features. axe runs on the homepage in both states.
+  2. Press Find deals again. Results opens with `q`, `qs`, `a` and `budget`. `POST /api/search` is sent exactly the generated queries.
+  3. Select two listings, then Compare side by side.
+- **`e2e/wishlist.spec.ts`** (signed in, own user):
+  - As a guest, tap the heart on a Results card. The "Sign in to save {title} to your wishlist" dialog opens, and axe runs on it.
+  - Sign in through the dialog's callback (`save=<id>`). The pending save runs through the real `POST /api/wishlist`, the confirmation banner appears and the heart is pressed.
+  - The `WishlistItem` row belongs to the user and holds the listing's URL, title, price and snapshot.
+  - `/wishlist` shows the row: current price, price when saved, and an Open listing link to the original URL in a new tab. axe runs on the page.
+  - A new user's `/wishlist` shows the empty state; axe runs on it.
+  - `/sign-in` as a guest is scanned with axe.
+  - A user promoted to ADMIN in the test database opens `/admin`, which is scanned with axe.
+- **`e2e/report-match.spec.ts`** (extended, #22):
+  1. Start on `/`. Type shopper text that is not one of the generated queries, with several features. Add one more feature in Edit attributes, then press Find deals.
+  2. Report a card. The row must keep:
+     - the listing snapshot, reason and note;
+     - `query`, the first query sent to `/api/search`;
+     - `queryHash = searchHash(<the queries array the browser sent>)`;
+     - the full edited attributes (category, color, connectivity, use case, every feature) plus `budget`.
+  3. The test also checks whether the shopper's original typed text is kept anywhere in the row. If the app drops it, the evidence names the failing check and where the text is lost.
+
+### Isolation
+Each signed-in test creates and deletes only its own user, found by its unique email. Deleting the user cascades its sessions, wishlist items and flags. The admin test sets ADMIN on its own user only.
