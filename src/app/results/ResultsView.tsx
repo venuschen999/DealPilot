@@ -20,7 +20,13 @@ import { ReportMatch } from "./ReportMatch";
 import { dropPendingReport } from "./pending-report";
 import { parseBudget } from "./results-params";
 import { SourceFailureNotice } from "./SourceFailureNotice";
-import { NoListings, NoQuery, SearchFailed, Searching } from "./StatusPanels";
+import {
+  NoListings,
+  NoListingsOnPlatforms,
+  NoQuery,
+  SearchFailed,
+  Searching,
+} from "./StatusPanels";
 import { PAGE } from "./styles";
 import { useSaveWeights } from "./save-weights";
 import { useCompareSelection } from "./use-compare-selection";
@@ -30,6 +36,7 @@ import { SaveButton } from "./SaveButton";
 import { SavedBanner } from "./SavedBanner";
 import { callbackWithPending } from "./pending-action";
 import { SignInDialog } from "@/components/SignInDialog";
+import { usePlatformFilter } from "./use-platform-filter";
 import { useSearch } from "./use-search";
 
 type Props = {
@@ -64,11 +71,15 @@ export function ResultsView({ query, ...start }: Props) {
 }
 
 function SearchResults({ query, ...start }: Start & { query: string }) {
-  const extraQueries = (start.context ?? EMPTY_CONTEXT).extraQueries;
+  const context = start.context ?? EMPTY_CONTEXT;
   const { state, retry } = useSearch(query, {
     recordHistory: true,
-    extraQueries,
+    extraQueries: context.extraQueries,
   });
+  const listings = usePlatformFilter(
+    state.status === "ready" ? state.data.listings : null,
+    context.platforms,
+  );
   if (state.status === "loading") return <Searching query={query} />;
   if (state.status === "error") {
     return <SearchFailed error={state.error} onRetry={retry} />;
@@ -78,7 +89,22 @@ function SearchResults({ query, ...start }: Start & { query: string }) {
       <NoListings query={query} failedSources={state.data.failedSources} />
     );
   }
-  return <RankedResults query={query} data={state.data} {...start} />;
+  if (!listings?.length && context.platforms) {
+    return (
+      <NoListingsOnPlatforms
+        query={query}
+        platforms={context.platforms}
+        failedSources={state.data.failedSources}
+      />
+    );
+  }
+  return (
+    <RankedResults
+      query={query}
+      data={{ ...state.data, listings: listings ?? [] }}
+      {...start}
+    />
+  );
 }
 
 // Weights and budget are local state; every change re-ranks in memory with the

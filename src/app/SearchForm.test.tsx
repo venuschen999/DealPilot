@@ -300,3 +300,77 @@ describe("SearchForm", () => {
     expect(await screen.findByText(/Type a product name/)).toBeTruthy();
   });
 });
+
+describe("SearchForm — platforms (#43, DESIGN §4.1)", () => {
+  const platforms = () =>
+    within(screen.getByRole("group", { name: "Platforms" }));
+  const box = (name: string) =>
+    platforms().getByRole("checkbox", { name }) as HTMLInputElement;
+
+  it("DESIGN §4.1: five platform checkboxes, all on by default", () => {
+    setup();
+    expect(
+      platforms()
+        .getAllByRole("checkbox")
+        .map((b) => {
+          const input = b as HTMLInputElement;
+          return [input.labels?.[0]?.textContent, input.checked];
+        }),
+    ).toEqual([
+      ["Amazon", true],
+      ["eBay", true],
+      ["Walmart", true],
+      ["Best Buy", true],
+      ["Target", true],
+    ]);
+  });
+
+  it("#43: all five on adds no platforms= to the Results URL", async () => {
+    stubExtract({ body: EXTRACTION });
+    const user = setup();
+    await user.type(screen.getByLabelText("Product"), "Over-ear headphones");
+    await user.click(findDeals());
+    await screen.findByRole("region", { name: /Attributes extracted/ });
+    await user.click(findDeals());
+    expect(pushedUrl().searchParams.has("platforms")).toBe(false);
+  });
+
+  it("#43: unchecked platforms are left out of the Results URL, without re-reading the item", async () => {
+    const fetchMock = stubExtract({ body: EXTRACTION });
+    const user = setup();
+    await user.type(screen.getByLabelText("Product"), "Over-ear headphones");
+    await user.click(findDeals());
+    await screen.findByRole("region", { name: /Attributes extracted/ });
+    await user.click(box("eBay"));
+    await user.click(box("Target"));
+    await user.click(findDeals());
+    expect(pushedUrl().searchParams.get("platforms")).toBe(
+      "AMAZON,WALMART,BEST_BUY",
+    );
+    // Platforms filter results; they are not part of what the model reads.
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("#43: with no platform checked, Find deals says so and goes nowhere", async () => {
+    const fetchMock = stubExtract({ body: EXTRACTION });
+    const user = setup();
+    await user.type(screen.getByLabelText("Product"), "Over-ear headphones");
+    for (const name of ["Amazon", "eBay", "Walmart", "Best Buy", "Target"]) {
+      await user.click(box(name));
+    }
+    await user.click(findDeals());
+    // Announced: nothing moves focus to the group when this is the only error.
+    const error = screen.getByRole("alert");
+    expect(error.textContent).toBe("Choose at least one platform.");
+    expect(
+      screen
+        .getByRole("group", { name: "Platforms" })
+        .getAttribute("aria-describedby"),
+    ).toBe(error.id);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(push).not.toHaveBeenCalled();
+
+    await user.click(box("Target"));
+    expect(screen.queryByText("Choose at least one platform.")).toBeNull();
+  });
+});

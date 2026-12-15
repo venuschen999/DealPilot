@@ -19,6 +19,10 @@ import {
   checkImageFile,
   validateSearch,
 } from "@/lib/search-form/validate";
+import {
+  SELECTABLE_PLATFORMS,
+  type SelectablePlatform,
+} from "@/lib/search/platforms";
 import type { PickedImage } from "./ImagePicker";
 
 export type Phase =
@@ -51,6 +55,11 @@ export function useSearchFlow(prepareImage: (file: File) => Promise<Blob>) {
   const [errors, setErrors] = useState<SearchErrors>({});
   const [message, setMessage] = useState<string | null>(null);
   const [phase, setPhase] = useState<Phase>({ kind: "idle" });
+  // #43: which platforms Results shows. Not part of what the model reads, so
+  // changing them never marks the extracted attributes out of date.
+  const [platforms, setPlatforms] =
+    useState<readonly SelectablePlatform[]>(SELECTABLE_PLATFORMS);
+  const [platformError, setPlatformError] = useState<string | null>(null);
   usePreviewCleanup(image);
 
   const markStale = () =>
@@ -68,6 +77,15 @@ export function useSearchFlow(prepareImage: (file: File) => Promise<Blob>) {
     setImage({ file, previewUrl: URL.createObjectURL(file) });
     setErrors((e) => ({ ...e, product: undefined }));
     markStale();
+  };
+
+  const togglePlatform = (platform: SelectablePlatform) => {
+    setPlatformError(null);
+    setPlatforms((current) =>
+      SELECTABLE_PLATFORMS.filter((p) =>
+        p === platform ? !current.includes(p) : current.includes(p),
+      ),
+    );
   };
 
   const removeImage = () => {
@@ -124,7 +142,7 @@ export function useSearchFlow(prepareImage: (file: File) => Promise<Blob>) {
     }
     const budget =
       fields.budget.trim() === "" ? undefined : Number(fields.budget);
-    router.push(resultsHrefFor({ ...edited, budget }));
+    router.push(resultsHrefFor({ ...edited, budget, platforms }));
   }
 
   function onSubmit(e: React.FormEvent) {
@@ -132,7 +150,9 @@ export function useSearchFlow(prepareImage: (file: File) => Promise<Blob>) {
     setMessage(null);
     const found = validateSearch({ ...fields, hasImage: image !== null });
     setErrors(found);
-    if (found.product || found.budget || imageError) return;
+    const noPlatform = platforms.length === 0;
+    setPlatformError(noPlatform ? "Choose at least one platform." : null);
+    if (found.product || found.budget || imageError || noPlatform) return;
     if (phase.kind === "ready" && !phase.stale) goToResults(phase);
     else void extract();
   }
@@ -152,6 +172,9 @@ export function useSearchFlow(prepareImage: (file: File) => Promise<Blob>) {
     message,
     phase,
     busy: phase.kind === "extracting",
+    platforms,
+    platformError,
+    togglePlatform,
     setField,
     clearProductError,
     pickImage,

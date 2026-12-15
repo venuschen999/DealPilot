@@ -174,6 +174,25 @@ describe("/compare empty state (#19 AC3 / US-5 AC2)", () => {
   });
 });
 
+describe("/compare platform filter (#43)", () => {
+  it("#43: compares only listings from the chosen platforms, ranked among them", async () => {
+    stubSearch();
+    renderCompare("kestrel-studio-walmart,vellum-h7-target,aura-q45-amazon", {
+      context: {
+        extraQueries: [],
+        attributes: null,
+        platforms: ["AMAZON", "TARGET"],
+      },
+    });
+    const t = await table();
+    // Kestrel (Walmart) is not in the chosen platforms, so it drops out.
+    expect(columnTitles(t)).toEqual([AURA, VELLUM]);
+    expect(screen.getByRole("status").textContent).toContain(
+      "1 selected listing is no longer in these results.",
+    );
+  });
+});
+
 describe("/compare table (#19 AC2 / US-5 AC2)", () => {
   it("US-5 AC2: re-runs the search once and shows the selected listings side by side, top pick first", async () => {
     const fetchMock = stubSearch();
@@ -285,6 +304,7 @@ describe("/compare table (#19 AC2 / US-5 AC2)", () => {
     const context = {
       extraQueries: ["sony headphones"],
       attributes: { color: "White", features: [] },
+      platforms: null,
     };
     renderCompare("aura-q45-amazon,vellum-h7-target", { context });
     await table();

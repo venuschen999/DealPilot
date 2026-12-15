@@ -18,6 +18,7 @@ import { formatPrice } from "@/lib/format/listing-text";
 import { SearchFailed } from "../results/StatusPanels";
 import { PAGE } from "../results/styles";
 import { useExplanations } from "../results/use-explanations";
+import { usePlatformFilter } from "../results/use-platform-filter";
 import { useSearch } from "../results/use-search";
 import { EMPTY_CONTEXT, type SearchContext } from "@/lib/search/search-context";
 import { CompareEmpty } from "./CompareEmpty";
@@ -80,9 +81,15 @@ export function CompareView({
 }
 
 function CompareSearch(props: Props & { query: string }) {
+  const context = props.context ?? EMPTY_CONTEXT;
   const { state, retry } = useSearch(props.query, {
-    extraQueries: (props.context ?? EMPTY_CONTEXT).extraQueries,
+    extraQueries: context.extraQueries,
   });
+  // #43: the same platforms as Results, so ids and ranks match it.
+  const listings = usePlatformFilter(
+    state.status === "ready" ? state.data.listings : null,
+    context.platforms,
+  );
   if (state.status === "loading") {
     return (
       <main className={`${PAGE} py-10`}>
@@ -95,7 +102,7 @@ function CompareSearch(props: Props & { query: string }) {
   if (state.status === "error") {
     return <SearchFailed error={state.error} onRetry={retry} />;
   }
-  return <CompareResults {...props} listings={state.data.listings} />;
+  return <CompareResults {...props} listings={listings ?? []} />;
 }
 
 function CompareResults({

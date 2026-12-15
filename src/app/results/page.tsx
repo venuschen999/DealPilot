@@ -42,7 +42,7 @@ async function ResultsFromParams({
   // signedIn only picks the report or sign-in dialog; /api/flags re-checks.
   return (
     <ResultsView
-      key={`${query ?? ""}|${budget ?? ""}|${context.extraQueries.join("|")}`}
+      key={`${query ?? ""}|${budget ?? ""}|${context.extraQueries.join("|")}|${context.platforms?.join(",") ?? ""}`}
       query={query}
       initialBudget={budget}
       initialWeights={resolveInitialWeights({ url: weights, saved })}

@@ -32,7 +32,7 @@ async function CompareFromParams({
   // A different query remounts the view so its fetch starts fresh.
   return (
     <CompareView
-      key={`${query ?? ""}|${context.extraQueries.join("|")}`}
+      key={`${query ?? ""}|${context.extraQueries.join("|")}|${context.platforms?.join(",") ?? ""}`}
       query={query}
       rawIds={params.ids}
       budget={budget}

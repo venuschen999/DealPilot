@@ -5,6 +5,7 @@ import type { TypedFields } from "@/lib/search-form/extract-client";
 import type { SearchErrors } from "@/lib/search-form/validate";
 import { AttributesPanel } from "./AttributesPanel";
 import { ImagePicker } from "./ImagePicker";
+import { PlatformPicker } from "./PlatformPicker";
 import { prepareUpload } from "./prepare-upload";
 import { FIELD_ERROR, INPUT, LABEL } from "./search-styles";
 import { PRIMARY_BUTTON } from "./results/styles";
@@ -85,8 +86,15 @@ export function SearchForm({ prepareImage = prepareUpload }: Props) {
           />
         </div>
       )}
-      <div className="mt-6 flex flex-wrap items-center justify-end gap-4">
-        <p role="status" className="mr-auto text-sm text-muted">
+      <div className="mt-6 flex flex-wrap items-end justify-end gap-4">
+        <div className="mr-auto">
+          <PlatformPicker
+            selected={flow.platforms}
+            error={flow.platformError}
+            onToggle={flow.togglePlatform}
+          />
+        </div>
+        <p role="status" className="text-sm text-muted">
           {flow.busy ? "Reading your item…" : ""}
         </p>
         <button

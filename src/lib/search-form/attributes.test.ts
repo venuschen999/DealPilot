@@ -135,3 +135,26 @@ describe("resultsHrefFor", () => {
     });
   });
 });
+
+describe("resultsHrefFor platforms (#43)", () => {
+  const read = (href: string) => new URL(href, "http://localhost");
+
+  it("#43: carries the chosen platforms, and nothing when all five are on", () => {
+    const some = read(
+      resultsHrefFor({
+        queries: ["lamp"],
+        attributes: { features: [] },
+        platforms: ["TARGET", "AMAZON"],
+      }),
+    );
+    expect(some.searchParams.get("platforms")).toBe("AMAZON,TARGET");
+    const all = read(
+      resultsHrefFor({
+        queries: ["lamp"],
+        attributes: { features: [] },
+        platforms: null,
+      }),
+    );
+    expect(all.searchParams.has("platforms")).toBe(false);
+  });
+});
