@@ -42,7 +42,9 @@ describe("/api/auth throttle (#56)", () => {
     const res = await POST(post("/api/auth/signin/resend"));
     expect(res.status).toBe(302);
     expect(res.headers.get("location")).toBe(
-      "http://localhost/sign-in?provider=resend&type=email",
+      // Same first hop as a real send (@auth/core send-token), so the
+      // redirect chain doesn't reveal a throttle.
+      "http://localhost/api/auth/verify-request?provider=resend&type=email",
     );
     expect(authPost).not.toHaveBeenCalled();
   });
