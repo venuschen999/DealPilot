@@ -14,7 +14,7 @@ import { polyfillDialog } from "../../tests/helpers/dialog";
 
 const { sendSignInLink, poll } = vi.hoisted(() => ({
   sendSignInLink: vi.fn(),
-  poll: { active: false, onSignedIn: (_email: string) => {} },
+  poll: { active: false, onSignedIn: (() => {}) as (email: string) => void },
 }));
 vi.mock("@/app/sign-in/actions", () => ({
   sendSignInLink,

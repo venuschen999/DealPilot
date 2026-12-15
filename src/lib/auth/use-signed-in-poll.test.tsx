@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { act, renderHook } from "@testing-library/react";
+import { act, cleanup, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { POLL_LIMIT_MS, useSignedInPoll } from "./use-signed-in-poll";
 
@@ -10,6 +10,7 @@ beforeEach(() => {
   vi.stubGlobal("fetch", fetchMock);
 });
 afterEach(() => {
+  cleanup(); // earlier hooks would still answer window events
   vi.useRealTimers();
   vi.unstubAllGlobals();
 });

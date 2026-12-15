@@ -47,7 +47,8 @@ export function useWishlist({
     const res = await saveToWishlist(toListing(l), l.dealScore);
     if (res.ok) {
       setSaved((s) => ({ ...s, [l.url]: res.id }));
-      announceWishlistChange(1);
+      // A duplicate (already saved in another tab) isn't a new item (#57).
+      if (res.created) announceWishlistChange(1);
       return true;
     }
     setSaved((s) => without(s, l.url));

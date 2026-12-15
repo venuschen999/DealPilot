@@ -35,6 +35,13 @@ export function SignInDialog({ leave = goTo, ...props }: Props) {
   const [email, setEmail] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(false);
   const back = withoutPendingAction(safeCallbackUrl(props.callbackUrl, "/"));
+  // Watches from the moment the dialog opens, not only after "Check your
+  // email": a dialog reopened after the link was used in another tab goes
+  // straight to "You're signed in" instead of offering a second email (#57).
+  useSignedInPoll(!signedIn, (sessionEmail) => {
+    setEmail(sessionEmail);
+    setSignedIn(true);
+  });
 
   return (
     <ModalDialog
@@ -59,7 +66,6 @@ export function SignInDialog({ leave = goTo, ...props }: Props) {
             setEmail(null);
             setAttempt((n) => n + 1);
           }}
-          onSignedIn={() => setSignedIn(true)}
         />
       )}
       {/* One region that stays mounted: screen readers skip live regions
@@ -83,7 +89,6 @@ type StepProps = Omit<Props, "leave"> & {
   focusEmail: boolean;
   onSent: (email: string) => void;
   onDifferentEmail: () => void;
-  onSignedIn: () => void;
 };
 
 const IDLE: LinkState = { status: "idle" };
@@ -94,7 +99,6 @@ function EmailStep(props: StepProps) {
   const sentTo = state.status === "sent" ? state.email : null;
   const headingRef = useRef<HTMLHeadingElement>(null);
   const { onSent } = props;
-  useSignedInPoll(sent, props.onSignedIn);
   useEffect(() => {
     if (sentTo === null) return;
     onSent(sentTo);
