@@ -34,11 +34,18 @@ export function SignInDialog({ leave = goTo, ...props }: Props) {
   const [attempt, setAttempt] = useState(0);
   const [email, setEmail] = useState<string | null>(null);
   const [signedIn, setSignedIn] = useState(false);
-  const back = withoutPendingAction(safeCallbackUrl(props.callbackUrl, "/"));
+  // Did a link sent from this dialog sign the browser in? Then the link's tab
+  // ran the pending action and Continue drops it (#46). Otherwise (signed in
+  // in another tab before this dialog sent anything) Continue keeps it, so
+  // the listing just tapped is still saved or reported (#57).
+  const [viaLink, setViaLink] = useState(false);
+  const target = safeCallbackUrl(props.callbackUrl, "/");
+  const back = viaLink ? withoutPendingAction(target) : target;
   // Watches from the moment the dialog opens, not only after "Check your
   // email": a dialog reopened after the link was used in another tab goes
   // straight to "You're signed in" instead of offering a second email (#57).
   useSignedInPoll(!signedIn, (sessionEmail) => {
+    setViaLink(email !== null);
     setEmail(sessionEmail);
     setSignedIn(true);
   });
@@ -53,6 +60,7 @@ export function SignInDialog({ leave = goTo, ...props }: Props) {
         <SignedIn
           titleId={titleId}
           email={email}
+          viaLink={viaLink}
           onContinue={() => leave(back)}
         />
       ) : (
@@ -294,10 +302,11 @@ function CheckEmail({ email, onDifferentEmail }: CheckProps) {
 type SignedInProps = {
   titleId: string;
   email: string;
+  viaLink: boolean;
   onContinue: () => void;
 };
 
-function SignedIn({ titleId, email, onContinue }: SignedInProps) {
+function SignedIn({ titleId, email, viaLink, onContinue }: SignedInProps) {
   const headingRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => headingRef.current?.focus(), []);
   return (
@@ -314,17 +323,20 @@ function SignedIn({ titleId, email, onContinue }: SignedInProps) {
         You&apos;re signed in
       </h2>
       <p className="mt-2 text-[15px] text-muted">
-        Signed in as <strong className="text-ink">{email}</strong>. We finished
-        what you started in the tab the link opened.
+        Signed in as <strong className="text-ink">{email}</strong>.
+        {viaLink && " We finished what you started in the tab the link opened."}
       </p>
       <button
         type="button"
         onClick={onContinue}
         className="mt-5 inline-flex min-h-12 w-full items-center justify-center rounded-control bg-primary px-5 text-base font-semibold text-white hover:bg-primary-hover"
       >
-        Continue to results
+        {viaLink ? "Continue to results" : "Continue"}
       </button>
-      <p className="mt-3 text-sm text-muted">You can also close this tab.</p>
+      {/* Without a link tab, this tab still has the action to finish. */}
+      {viaLink && (
+        <p className="mt-3 text-sm text-muted">You can also close this tab.</p>
+      )}
     </div>
   );
 }
