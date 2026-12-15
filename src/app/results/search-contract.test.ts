@@ -40,6 +40,12 @@ function deps(overrides: Partial<SearchDeps> = {}): SearchDeps {
     limiter: createMemoryRateLimiter(),
     getUserId: async () => null,
     recordSearch: async () => {},
+    refreshSavedPrices: async () => {},
+    enabledPlatforms: async () =>
+      new Set(["AMAZON", "EBAY", "WALMART", "BEST_BUY", "TARGET"]),
+    recordUsage: async () => {},
+    recordSearchStat: async () => {},
+    readOverrides: async () => [],
     now: () => new Date("2026-12-13T12:00:00Z"),
     ...overrides,
   };

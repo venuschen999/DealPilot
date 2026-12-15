@@ -3,6 +3,10 @@
 // from the URL, so they are untrusted.
 import { weightsFromParam } from "@/lib/compare/compare-params";
 import { DEFAULT_WEIGHTS, type Weights } from "@/lib/ranking/score";
+import {
+  type SearchContext,
+  parseSearchContext,
+} from "@/lib/search/search-context";
 
 type RawParams = Record<string, string | string[] | undefined>;
 
@@ -23,11 +27,12 @@ export function parseBudget(value: string | undefined): number | undefined {
   return Math.round(n * 100) / 100;
 }
 
-// report=<listing id>: set by the guest sign-in dialog (#22) so the report
-// dialog reopens for that card once the shopper is back, signed in.
+// report=<listing id> / save=<listing id>: set by the guest sign-in dialog
+// (#22, #20) so the report reopens, or the save completes, once the shopper
+// is back signed in.
 const MAX_LISTING_ID_LENGTH = 200;
 
-function parseReport(value: string | undefined): string | null {
+function parseListingId(value: string | undefined): string | null {
   const id = value?.trim() ?? "";
   return id === "" || id.length > MAX_LISTING_ID_LENGTH ? null : id;
 }
@@ -37,13 +42,17 @@ export function parseResultsParams(params: RawParams): {
   budget: number | undefined;
   weights: Weights | null;
   report: string | null;
+  save: string | null;
+  context: SearchContext;
 } {
   const q = (first(params.q) ?? "").replace(/\s+/g, " ").trim();
   return {
     query: q === "" ? null : q.slice(0, MAX_QUERY_LENGTH),
     budget: parseBudget(first(params.budget)),
     weights: weightsFromParam(params.w),
-    report: parseReport(first(params.report)),
+    report: parseListingId(first(params.report)),
+    save: parseListingId(first(params.save)),
+    context: parseSearchContext(params),
   };
 }
 

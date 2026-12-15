@@ -146,6 +146,27 @@ describe("hrefs", () => {
     ).toBe("/compare?q=q&ids=google-shopping%3A1,a%252Cb&w=30-45-25");
   });
 
+  it("#16: compareHref and resultsHref carry the generated queries and attributes", () => {
+    const context = {
+      extraQueries: ["sony headphones"],
+      attributes: { color: "White", features: ["ANC"] },
+      platforms: null,
+    };
+    for (const href of [
+      compareHref({
+        query: "q",
+        ids: ["a", "b"],
+        weights: DEFAULT_WEIGHTS,
+        context,
+      }),
+      resultsHref({ query: "q", ids: ["a"], context }),
+    ]) {
+      const params = new URL(href, "http://localhost").searchParams;
+      expect(params.getAll("qs")).toEqual(["sony headphones"]);
+      expect(JSON.parse(params.get("a") ?? "")).toEqual(context.attributes);
+    }
+  });
+
   it("#19: resultsHref keeps q, budget and the selection", () => {
     expect(resultsHref({ query: "q x", budget: 150, ids: ["a", "b"] })).toBe(
       "/results?q=q+x&budget=150&ids=a,b",

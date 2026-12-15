@@ -2,7 +2,11 @@ import type { ReactNode } from "react";
 import { ExternalIcon, StarIcon } from "@/components/icons";
 import { type Better, bestIndexes } from "@/lib/compare/best-values";
 import type { CompareColumn } from "@/lib/compare/select";
-import { formatPrice, platformLabel, shippingText } from "../results/format";
+import {
+  formatPrice,
+  platformLabel,
+  shippingText,
+} from "@/lib/format/listing-text";
 
 type Row = {
   label: string;
@@ -82,8 +86,14 @@ function columnTag({ rank, badge }: CompareColumn): string {
   return badge ? `${badge} · #${rank}` : `#${rank}`;
 }
 
-// Pros/Cons rows and the "Saved ♥" button belong to #18 and #20.
-export function CompareTable({ columns }: { columns: CompareColumn[] }) {
+type TableProps = {
+  columns: CompareColumn[];
+  // The Saved heart (#47), passed in so the table stays presentational.
+  renderSave?: (column: CompareColumn) => ReactNode;
+};
+
+// DESIGN §4.3: the last row holds View on {Platform} + Saved heart.
+export function CompareTable({ columns, renderSave }: TableProps) {
   return (
     // relative: the sr-only (absolute) spans inside the table must be clipped
     // by this scroll box, or they widen the whole page at 390 px.
@@ -130,11 +140,14 @@ export function CompareTable({ columns }: { columns: CompareColumn[] }) {
           ))}
           <tr>
             <th scope="row" className={CELL}>
-              <span className="sr-only">Listing links</span>
+              <span className="sr-only">Listing links and wishlist</span>
             </th>
             {columns.map((c, i) => (
               <td key={c.listing.id} className={`${CELL} ${tint(columns, i)}`}>
-                <ViewListing column={c} />
+                <div className="flex flex-wrap items-center gap-2">
+                  <ViewListing column={c} />
+                  {renderSave?.(c)}
+                </div>
               </td>
             ))}
           </tr>

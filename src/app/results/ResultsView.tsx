@@ -2,11 +2,18 @@
 
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { compareHref } from "@/lib/compare/compare-params";
+import { cardFacts } from "@/lib/explain/facts";
+import { cardTemplate } from "@/lib/explain/templates";
 import { clampWeight } from "@/lib/ranking/presets";
-import { rankListings } from "@/lib/ranking/rank";
+import { rankListings, type RankedListing } from "@/lib/ranking/rank";
 import { DEFAULT_WEIGHTS, type Weights } from "@/lib/ranking/score";
 import { searchQueriesFor } from "@/lib/search/client";
 import type { SearchResponse } from "@/lib/search/response";
+import {
+  EMPTY_CONTEXT,
+  refineSearchHref,
+  type SearchContext,
+} from "@/lib/search/search-context";
 import type { Listing } from "@/lib/sources/types";
 import { CompareButton, CompareToggle, CompareTray } from "./CompareControls";
 import { ListingCard } from "./ListingCard";
@@ -15,12 +22,26 @@ import { PrioritiesPanel } from "./PrioritiesPanel";
 import { QuerySummary } from "./QuerySummary";
 import { ReportMatch } from "./ReportMatch";
 import { dropPendingReport } from "./pending-report";
+import { PendingNotFound } from "./PendingNotFound";
 import { parseBudget } from "./results-params";
 import { SourceFailureNotice } from "./SourceFailureNotice";
-import { NoListings, NoQuery, SearchFailed, Searching } from "./StatusPanels";
+import {
+  NoListings,
+  NoListingsOnPlatforms,
+  NoQuery,
+  SearchFailed,
+  Searching,
+} from "./StatusPanels";
 import { PAGE } from "./styles";
 import { useSaveWeights } from "./save-weights";
 import { useCompareSelection } from "./use-compare-selection";
+import { useExplanations } from "./use-explanations";
+import { useWishlist } from "./use-wishlist";
+import { SaveButton } from "./SaveButton";
+import { SavedBanner } from "./SavedBanner";
+import { callbackWithPending } from "./pending-action";
+import { SignInDialog } from "@/components/SignInDialog";
+import { usePlatformFilter } from "./use-platform-filter";
 import { useSearch } from "./use-search";
 
 type Props = {
@@ -36,9 +57,18 @@ type Props = {
   googleEnabled?: boolean;
   // Listing id whose report was pending when the shopper left to sign in.
   pendingReport?: string | null;
+  // #20: this user's saved listing URLs (url → item id), the save that was
+  // pending through sign-in, and the email for the confirmation banner.
+  savedItems?: Record<string, string>;
+  pendingSave?: string | null;
+  userEmail?: string | null;
+  // #16: the Search page's other generated queries and edited attributes.
+  context?: SearchContext;
 };
 
 type Start = Omit<Props, "query">;
+
+const NO_SAVED_ITEMS: Record<string, string> = {};
 
 export function ResultsView({ query, ...start }: Props) {
   if (!query) return <NoQuery />;
@@ -46,17 +76,60 @@ export function ResultsView({ query, ...start }: Props) {
 }
 
 function SearchResults({ query, ...start }: Start & { query: string }) {
-  const { state, retry } = useSearch(query, { recordHistory: true });
+  const context = start.context ?? EMPTY_CONTEXT;
+  const { state, retry } = useSearch(query, {
+    recordHistory: true,
+    extraQueries: context.extraQueries,
+  });
+  const listings = usePlatformFilter(
+    state.status === "ready" ? state.data.listings : null,
+    context.platforms,
+  );
   if (state.status === "loading") return <Searching query={query} />;
   if (state.status === "error") {
     return <SearchFailed error={state.error} onRetry={retry} />;
   }
+  const notice = (
+    <PendingNotFound
+      pendingSave={start.pendingSave ?? null}
+      pendingReport={start.pendingReport ?? null}
+      signedIn={start.signedIn ?? false}
+    />
+  );
   if (state.data.listings.length === 0) {
+    // Every source failing says nothing about the listing: keep save= and
+    // report= so a reload can still finish them (#51 review).
+    const outage = state.data.failedSources.length > 0;
     return (
-      <NoListings query={query} failedSources={state.data.failedSources} />
+      <NoListings
+        query={query}
+        failedSources={state.data.failedSources}
+        notice={outage ? null : notice}
+      />
     );
   }
-  return <RankedResults query={query} data={state.data} {...start} />;
+  if (!listings?.length && context.platforms) {
+    return (
+      <NoListingsOnPlatforms
+        query={query}
+        platforms={context.platforms}
+        failedSources={state.data.failedSources}
+        notice={notice}
+        refineHref={refineSearchHref({
+          query,
+          budget: start.initialBudget,
+          context,
+        })}
+      />
+    );
+  }
+  return (
+    <RankedResults
+      query={query}
+      data={{ ...state.data, listings: listings ?? [] }}
+      {...start}
+    />
+  );
 }
 
 // Weights and budget are local state; every change re-ranks in memory with the
@@ -70,6 +143,10 @@ function RankedResults({
   signedIn = false,
   googleEnabled = false,
   pendingReport = null,
+  context = EMPTY_CONTEXT,
+  savedItems = NO_SAVED_ITEMS,
+  pendingSave = null,
+  userEmail = null,
 }: Start & { query: string; data: SearchResponse }) {
   const [weights, setWeights] = useState<Weights>(initialWeights);
   const saveWeights = useSaveWeights(weights);
@@ -82,30 +159,51 @@ function RankedResults({
     [listings, weights, budget],
   );
   const prices = listings.map((l) => l.price);
+  const whyFor = useWhyThisRank(listings, ranked, weights, budget);
+  const scored = useMemo(
+    () => [...ranked, ...overBudget],
+    [ranked, overBudget],
+  );
+  const wishlist = useWishlist({
+    signedIn,
+    initial: savedItems,
+    scored,
+    pendingSave,
+  });
   // Once the results are here, the pending report has had its one chance to
   // reopen (its card may be over budget); never reopen it on reload.
   useEffect(() => {
     if (pendingReport) dropPendingReport();
   }, [pendingReport]);
-  // The search's own attributes for wrong-match reports: only the URL budget
-  // until #16 passes the extracted ones (the slider is a ranking preference).
-  // The same array useSearch sent to /api/search, so the report's search id
-  // matches it (#16 contract).
-  const searchQueries = useMemo(() => searchQueriesFor(query), [query]);
-  const attributes = useMemo(() => {
-    const a: Record<string, number> = {};
-    if (initialBudget !== undefined) a.budget = initialBudget;
-    return a;
-  }, [initialBudget]);
+  // The search's own attributes for wrong-match reports: the Search page's
+  // edited attributes (#16) plus the URL budget (the slider is a ranking
+  // preference, not part of the search). The same queries useSearch sent to
+  // /api/search, so the report's search id matches it (#22 contract).
+  const searchQueries = useMemo(
+    () => searchQueriesFor(query, context.extraQueries),
+    [query, context.extraQueries],
+  );
+  const attributes = useMemo(
+    () => ({
+      ...context.attributes,
+      ...(initialBudget === undefined ? {} : { budget: initialBudget }),
+    }),
+    [context.attributes, initialBudget],
+  );
   const trayHeadingRef = useRef<HTMLHeadingElement>(null);
   const dealsHeadingRef = useRef<HTMLHeadingElement>(null);
-  const compare = useCompare({ query, listings, weights, budget }, () =>
-    (trayHeadingRef.current ?? dealsHeadingRef.current)?.focus(),
+  const compare = useCompare(
+    { query, listings, weights, budget, context },
+    () => (trayHeadingRef.current ?? dealsHeadingRef.current)?.focus(),
   );
 
   return (
     <main className="flex-1">
-      <QuerySummary query={query} listings={listings} />
+      <QuerySummary
+        query={query}
+        listings={listings}
+        refineHref={refineSearchHref({ query, budget: initialBudget, context })}
+      />
       <div className={`${PAGE} flex flex-wrap items-start gap-6 py-8`}>
         <PrioritiesPanel
           weights={weights}
@@ -149,6 +247,13 @@ function RankedResults({
             />
           </div>
           <SourceFailureNotice sources={failedSources} />
+          {wishlist.banner && (
+            <SavedBanner
+              banner={wishlist.banner}
+              email={userEmail}
+              onDismiss={wishlist.dismissBanner}
+            />
+          )}
           <ol aria-label="Ranked listings" className="mt-4 flex flex-col gap-4">
             {/* Off-screen cards skip layout and paint on each re-rank (PRD: ≤ 100 ms
                 after a slider change); "auto" remembers each card's real height. */}
@@ -159,14 +264,23 @@ function RankedResults({
               >
                 <ListingCard
                   listing={l}
+                  why={whyFor(l)}
                   actions={
-                    <CompareToggle
-                      title={l.title}
-                      selected={compare.isSelected(l.id)}
-                      disabled={compare.full && !compare.isSelected(l.id)}
-                      hintId={compare.hintId}
-                      onToggle={() => compare.toggle(l.id)}
-                    />
+                    <>
+                      <CompareToggle
+                        title={l.title}
+                        selected={compare.isSelected(l.id)}
+                        disabled={compare.full && !compare.isSelected(l.id)}
+                        hintId={compare.hintId}
+                        onToggle={() => compare.toggle(l.id)}
+                      />
+                      <SaveButton
+                        title={l.title}
+                        saved={wishlist.isSaved(l)}
+                        failed={wishlist.failedId === l.id}
+                        onToggle={() => wishlist.toggle(l)}
+                      />
+                    </>
                   }
                   report={
                     <ReportMatch
@@ -192,6 +306,19 @@ function RankedResults({
           </p>
         </section>
       </div>
+      {wishlist.signInFor && (
+        <SignInDialog
+          title={`Sign in to save ${wishlist.signInFor.title} to your wishlist`}
+          reason="Your wishlist keeps products and their store links in one place."
+          callbackUrl={callbackWithPending(
+            "save",
+            wishlist.signInFor.id,
+            budget,
+          )}
+          googleEnabled={googleEnabled}
+          onClose={wishlist.closeSignIn}
+        />
+      )}
       {compare.items.length > 0 && (
         <CompareTray
           items={compare.items}
@@ -205,6 +332,38 @@ function RankedResults({
   );
 }
 
+// Cards explaining at once from templates (DESIGN §6), then in the model's
+// words for the top 10 once the weights settle (#18). The template is rebuilt
+// on every re-rank, so a slider move never shows text for old weights.
+const EXPLAINED_CARDS = 10;
+
+function useWhyThisRank(
+  listings: readonly Listing[],
+  ranked: readonly RankedListing[],
+  weights: Weights,
+  budget: number | undefined,
+): (listing: RankedListing) => string {
+  const body = useMemo(
+    () =>
+      ranked.length === 0
+        ? null
+        : {
+            listings,
+            weights,
+            budget,
+            explainIds: ranked.slice(0, EXPLAINED_CARDS).map((l) => l.id),
+          },
+    [listings, ranked, weights, budget],
+  );
+  const answer = useExplanations(body);
+  const modelText = useMemo(
+    () => new Map(answer?.cards.map((c) => [c.id, c.text])),
+    [answer],
+  );
+  return (l) =>
+    modelText.get(l.id) ?? cardTemplate(l, cardFacts(l.factors, weights));
+}
+
 // Compare selection (#19) on top of the URL-backed hook: titles for the tray,
 // the /compare link, and where focus goes after a removal.
 function useCompare(
@@ -213,10 +372,11 @@ function useCompare(
     listings: readonly Listing[];
     weights: Weights;
     budget: number | undefined;
+    context: SearchContext;
   },
   focusAfterRemove: () => void,
 ) {
-  const { query, listings, weights, budget } = search;
+  const { query, listings, weights, budget, context } = search;
   const ids = useMemo(() => listings.map((l) => l.id), [listings]);
   const selection = useCompareSelection(ids);
   const hintId = useId();
@@ -250,6 +410,12 @@ function useCompare(
       const l = byId.get(id);
       return l ? [{ id, title: l.title }] : [];
     }),
-    href: compareHref({ query, ids: selection.selected, budget, weights }),
+    href: compareHref({
+      query,
+      ids: selection.selected,
+      budget,
+      weights,
+      context,
+    }),
   };
 }

@@ -18,7 +18,7 @@ Every number and SHA below comes from a command run on this branch. "Not run" or
 | #13 schema | Merged | `MatchFlag` used as is; no migration added |
 | #17 Results | PR #30 open | Base branch |
 | #14 search API | Open | `/api/search` mocked with `tests/fixtures/search/headphones-results.json`. #14 must hash with `src/lib/search/query-hash.ts` |
-| #16 search UI | Open | `attributes` is only `{ budget }` from the URL until #16 passes the extracted attributes |
+| #16 search UI | Done on `feat/16-search-page` | Results reads `qs` and `a`; reports send the full `queries` list and the extracted attributes merged with the budget |
 | #20 wishlist + guest dialog | Open | #22 adds the minimal shared `SignInDialog`. The email path still goes through `/sign-in`'s "Check your email" page |
 
 ## 2. Human decisions (AskUserQuestion, 2026-12-13)
@@ -284,7 +284,7 @@ How each finding was handled:
 
 ### Still pending
 
-- **#16:** full extracted search attributes and the generated `queries`. PR stays Draft with "Refs #22".
+- ~~**#16:** full extracted search attributes and the generated `queries`.~~ Done in #16: `ResultsView` sends `[q, ...qs]` and `a` + budget to `/api/flags` (`ResultsView.test.tsx`).
 - **#24:** must apply overrides with `searchHash(queries)`.
 - **Deferred from review:** duplicate-report race (needs a partial unique index) and a per-user report rate limit.
 

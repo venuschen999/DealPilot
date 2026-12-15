@@ -13,7 +13,12 @@ const { auth, redirect, forbidden } = vi.hoisted(() => ({
 vi.mock("./session", () => ({ getSession: auth }));
 vi.mock("next/navigation", () => ({ redirect, forbidden }));
 
-import { requireAdmin, requireUser, requireUserForApi } from "./guards";
+import {
+  requireAdmin,
+  requireAdminForApi,
+  requireUser,
+  requireUserForApi,
+} from "./guards";
 
 const shopper = {
   id: "u1",
@@ -91,5 +96,35 @@ describe("requireUserForApi", () => {
   it("treats a session without a user id as signed out", async () => {
     auth.mockResolvedValue({ user: { ...shopper, id: undefined } });
     await expect(requireUserForApi()).resolves.toBeNull();
+  });
+});
+
+describe("requireAdminForApi", () => {
+  it("US-9 AC1: a guest gets a 401 response", async () => {
+    auth.mockResolvedValue(null);
+    const result = await requireAdminForApi();
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.response.status).toBe(401);
+    expect(await result.response.json()).toEqual({
+      error: "Sign in as an admin",
+    });
+  });
+
+  it("US-9 AC1: a shopper gets a 403 response", async () => {
+    auth.mockResolvedValue({ user: shopper });
+    const result = await requireAdminForApi();
+    expect(result.ok).toBe(false);
+    if (result.ok) return;
+    expect(result.response.status).toBe(403);
+    expect(await result.response.json()).toEqual({ error: "Admins only" });
+  });
+
+  it("US-9 AC1: an admin from the server session gets through", async () => {
+    auth.mockResolvedValue({ user: admin });
+    await expect(requireAdminForApi()).resolves.toEqual({
+      ok: true,
+      user: admin,
+    });
   });
 });

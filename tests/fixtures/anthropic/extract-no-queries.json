@@ -1,0 +1,26 @@
+{
+  "id": "msg_fixture_01",
+  "type": "message",
+  "role": "assistant",
+  "model": "claude-opus-5-5",
+  "content": [
+    {
+      "type": "thinking",
+      "thinking": "",
+      "signature": "EqQBCkgIBxABGAIiQFixture-not-a-real-signature"
+    },
+    {
+      "type": "text",
+      "text": "{\"category\": \"Over-ear headphones\", \"brand\": null, \"color\": \"Matte black\", \"size\": null, \"connectivity\": \"Bluetooth\", \"useCase\": \"Travel\", \"features\": [\"Active noise cancelling\", \"Long battery life\"], \"queries\": []}"
+    }
+  ],
+  "stop_reason": "end_turn",
+  "stop_sequence": null,
+  "stop_details": null,
+  "usage": {
+    "input_tokens": 1834,
+    "output_tokens": 96,
+    "cache_creation_input_tokens": 0,
+    "cache_read_input_tokens": 0
+  }
+}

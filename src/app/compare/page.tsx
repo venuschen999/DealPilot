@@ -1,5 +1,9 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { isGoogleConfigured } from "@/auth";
+import { getSession } from "@/lib/auth/session";
+import { prisma } from "@/lib/db/prisma";
+import { savedUrls } from "@/lib/db/wishlist";
 import { parseWeightsParam } from "@/lib/compare/compare-params";
 import { parseResultsParams } from "../results/results-params";
 import { CompareView } from "./CompareView";
@@ -28,15 +32,34 @@ async function CompareFromParams({
   searchParams,
 }: Pick<PageProps<"/compare">, "searchParams">) {
   const params = await searchParams;
-  const { query, budget } = parseResultsParams(params);
+  const { query, budget, save, context } = parseResultsParams(params);
+  const session = await getSession();
+  const userId = session?.user?.id ?? null;
   // A different query remounts the view so its fetch starts fresh.
   return (
     <CompareView
-      key={query ?? ""}
+      key={`${query ?? ""}|${context.extraQueries.join("|")}|${context.platforms?.join(",") ?? ""}`}
       query={query}
       rawIds={params.ids}
       budget={budget}
       weights={parseWeightsParam(params.w)}
+      context={context}
+      signedIn={userId !== null}
+      savedItems={userId ? await savedListings(userId) : {}}
+      pendingSave={save}
+      googleEnabled={isGoogleConfigured}
+      userEmail={session?.user?.email ?? null}
     />
   );
+}
+
+// Hearts start empty if the database is unreachable; saving still reports
+// its own errors (as on Results).
+async function savedListings(userId: string): Promise<Record<string, string>> {
+  try {
+    return await savedUrls(prisma, userId);
+  } catch (e) {
+    console.warn("wishlist lookup failed", e instanceof Error ? e.message : e);
+    return {};
+  }
 }

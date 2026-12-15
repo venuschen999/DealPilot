@@ -4,6 +4,7 @@ import {
   fireEvent,
   render,
   screen,
+  waitFor,
   within,
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
@@ -11,11 +12,15 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../tests/fixtures/search/headphones-results.json";
 import { searchResponseSchema } from "@/lib/search/response";
 import { polyfillDialog } from "../../../tests/helpers/dialog";
+import { routerRefresh } from "../../../tests/helpers/next-navigation";
+import { onWishlistChange } from "@/lib/wishlist/count-events";
+import { parseResultsParams } from "./results-params";
 import { ResultsView } from "./ResultsView";
 
 // ReportMatch (#22) imports the sign-in server actions (Auth.js, Prisma).
 vi.mock("@/app/sign-in/actions", () => ({
   emailSignIn: vi.fn(),
+  sendSignInLink: vi.fn(),
   googleSignIn: vi.fn(),
 }));
 // ResultsView reads the compare selection from the URL (#19).
@@ -28,15 +33,34 @@ vi.mock(
 // fixture (price range $59–$229); see docs/plans/17-results-page.md.
 const response = searchResponseSchema.parse(fixture);
 
+// A null body stays null: a 204 may not carry one (Fetch spec).
 const jsonResponse = (body: unknown, status = 200) =>
-  new Response(JSON.stringify(body), {
+  new Response(body === null ? null : JSON.stringify(body), {
     status,
     headers: { "content-type": "application/json" },
   });
 
-function stubSearch(...bodies: { body: unknown; status?: number }[]) {
-  const queue = [...bodies];
-  const fetchMock = vi.fn(async () => {
+type Reply = { body: unknown; status?: number };
+
+// /api/search replies come from the queue; /api/explain (#18) has its own
+// reply (templates by default) so the debounced call never eats a search reply.
+function stubSearch(...bodies: Reply[]) {
+  return stubRoutes(bodies, { body: { error: "off" }, status: 503 });
+}
+
+function stubRoutes(
+  searches: Reply[],
+  explain: Reply,
+  others: Record<string, Reply> = {},
+) {
+  const queue = [...searches];
+  const fetchMock = vi.fn<
+    (url: unknown, init?: RequestInit) => Promise<Response>
+  >(async (url) => {
+    if (url === "/api/explain")
+      return jsonResponse(explain.body, explain.status);
+    const other = typeof url === "string" ? others[url] : undefined;
+    if (other) return jsonResponse(other.body, other.status);
     const next = queue.length > 1 ? queue.shift() : queue[0];
     if (!next) throw new Error("no stubbed response");
     return jsonResponse(next.body, next.status);
@@ -44,6 +68,9 @@ function stubSearch(...bodies: { body: unknown; status?: number }[]) {
   vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
+
+const callsTo = (fetchMock: ReturnType<typeof stubSearch>, path: string) =>
+  fetchMock.mock.calls.filter(([url]) => url === path);
 
 async function renderReady(budget?: number) {
   const fetchMock = stubSearch({ body: response });
@@ -117,9 +144,11 @@ describe("ResultsView — listing cards (AC1)", () => {
 
   // Compare controls arrived with #19 (see CompareSelection.test.tsx) and the
   // report action with #22 (see ReportMatch.test.tsx).
-  it("does not render wishlist buttons that have no behavior yet", async () => {
+  it("DESIGN §3: every card has a 44 px heart button (#20 replaces the no-heart placeholder)", async () => {
     await renderReady(200);
-    expect(screen.queryByRole("button", { name: /wishlist/i })).toBeNull();
+    const hearts = screen.getAllByRole("button", { name: /to wishlist$/ });
+    expect(hearts).toHaveLength(screen.getAllByRole("article").length);
+    for (const h of hearts) expect(h.className).toContain("size-11");
   });
 });
 
@@ -356,7 +385,7 @@ describe("ResultsView — network (AC2)", () => {
   it("US-4 AC1: sliders, presets and budget never send another search request", async () => {
     const user = userEvent.setup();
     const fetchMock = await renderReady(200);
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(callsTo(fetchMock, "/api/search")).toHaveLength(1);
 
     fireEvent.change(screen.getByRole("slider", { name: "Price" }), {
       target: { value: "80" },
@@ -364,7 +393,7 @@ describe("ResultsView — network (AC2)", () => {
     await user.click(screen.getByRole("button", { name: "Most popular" }));
     await user.type(screen.getByLabelText("Max budget in dollars"), "0");
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(callsTo(fetchMock, "/api/search")).toHaveLength(1);
   });
 });
 
@@ -431,7 +460,7 @@ describe("ResultsView — sources and states (AC4)", () => {
     expect(alert.textContent).toContain("Search is unavailable right now");
     await user.click(screen.getByRole("button", { name: "Try again" }));
     await screen.findByRole("list", { name: "Ranked listings" });
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(callsTo(fetchMock, "/api/search")).toHaveLength(2);
   });
 
   it("explains rate limiting", async () => {
@@ -487,8 +516,8 @@ describe("ResultsView — report a wrong match (#22)", () => {
     await user.click(screen.getByRole("radio", { name: "Other" }));
     await user.click(screen.getByRole("button", { name: "Submit report" }));
 
-    const [url, init] = fetchMock.mock.calls.at(-1) as unknown as [
-      string,
+    const [url, init] = callsTo(fetchMock, "/api/flags").at(-1) as [
+      unknown,
       RequestInit,
     ];
     expect(url).toBe("/api/flags");
@@ -504,6 +533,50 @@ describe("ResultsView — report a wrong match (#22)", () => {
       queries: string[];
     };
     expect(JSON.parse(String(init.body)).queries).toEqual(searchBody.queries);
+  });
+
+  it("#16 US-1 AC3: searches with the Search page's queries and reports them with the edited attributes", async () => {
+    polyfillDialog();
+    const fetchMock = stubSearch({ body: response });
+    render(
+      <ResultsView
+        query="white ANC headphones"
+        context={{
+          extraQueries: ["sony headphones", "travel headphones"],
+          attributes: { color: "White", features: ["ANC"] },
+          platforms: null,
+        }}
+        initialBudget={200}
+        signedIn
+        googleEnabled={false}
+      />,
+    );
+    await screen.findByRole("list", { name: "Ranked listings" });
+    const searchInit = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
+    expect(JSON.parse(String(searchInit.body)).queries).toEqual([
+      "white ANC headphones",
+      "sony headphones",
+      "travel headphones",
+    ]);
+
+    const user = userEvent.setup();
+    await user.click(
+      within(card("AuraSound Q45 Wireless ANC Headphones")).getByRole(
+        "button",
+        { name: "Not what you searched for?" },
+      ),
+    );
+    await user.click(screen.getByRole("radio", { name: "Other" }));
+    await user.click(screen.getByRole("button", { name: "Submit report" }));
+    const [, init] = callsTo(fetchMock, "/api/flags").at(-1) as [
+      unknown,
+      RequestInit,
+    ];
+    expect(JSON.parse(String(init.body))).toMatchObject({
+      query: "white ANC headphones",
+      queries: ["white ANC headphones", "sony headphones", "travel headphones"],
+      attributes: { color: "White", features: ["ANC"], budget: 200 },
+    });
   });
 
   it("US-8: report=<id> reopens the report dialog for that card once signed in", async () => {
@@ -577,18 +650,528 @@ describe("ResultsView — pending report and the budget (#22 review 1)", () => {
       />,
     );
     await screen.findByRole("list", { name: "Ranked listings" });
-    expect(window.location.search).toBe("?q=wireless+headphones&budget=60");
+    // The drop happens in a passive effect, which can run just after the list
+    // appears (flaked on CI under load), so wait for it.
+    await waitFor(() =>
+      expect(window.location.search).toBe("?q=wireless+headphones&budget=60"),
+    );
+  });
+});
+
+describe("ResultsView — platform filter (#43)", () => {
+  const amazonAndTarget = {
+    extraQueries: [],
+    attributes: null,
+    platforms: ["AMAZON", "TARGET"] as ["AMAZON", "TARGET"],
+  };
+
+  it("#43: ranks only the chosen platforms, with prices scored among them", async () => {
+    const fetchMock = stubSearch({ body: response });
+    render(
+      <ResultsView query="wireless headphones" context={amazonAndTarget} />,
+    );
+    await screen.findByRole("list", { name: "Ranked listings" });
+    // Hand-worked with 30/45/25 over Amazon + Target only (price range
+    // $69.99–$179.99): Brio 55, Aura 52, Vellum 49. Unfiltered, Aura leads
+    // with 61, so the price range really is recomputed.
+    expect(rankedTitles()).toEqual([
+      "Brio Lite ANC Over-Ear",
+      "AuraSound Q45 Wireless ANC Headphones",
+      "Vellum H7 Noise Cancelling Headphones",
+    ]);
+    expect(within(card("Brio Lite ANC Over-Ear")).getByText("55")).toBeTruthy();
+    expect(
+      screen.getByText("2 platforms · 3 listings found · 1 exact match"),
+    ).toBeTruthy();
+    // Same search request as without a filter: no new API call.
+    expect(
+      JSON.parse(String(callsTo(fetchMock, "/api/search")[0][1]?.body)),
+    ).toEqual({ queries: ["wireless headphones"], recordHistory: true });
+  });
+
+  it("#43: says so when none of the chosen platforms had listings", async () => {
+    stubSearch({
+      body: {
+        ...response,
+        listings: response.listings.filter((l) => l.platform === "AMAZON"),
+      },
+    });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        context={{ ...amazonAndTarget, platforms: ["EBAY", "BEST_BUY"] }}
+      />,
+    );
+    expect(
+      await screen.findByRole("heading", {
+        name: "No listings from eBay or Best Buy for “wireless headphones”",
+      }),
+    ).toBeTruthy();
+    expect(
+      screen.getByRole("link", { name: "Refine search" }).getAttribute("href"),
+    ).toBe("/?q=wireless+headphones&platforms=EBAY%2CBEST_BUY");
+  });
+
+  it("#50: the summary bar's Refine search carries the whole search", async () => {
+    stubSearch({ body: response });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        initialBudget={200}
+        context={{ ...amazonAndTarget, extraQueries: ["anc headphones"] }}
+      />,
+    );
+    await screen.findByRole("list", { name: "Ranked listings" });
+    expect(
+      screen.getByRole("link", { name: "Refine search" }).getAttribute("href"),
+    ).toBe(
+      "/?q=wireless+headphones&budget=200&qs=anc+headphones&platforms=AMAZON%2CTARGET",
+    );
+  });
+
+  it("#43 review: a failed source is still named when the chosen platforms have nothing", async () => {
+    stubSearch({
+      body: {
+        ...response,
+        listings: response.listings.filter((l) => l.platform === "AMAZON"),
+        failedSources: [{ source: "google-shopping", reason: "timeout" }],
+      },
+    });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        context={{ ...amazonAndTarget, platforms: ["EBAY"] }}
+      />,
+    );
+    await screen.findByRole("heading", {
+      name: "No listings from eBay for “wireless headphones”",
+    });
+    expect(
+      screen.getByRole("status", { name: "Some sources didn't respond" }),
+    ).toBeTruthy();
   });
 });
 
 describe("ResultsView — search history (#21)", () => {
   it("#21 AC2: the Results search asks the server to record it in history", async () => {
     const fetchMock = await renderReady();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(callsTo(fetchMock, "/api/search")).toHaveLength(1);
     const init = (fetchMock.mock.calls[0] as unknown[])[1] as RequestInit;
     expect(JSON.parse(String(init.body))).toEqual({
       queries: ["wireless headphones"],
       recordHistory: true,
     });
+  });
+});
+
+describe("ResultsView — Why this rank (#18)", () => {
+  // Worked out from the PRD formula: AuraSound adds most through quality
+  // (45·0.6) and popularity (25·1); its price score (0.29) is the trade-off.
+  const AURA = "AuraSound Q45 Wireless ANC Headphones";
+  const AURA_TEMPLATE =
+    "Scores highest on quality (rated 4.6) and popularity (12,840 reviews) under your current weights. Trade-off: weaker on price ($179.99). Exact match for your search.";
+  const MODEL =
+    "A 4.6 rating and 12,840 reviews carry it under your weights, though the price is a trade-off. Exact match for your search.";
+  const explained = {
+    body: {
+      cards: [{ id: "aura-q45-amazon", text: MODEL, source: "model" }],
+      summary: null,
+      source: "model",
+    },
+  };
+
+  // Real timers on purpose: the settle delay (1 s) is waited out for real.
+  // Fake timers passed locally but not on CI's Node 24, and a real wait also
+  // proves the request is stable once the page is still.
+  const SETTLED = { timeout: 3000 };
+
+  async function renderSettling(explain: Reply = explained) {
+    const fetchMock = stubRoutes([{ body: response }], explain);
+    render(<ResultsView query="wireless headphones" initialBudget={200} />);
+    await screen.findByRole("list", { name: "Ranked listings" });
+    return fetchMock;
+  }
+
+  it("US-6 AC1: every card explains its rank at once, from the template", async () => {
+    const fetchMock = await renderReady(200);
+    const c = within(card(AURA));
+    expect(c.getByText("Why this rank")).toBeTruthy();
+    expect(c.getByText(AURA_TEMPLATE)).toBeTruthy();
+    for (const article of screen.getAllByRole("article")) {
+      expect(within(article).getByText("Why this rank")).toBeTruthy();
+    }
+    expect(callsTo(fetchMock, "/api/explain")).toHaveLength(0);
+  });
+
+  it("US-6 AC1: the model's sentence replaces the template once the weights settle", async () => {
+    const fetchMock = await renderSettling();
+    expect(callsTo(fetchMock, "/api/explain")).toHaveLength(0);
+    expect(
+      await within(card(AURA)).findByText(MODEL, {}, SETTLED),
+    ).toBeTruthy();
+
+    const [[, init]] = callsTo(fetchMock, "/api/explain");
+    const body = JSON.parse(String(init?.body));
+    expect(body.weights).toEqual({ price: 30, quality: 45, popularity: 25 });
+    expect(body.budget).toBe(200);
+    expect(body.listings).toHaveLength(response.listings.length);
+    expect(body.explainIds[0]).toBe("aura-q45-amazon");
+    expect(body.explainIds.length).toBeLessThanOrEqual(10);
+    expect(body.compareIds).toBeUndefined();
+  });
+
+  it("US-4 AC1: a slider move shows the templates again at once and asks again after settling", async () => {
+    const fetchMock = await renderSettling();
+    await within(card(AURA)).findByText(MODEL, {}, SETTLED);
+
+    fireEvent.change(screen.getByRole("slider", { name: "Price" }), {
+      target: { value: "80" },
+    });
+    expect(within(card(AURA)).queryByText(MODEL)).toBeNull();
+    expect(within(card(AURA)).getByText(AURA_TEMPLATE)).toBeTruthy();
+    expect(callsTo(fetchMock, "/api/explain")).toHaveLength(1);
+
+    await within(card(AURA)).findByText(MODEL, {}, SETTLED);
+    const [, init] = callsTo(fetchMock, "/api/explain")[1];
+    expect(JSON.parse(String(init?.body)).weights.price).toBe(80);
+  });
+
+  it("#18 AC3: a failed explain request keeps the templates and shows no error", async () => {
+    const fetchMock = await renderSettling({
+      body: { error: "Too many requests" },
+      status: 429,
+    });
+    await vi.waitFor(
+      () => expect(callsTo(fetchMock, "/api/explain")).toHaveLength(1),
+      SETTLED,
+    );
+    expect(within(card(AURA)).getByText(AURA_TEMPLATE)).toBeTruthy();
+    expect(screen.queryByRole("alert")).toBeNull();
+  });
+});
+
+describe("ResultsView — wishlist hearts (#20)", () => {
+  const AURA = "AuraSound Q45 Wireless ANC Headphones";
+  const AURA_URL = "https://www.amazon.com/dp/fixture-aura-q45";
+  const heart = (title: string) =>
+    within(card(title)).getByRole("button", {
+      name: `Save ${title} to wishlist`,
+    });
+
+  function renderSignedIn(
+    others: Record<string, Reply>,
+    props: Partial<Parameters<typeof ResultsView>[0]> = {},
+  ) {
+    const fetchMock = stubRoutes(
+      [{ body: response }],
+      { body: { error: "off" }, status: 503 },
+      others,
+    );
+    render(
+      <ResultsView
+        query="wireless headphones"
+        initialBudget={200}
+        signedIn
+        userEmail="you@example.com"
+        {...props}
+      />,
+    );
+    return fetchMock;
+  }
+
+  it("US-7 AC1: a signed-in heart saves the listing with the deal score shown", async () => {
+    const user = userEvent.setup();
+    const fetchMock = renderSignedIn({
+      "/api/wishlist": { body: { id: "w1" }, status: 201 },
+    });
+    await screen.findByRole("list", { name: "Ranked listings" });
+    expect(heart(AURA).getAttribute("aria-pressed")).toBe("false");
+
+    await user.click(heart(AURA));
+    expect(heart(AURA).getAttribute("aria-pressed")).toBe("true");
+    const [[, init]] = callsTo(fetchMock, "/api/wishlist");
+    expect(init?.method).toBe("POST");
+    const body = JSON.parse(String(init?.body));
+    expect(body.listing.id).toBe("aura-q45-amazon");
+    expect(body.dealScore).toBe(61);
+  });
+
+  it("DESIGN §2: a save or a removal tells the header, without refreshing the route", async () => {
+    routerRefresh.mockClear();
+    const changes: number[] = [];
+    const stop = onWishlistChange((delta) => changes.push(delta));
+    const user = userEvent.setup();
+    renderSignedIn({
+      "/api/wishlist": { body: { id: "w1" }, status: 201 },
+      "/api/wishlist/w1": { body: null, status: 204 },
+    });
+    await screen.findByRole("list", { name: "Ranked listings" });
+    await user.click(heart(AURA));
+    await waitFor(() => expect(changes).toEqual([1]));
+    await user.click(heart(AURA));
+    await waitFor(() => expect(changes).toEqual([1, -1]));
+    stop();
+    // A route refresh would re-render the page and re-run the search (#20 review).
+    expect(routerRefresh).not.toHaveBeenCalled();
+  });
+
+  it("#20: a failed save does not change the header count", async () => {
+    const changes: number[] = [];
+    const stop = onWishlistChange((delta) => changes.push(delta));
+    const user = userEvent.setup();
+    renderSignedIn({
+      "/api/wishlist": { body: { error: "boom" }, status: 500 },
+    });
+    await screen.findByRole("list", { name: "Ranked listings" });
+    await user.click(heart(AURA));
+    await within(card(AURA)).findByRole("alert");
+    stop();
+    expect(changes).toEqual([]);
+  });
+
+  it("#20: a tap while a removal is in flight is ignored", async () => {
+    let finishDelete: (r: Response) => void = () => {};
+    const fetchMock = stubRoutes(
+      [{ body: response }],
+      { body: { error: "off" }, status: 503 },
+      {},
+    );
+    const routed = fetchMock.getMockImplementation();
+    fetchMock.mockImplementation(async (url, init) =>
+      url === "/api/wishlist/w1"
+        ? new Promise<Response>((resolve) => (finishDelete = resolve))
+        : (routed as NonNullable<typeof routed>)(url, init),
+    );
+    const user = userEvent.setup();
+    render(
+      <ResultsView
+        query="wireless headphones"
+        initialBudget={200}
+        signedIn
+        userEmail="you@example.com"
+        savedItems={{ [AURA_URL]: "w1" }}
+      />,
+    );
+    await screen.findByRole("list", { name: "Ranked listings" });
+    await user.click(heart(AURA)); // DELETE starts and hangs
+    await user.click(heart(AURA)); // must not POST a new save
+    expect(callsTo(fetchMock, "/api/wishlist")).toHaveLength(0);
+    finishDelete(jsonResponse(null, 204));
+    await waitFor(() =>
+      expect(heart(AURA).getAttribute("aria-pressed")).toBe("false"),
+    );
+  });
+
+  it("#20 review: a server re-render with equal props does not search again", async () => {
+    const fetchMock = stubRoutes(
+      [{ body: response }, { body: response }],
+      { body: { error: "off" }, status: 503 },
+      {},
+    );
+    // What page.tsx renders: a fresh context object on every server render.
+    const page = () => {
+      const p = parseResultsParams({ q: "wireless headphones", budget: "200" });
+      return (
+        <ResultsView
+          query={p.query}
+          initialBudget={p.budget}
+          context={p.context}
+          signedIn
+          userEmail="you@example.com"
+        />
+      );
+    };
+    const view = render(page());
+    await screen.findByRole("list", { name: "Ranked listings" });
+    view.rerender(page());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(callsTo(fetchMock, "/api/search")).toHaveLength(1);
+  });
+
+  it("US-7: a saved listing starts pressed, and tapping removes it", async () => {
+    const user = userEvent.setup();
+    const fetchMock = renderSignedIn(
+      { "/api/wishlist/w1": { body: null, status: 204 } },
+      { savedItems: { [AURA_URL]: "w1" } },
+    );
+    await screen.findByRole("list", { name: "Ranked listings" });
+    expect(heart(AURA).getAttribute("aria-pressed")).toBe("true");
+
+    await user.click(heart(AURA));
+    expect(heart(AURA).getAttribute("aria-pressed")).toBe("false");
+    const [[, init]] = callsTo(fetchMock, "/api/wishlist/w1");
+    expect(init?.method).toBe("DELETE");
+  });
+
+  it("#20: a failed save rolls the heart back and says so", async () => {
+    const user = userEvent.setup();
+    renderSignedIn({
+      "/api/wishlist": { body: { error: "boom" }, status: 500 },
+    });
+    await screen.findByRole("list", { name: "Ranked listings" });
+    await user.click(heart(AURA));
+    expect(
+      (await within(card(AURA)).findByRole("alert")).textContent,
+    ).toContain("Couldn't update your wishlist");
+    expect(heart(AURA).getAttribute("aria-pressed")).toBe("false");
+  });
+
+  it("US-7 AC1 / US-8: a guest heart opens the sign-in dialog with the save in the return URL", async () => {
+    window.history.replaceState(null, "", "/results?q=wireless+headphones");
+    const user = userEvent.setup();
+    const fetchMock = await renderReady(200);
+    await user.click(heart(AURA));
+    const dialog = screen.getByRole("dialog", {
+      name: `Sign in to save ${AURA} to your wishlist`,
+    });
+    const callback = dialog.querySelector<HTMLInputElement>(
+      'input[name="callbackUrl"]',
+    );
+    expect(callback?.value).toBe(
+      "/results?q=wireless+headphones&budget=200&save=aura-q45-amazon",
+    );
+    expect(heart(AURA).getAttribute("aria-pressed")).toBe("false");
+    expect(callsTo(fetchMock, "/api/wishlist")).toHaveLength(0);
+  });
+
+  it("US-7 AC1: back from sign-in, save= saves once, confirms, and leaves the URL", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/results?q=wireless+headphones&budget=200&save=aura-q45-amazon",
+    );
+    const user = userEvent.setup();
+    const fetchMock = renderSignedIn(
+      { "/api/wishlist": { body: { id: "w1" }, status: 201 } },
+      { pendingSave: "aura-q45-amazon" },
+    );
+    const banner = await screen.findByText(
+      `Signed in as you@example.com. ${AURA} was saved to your wishlist.`,
+    );
+    expect(callsTo(fetchMock, "/api/wishlist")).toHaveLength(1);
+    expect(heart(AURA).getAttribute("aria-pressed")).toBe("true");
+    expect(window.location.search).toBe("?q=wireless+headphones&budget=200");
+
+    await user.click(screen.getByRole("button", { name: "Dismiss" }));
+    expect(banner.isConnected).toBe(false);
+  });
+
+  it("#20: a pending save for a listing that's gone saves nothing and says so", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/results?q=wireless+headphones&save=gone-id",
+    );
+    const fetchMock = renderSignedIn(
+      { "/api/wishlist": { body: { id: "w1" }, status: 201 } },
+      { pendingSave: "gone-id" },
+    );
+    expect(
+      await screen.findByText(
+        "That product isn't in these results any more, so it wasn't saved.",
+      ),
+    ).toBeTruthy();
+    expect(callsTo(fetchMock, "/api/wishlist")).toHaveLength(0);
+    expect(window.location.search).toBe("?q=wireless+headphones");
+  });
+});
+
+describe("ResultsView — pending actions on empty results (#51)", () => {
+  const SAVE_NOTE =
+    "That product isn't in these results any more, so it wasn't saved.";
+  const REPORT_NOTE =
+    "That product isn't in these results any more, so it wasn't reported.";
+
+  it("US-7 AC1: an empty search still resolves save= and says so", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/results?q=wireless+headphones&save=aura-q45-amazon",
+    );
+    const fetchMock = stubSearch({
+      body: { ...response, listings: [] },
+    });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        signedIn
+        pendingSave="aura-q45-amazon"
+      />,
+    );
+    expect(await screen.findByText(SAVE_NOTE)).toBeTruthy();
+    expect(window.location.search).toBe("?q=wireless+headphones");
+    expect(callsTo(fetchMock, "/api/wishlist")).toHaveLength(0);
+  });
+
+  it("US-8: the platform-filtered empty panel resolves report= and says so", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/results?q=wireless+headphones&platforms=EBAY&report=aura-q45-amazon",
+    );
+    stubSearch({
+      body: {
+        ...response,
+        listings: response.listings.filter((l) => l.platform === "AMAZON"),
+      },
+    });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        signedIn
+        pendingReport="aura-q45-amazon"
+        context={{ extraQueries: [], attributes: null, platforms: ["EBAY"] }}
+      />,
+    );
+    expect(await screen.findByText(REPORT_NOTE)).toBeTruthy();
+    expect(window.location.search).toBe(
+      "?q=wireless+headphones&platforms=EBAY",
+    );
+  });
+
+  it("US-8: a guest's leftover save= is cleaned up without a note", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/results?q=wireless+headphones&save=aura-q45-amazon",
+    );
+    stubSearch({ body: { ...response, listings: [] } });
+    render(
+      <ResultsView query="wireless headphones" pendingSave="aura-q45-amazon" />,
+    );
+    await screen.findByRole("heading", {
+      name: "No listings found for “wireless headphones”",
+    });
+    expect(screen.queryByText(SAVE_NOTE)).toBeNull();
+    await waitFor(() =>
+      expect(window.location.search).toBe("?q=wireless+headphones"),
+    );
+  });
+
+  it("#51 review: when every source failed, save= stays for a reload to retry", async () => {
+    window.history.replaceState(
+      null,
+      "",
+      "/results?q=wireless+headphones&save=aura-q45-amazon",
+    );
+    stubSearch({
+      body: {
+        ...response,
+        listings: [],
+        failedSources: [{ source: "google-shopping", reason: "timeout" }],
+      },
+    });
+    render(
+      <ResultsView
+        query="wireless headphones"
+        signedIn
+        pendingSave="aura-q45-amazon"
+      />,
+    );
+    await screen.findByRole("heading", { name: "No source responded" });
+    expect(screen.queryByText(SAVE_NOTE)).toBeNull();
+    expect(window.location.search).toBe(
+      "?q=wireless+headphones&save=aura-q45-amazon",
+    );
   });
 });

@@ -2,6 +2,11 @@
 // the URL). Values come from the address bar, so they are untrusted. Pure.
 import { DEFAULT_WEIGHTS, type Weights } from "../ranking/score";
 import { parseWeights } from "../ranking/weights";
+import {
+  EMPTY_CONTEXT,
+  type SearchContext,
+  appendContextParams,
+} from "../search/search-context";
 
 export const MAX_COMPARE = 4;
 const MAX_ID_LENGTH = 512;
@@ -103,9 +108,11 @@ export function compareHref(o: {
   ids: readonly string[];
   budget?: number;
   weights: Weights;
+  context?: SearchContext;
 }): string {
   const rest = budgetParams(o.budget);
   rest.set("w", formatWeightsParam(o.weights));
+  appendContextParams(rest, o.context ?? EMPTY_CONTEXT);
   return `/compare?${query(o.query, o.ids, rest)}`;
 }
 
@@ -114,10 +121,12 @@ export function resultsHref(o: {
   ids: readonly string[];
   budget?: number;
   weights?: Weights;
+  context?: SearchContext;
 }): string {
   const params = new URLSearchParams({ q: o.query });
   if (o.budget !== undefined) params.set("budget", String(o.budget));
   if (o.weights) params.set("w", formatWeightsParam(o.weights));
+  appendContextParams(params, o.context ?? EMPTY_CONTEXT);
   const ids = o.ids.length > 0 ? `&ids=${idsValue(o.ids)}` : "";
   return `/results?${params.toString()}${ids}`;
 }

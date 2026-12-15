@@ -11,6 +11,7 @@ import {
 } from "@/lib/search/rate-limit";
 import { createGoogleShoppingSource } from "@/lib/sources/google-shopping/google-shopping-source";
 import type { ProductSource } from "@/lib/sources/types";
+import { searchHash } from "@/lib/search/query-hash";
 import { type SearchDeps, handleSearch } from "./handler";
 import { configuredSources } from "./sources";
 
@@ -39,6 +40,12 @@ function deps(overrides: Partial<SearchDeps> = {}): SearchDeps {
     limiter: createMemoryRateLimiter(),
     getUserId: async () => null,
     recordSearch: async () => {},
+    refreshSavedPrices: async () => {},
+    enabledPlatforms: async () =>
+      new Set(["AMAZON", "EBAY", "WALMART", "BEST_BUY", "TARGET"]),
+    recordUsage: async () => {},
+    recordSearchStat: async () => {},
+    readOverrides: async () => [],
     now: () => new Date("2026-12-13T12:00:00Z"),
     ...overrides,
   };
@@ -269,6 +276,332 @@ describe("POST /api/search session lookup (#21 review)", () => {
       "session store down",
     );
     expect(recordSearch).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+});
+
+describe("POST /api/search wishlist prices (#20)", () => {
+  const refresher = () =>
+    vi.fn<SearchDeps["refreshSavedPrices"]>(async () => {});
+  const signedIn = { getUserId: async () => "user-1" };
+
+  it("US-7 AC2: a signed-in search refreshes current prices on that shopper's saved items", async () => {
+    const refreshSavedPrices = refresher();
+    const res = await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({ ...signedIn, refreshSavedPrices }),
+    );
+    const { listings } = await res.json();
+    expect(refreshSavedPrices).toHaveBeenCalledOnce();
+    const [userId, seen] = refreshSavedPrices.mock.calls[0];
+    expect(userId).toBe("user-1");
+    expect(seen.map((l) => l.url)).toEqual(
+      listings.map((l: { url: string }) => l.url),
+    );
+  });
+
+  it("US-7 AC3: a guest search touches no wishlist", async () => {
+    const refreshSavedPrices = refresher();
+    await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({ refreshSavedPrices }),
+    );
+    expect(refreshSavedPrices).not.toHaveBeenCalled();
+  });
+
+  it("#20: a failed price refresh never breaks search", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const res = await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({
+        ...signedIn,
+        refreshSavedPrices: async () => {
+          throw new Error("db down");
+        },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).listings).toHaveLength(6);
+    expect(warn).toHaveBeenCalledWith(
+      "wishlist price refresh failed",
+      "db down",
+    );
+    warn.mockRestore();
+  });
+});
+
+describe("POST /api/search admin source switches (#23)", () => {
+  const withoutTarget = {
+    enabledPlatforms: async () =>
+      new Set(["AMAZON", "EBAY", "WALMART", "BEST_BUY"] as const),
+  };
+  const platforms = (body: { listings: { platform: string }[] }) =>
+    body.listings.map((l) => l.platform);
+
+  it("US-9 AC2: leaves out listings from a platform an admin turned off", async () => {
+    const res = await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps(withoutTarget),
+    );
+    const body = await res.json();
+    expect(platforms(body)).not.toContain("TARGET");
+    expect(platforms(body)).toContain("AMAZON");
+  });
+
+  it("US-9 AC2: applies the switch to cached results too", async () => {
+    const shared = deps();
+    await handleSearch(post({ queries: ["headphones"] }), shared);
+    const res = await handleSearch(post({ queries: ["headphones"] }), {
+      ...shared,
+      ...withoutTarget,
+    });
+    const body = await res.json();
+    expect(body.cached).toBe(true);
+    expect(platforms(body)).not.toContain("TARGET");
+  });
+
+  it("US-9 AC2: a failed switch lookup serves every platform and logs it", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const res = await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({
+        enabledPlatforms: async () => {
+          throw new Error("db down");
+        },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(platforms(await res.json())).toContain("TARGET");
+    expect(warn).toHaveBeenCalledWith("source config read failed", "db down");
+    warn.mockRestore();
+  });
+
+  it("US-9 AC2: refreshes saved prices only from listings it served", async () => {
+    const refreshSavedPrices = vi.fn<SearchDeps["refreshSavedPrices"]>(
+      async () => {},
+    );
+    const res = await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({
+        ...withoutTarget,
+        refreshSavedPrices,
+        getUserId: async () => "user-1",
+      }),
+    );
+    const served = (await res.json()).listings.map(
+      (l: { url: string }) => l.url,
+    );
+    const seen = refreshSavedPrices.mock.calls[0][1].map((l) => l.url);
+    expect(seen).toEqual(served);
+  });
+});
+
+describe("POST /api/search usage (#23)", () => {
+  const recorder = () => vi.fn<SearchDeps["recordUsage"]>(async () => {});
+
+  it("US-9 AC3: records one provider call per query for each source", async () => {
+    const recordUsage = recorder();
+    await handleSearch(
+      post({ queries: ["headphones", "anc headphones"] }),
+      deps({ recordUsage }),
+    );
+    expect(recordUsage).toHaveBeenCalledExactlyOnceWith(
+      "google-shopping",
+      2,
+      new Date("2026-12-13T00:00:00Z"),
+      0,
+    );
+  });
+
+  it("US-9 AC3: a failed source still counts, since the provider bills the call", async () => {
+    const recordUsage = recorder();
+    const broken: ProductSource = {
+      id: "broken",
+      search: async () => {
+        throw new Error("down");
+      },
+    };
+    await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({ sources: [broken, fixtureSource()], recordUsage }),
+    );
+    const day = new Date("2026-12-13T00:00:00Z");
+    expect(recordUsage).toHaveBeenCalledWith("broken", 1, day, 0);
+    expect(recordUsage).toHaveBeenCalledWith("google-shopping", 1, day, 0);
+  });
+
+  it("US-9 AC3: a cached search makes no provider call and records none", async () => {
+    const recordUsage = recorder();
+    const shared = deps({ recordUsage });
+    await handleSearch(post({ queries: ["headphones"] }), shared);
+    await handleSearch(post({ queries: ["headphones"] }), shared);
+    expect(recordUsage).toHaveBeenCalledOnce();
+  });
+
+  it("US-9 AC3: rejected searches record nothing", async () => {
+    const recordUsage = recorder();
+    await handleSearch(post({ queries: [] }), deps({ recordUsage }));
+    expect(recordUsage).not.toHaveBeenCalled();
+  });
+
+  it("US-9 AC3: a failed usage write never breaks search", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const res = await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({
+        recordUsage: async () => {
+          throw new Error("db down");
+        },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(warn).toHaveBeenCalledWith("usage write failed", "db down");
+    warn.mockRestore();
+  });
+});
+
+describe("POST /api/search counters (#53)", () => {
+  const DAY = new Date("2026-12-13T00:00:00Z");
+
+  it("US-9: a source that timed out adds one timeout to its usage", async () => {
+    vi.useFakeTimers();
+    try {
+      const recordUsage = vi.fn<SearchDeps["recordUsage"]>(async () => {});
+      const hung: ProductSource = {
+        id: "hung",
+        search: () => new Promise(() => {}),
+      };
+      const pending = handleSearch(
+        post({ queries: ["headphones"] }),
+        deps({ sources: [hung, fixtureSource()], recordUsage }),
+      );
+      await vi.advanceTimersByTimeAsync(8_000);
+      expect((await pending).status).toBe(200);
+      expect(recordUsage).toHaveBeenCalledWith("hung", 1, DAY, 1);
+      expect(recordUsage).toHaveBeenCalledWith("google-shopping", 1, DAY, 0);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("US-9: records each search, and whether the cache served it", async () => {
+    const recordSearchStat = vi.fn<SearchDeps["recordSearchStat"]>(
+      async () => {},
+    );
+    const shared = deps({ recordSearchStat });
+    await handleSearch(post({ queries: ["headphones"] }), shared);
+    await handleSearch(post({ queries: ["headphones"] }), shared);
+    expect(recordSearchStat.mock.calls).toEqual([
+      [false, DAY],
+      [true, DAY],
+    ]);
+  });
+
+  it("US-9: rejected searches are not counted", async () => {
+    const recordSearchStat = vi.fn<SearchDeps["recordSearchStat"]>(
+      async () => {},
+    );
+    await handleSearch(post({ queries: [] }), deps({ recordSearchStat }));
+    expect(recordSearchStat).not.toHaveBeenCalled();
+  });
+
+  it("US-9: a failed counter write never breaks search", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const res = await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({
+        recordSearchStat: async () => {
+          throw new Error("db down");
+        },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect(warn).toHaveBeenCalledWith("search stat write failed", "db down");
+    warn.mockRestore();
+  });
+});
+
+describe("POST /api/search admin decisions (#24)", () => {
+  const hash = searchHash(["headphones"]);
+  async function urls() {
+    const res = await handleSearch(post({ queries: ["headphones"] }), deps());
+    return (await res.json()).listings as { url: string; matchType: string }[];
+  }
+
+  it("US-9 AC3: drops a blocked listing and relabels one for this search", async () => {
+    const [first, second] = await urls();
+    const readOverrides = vi.fn<SearchDeps["readOverrides"]>(async () => [
+      { listingUrl: first.url, queryHash: null, action: "BLOCK_EVERYWHERE" },
+      { listingUrl: second.url, queryHash: hash, action: "RELABEL_SIMILAR" },
+    ]);
+    const res = await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({ readOverrides }),
+    );
+    const listings = (await res.json()).listings as (typeof first)[];
+    expect(listings.map((l) => l.url)).not.toContain(first.url);
+    expect(listings.find((l) => l.url === second.url)?.matchType).toBe(
+      "SIMILAR",
+    );
+    expect(readOverrides.mock.calls[0][0]).toContain(first.url);
+  });
+
+  it("US-9 AC3: applies decisions to cached results too", async () => {
+    const [first] = await urls();
+    const shared = deps();
+    await handleSearch(post({ queries: ["headphones"] }), shared);
+    const res = await handleSearch(post({ queries: ["headphones"] }), {
+      ...shared,
+      readOverrides: async () => [
+        {
+          listingUrl: first.url,
+          queryHash: hash,
+          action: "REMOVE_FROM_SEARCH",
+        },
+      ],
+    });
+    const body = await res.json();
+    expect(body.cached).toBe(true);
+    expect(body.listings.map((l: { url: string }) => l.url)).not.toContain(
+      first.url,
+    );
+  });
+
+  it("US-9 AC3: a decision for another search changes nothing", async () => {
+    const [first] = await urls();
+    const res = await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({
+        readOverrides: async () => [
+          {
+            listingUrl: first.url,
+            queryHash: "other",
+            action: "REMOVE_FROM_SEARCH",
+          },
+        ],
+      }),
+    );
+    expect(
+      (await res.json()).listings.map((l: { url: string }) => l.url),
+    ).toContain(first.url);
+  });
+
+  it("US-9 AC3: a failed decision lookup serves the results and logs it", async () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const res = await handleSearch(
+      post({ queries: ["headphones"] }),
+      deps({
+        readOverrides: async () => {
+          throw new Error("db down");
+        },
+      }),
+    );
+    expect(res.status).toBe(200);
+    expect((await res.json()).listings).toHaveLength(6);
+    expect(warn).toHaveBeenCalledWith(
+      "listing override read failed",
+      "db down",
+    );
     warn.mockRestore();
   });
 });

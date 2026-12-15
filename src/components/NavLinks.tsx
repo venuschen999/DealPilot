@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { Suspense } from "react";
 
 const LINKS = [
   { href: "/", label: "Search" },
@@ -9,14 +10,28 @@ const LINKS = [
   { href: "/compare", label: "Compare" },
 ];
 
-// Client component only to know the current path for the active pill.
+// usePathname suspends while Next prerenders a route with a dynamic param
+// (/admin/flags/[id]), so the links render without the active pill until
+// the path is known (cacheComponents; next/dist/docs use-pathname.md).
 export function NavLinks() {
-  const pathname = usePathname();
+  return (
+    <Suspense fallback={<Links pathname={null} />}>
+      <ActiveLinks />
+    </Suspense>
+  );
+}
+
+function ActiveLinks() {
+  return <Links pathname={usePathname()} />;
+}
+
+function Links({ pathname }: { pathname: string | null }) {
   return (
     <>
       {LINKS.map(({ href, label }) => {
         const active =
-          href === "/" ? pathname === "/" : pathname.startsWith(href);
+          pathname !== null &&
+          (href === "/" ? pathname === "/" : pathname.startsWith(href));
         return (
           <Link
             key={href}

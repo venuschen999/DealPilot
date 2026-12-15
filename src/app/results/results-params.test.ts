@@ -15,6 +15,8 @@ describe("parseResultsParams", () => {
       budget: 200,
       weights: null,
       report: null,
+      save: null,
+      context: { extraQueries: [], attributes: null, platforms: null }, // a pre-#16 link
     });
   });
 
@@ -26,6 +28,17 @@ describe("parseResultsParams", () => {
     expect(parseResultsParams({}).query).toBeNull();
   });
 
+  it("US-7 AC1: reads save=<listing id>, the pending save to finish after sign-in", () => {
+    expect(parseResultsParams({ q: "x", save: "aura-q45-amazon" }).save).toBe(
+      "aura-q45-amazon",
+    );
+    expect(parseResultsParams({ q: "x" }).save).toBeNull();
+    expect(parseResultsParams({ q: "x", save: " " }).save).toBeNull();
+    expect(
+      parseResultsParams({ q: "x", save: "y".repeat(300) }).save,
+    ).toBeNull();
+  });
+
   it("US-8: reads report=<listing id>, the pending report to reopen after sign-in", () => {
     expect(
       parseResultsParams({ q: "x", report: "aura-q45-amazon" }).report,
@@ -35,6 +48,24 @@ describe("parseResultsParams", () => {
     expect(
       parseResultsParams({ q: "x", report: "y".repeat(300) }).report,
     ).toBeNull();
+  });
+
+  it("#16: reads the Search page's extra queries and attributes as the search context", () => {
+    const parsed = parseResultsParams({
+      q: "white headphones",
+      qs: ["sony headphones"],
+      a: JSON.stringify({ color: "White", features: [] }),
+    });
+    expect(parsed.context).toEqual({
+      extraQueries: ["sony headphones"],
+      attributes: { color: "White", features: [] },
+      platforms: null,
+    });
+    expect(parseResultsParams({ q: "lamp" }).context).toEqual({
+      extraQueries: [],
+      attributes: null,
+      platforms: null,
+    });
   });
 
   it("uses the first value when a param repeats", () => {

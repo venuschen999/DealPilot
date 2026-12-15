@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { safeCallbackUrl } from "./callback-url";
+import { safeCallbackUrl, withoutPendingAction } from "./callback-url";
 
 describe("safeCallbackUrl", () => {
   it.each([
@@ -38,5 +38,24 @@ describe("safeCallbackUrl", () => {
     expect(safeCallbackUrl("https://evil.example", "/results")).toBe(
       "/results",
     );
+  });
+});
+
+describe("withoutPendingAction", () => {
+  it.each([
+    ["/results?q=headphones&save=a1", "/results?q=headphones"],
+    ["/results?report=a1&q=tv&budget=200", "/results?q=tv&budget=200"],
+    ["/results?save=a1", "/results"],
+    ["/results?q=a,b&save=x#top", "/results?q=a%2Cb#top"],
+  ])(
+    "US-8 AC4: %s loads as %s, so the action doesn't run twice",
+    (from, to) => {
+      expect(withoutPendingAction(from)).toBe(to);
+    },
+  );
+
+  it("leaves a path with no pending action untouched", () => {
+    expect(withoutPendingAction("/wishlist")).toBe("/wishlist");
+    expect(withoutPendingAction("/compare?ids=a,b")).toBe("/compare?ids=a,b");
   });
 });

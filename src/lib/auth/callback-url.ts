@@ -19,3 +19,14 @@ export function safeCallbackUrl(value: unknown, fallback = "/"): string {
     return fallback;
   return value;
 }
+
+// save=/report= in a callback URL is a pending guest action. Once another tab
+// has run it, loading the same URL here would run it again.
+export function withoutPendingAction(path: string): string {
+  const url = new URL(path, BASE);
+  if (!url.searchParams.has("save") && !url.searchParams.has("report"))
+    return path;
+  url.searchParams.delete("save");
+  url.searchParams.delete("report");
+  return `${url.pathname}${url.search}${url.hash}`;
+}

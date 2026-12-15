@@ -7,7 +7,7 @@ import {
   weightShares,
 } from "@/lib/ranking/presets";
 import type { Weights } from "@/lib/ranking/score";
-import { formatPrice } from "./format";
+import { formatPrice } from "@/lib/format/listing-text";
 import { PANEL } from "./styles";
 
 const SLIDERS = [

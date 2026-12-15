@@ -1,9 +1,17 @@
 // @vitest-environment jsdom
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import fixture from "../../../tests/fixtures/search/headphones-results.json";
 import { installHistorySync } from "../../../tests/helpers/next-navigation";
+import type { SearchContext } from "@/lib/search/search-context";
 import { ResultsView } from "./ResultsView";
 
 vi.mock(
@@ -13,6 +21,7 @@ vi.mock(
 // The cards' report action (#22) imports the sign-in server actions (Auth.js).
 vi.mock("@/app/sign-in/actions", () => ({
   emailSignIn: vi.fn(),
+  sendSignInLink: vi.fn(),
   googleSignIn: vi.fn(),
 }));
 
@@ -23,7 +32,9 @@ const BRIO = "Brio Lite ANC Over-Ear";
 const NOVA = "Nova ANC Headphones";
 
 function stubSearch() {
-  const fetchMock = vi.fn(
+  const fetchMock = vi.fn<
+    (url: unknown, init?: RequestInit) => Promise<Response>
+  >(
     async () =>
       new Response(JSON.stringify(fixture), {
         status: 200,
@@ -34,10 +45,24 @@ function stubSearch() {
   return fetchMock;
 }
 
-async function renderAt(search: string, budget?: number) {
+// Counts only search requests: #18's debounced /api/explain call may also run.
+const searchCalls = (fetchMock: ReturnType<typeof stubSearch>) =>
+  fetchMock.mock.calls.filter(([url]) => url === "/api/search");
+
+async function renderAt(
+  search: string,
+  budget?: number,
+  context?: SearchContext,
+) {
   window.history.replaceState(null, "", `/results${search}`);
   const fetchMock = stubSearch();
-  render(<ResultsView query="wireless headphones" initialBudget={budget} />);
+  render(
+    <ResultsView
+      query="wireless headphones"
+      initialBudget={budget}
+      context={context}
+    />,
+  );
   await screen.findByRole("list", { name: "Ranked listings" });
   return fetchMock;
 }
@@ -112,6 +137,26 @@ describe("Results compare selection (US-5 AC1 / #19 AC1)", () => {
     expect(
       screen.queryByRole("link", { name: /Compare side by side/ }),
     ).toBeNull();
+  });
+
+  it("#16: the compare link keeps the Search page's queries and attributes", async () => {
+    const user = userEvent.setup();
+    await renderAt("?q=wireless+headphones", undefined, {
+      extraQueries: ["sony headphones"],
+      attributes: { color: "White", features: [] },
+      platforms: null,
+    });
+    await user.click(toggle(AURA));
+    await user.click(toggle(VELLUM));
+    const href = screen
+      .getByRole("link", { name: "Compare selected (2)" })
+      .getAttribute("href");
+    const params = new URL(href ?? "", "http://localhost").searchParams;
+    expect(params.getAll("qs")).toEqual(["sony headphones"]);
+    expect(JSON.parse(params.get("a") ?? "")).toEqual({
+      color: "White",
+      features: [],
+    });
   });
 
   it("US-5 AC2 / #19 AC1: at 2 selections both compare buttons link to /compare with q, ids, budget and weights", async () => {
@@ -232,7 +277,7 @@ describe("Results compare selection (US-5 AC1 / #19 AC1)", () => {
         name: "2 selected for comparison",
       }),
     ).toBeTruthy();
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(searchCalls(fetchMock)).toHaveLength(1);
   });
 
   it("#19: a back/forward URL change updates the selection", async () => {
@@ -241,7 +286,8 @@ describe("Results compare selection (US-5 AC1 / #19 AC1)", () => {
     act(() => {
       window.history.pushState(null, "", "/results?q=wireless+headphones");
     });
-    expect(pressed(AURA)).toBe("false");
+    // The URL subscription can re-render after act() returns (CI flake).
+    await waitFor(() => expect(pressed(AURA)).toBe("false"));
   });
 
   it("#19 AC1: toggles made before the URL update re-renders are all kept (browser check finding)", async () => {
