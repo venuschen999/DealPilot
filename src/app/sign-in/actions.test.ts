@@ -17,7 +17,7 @@ vi.mock("next-auth", () => ({
 }));
 
 import { AuthError } from "next-auth";
-import { sendSignInLink } from "./actions";
+import { emailSignIn, sendSignInLink } from "./actions";
 
 const form = (email: string, callbackUrl = "/results?q=a&save=x") => {
   const data = new FormData();
@@ -70,5 +70,35 @@ describe("sendSignInLink (#46)", () => {
       message: "We couldn't send the link. Try again.",
     });
     expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it("US-8 AC4: a send Auth.js reports through its error URL is an error, not 'sent'", async () => {
+    // Auth.js logs a failed sendVerificationRequest and resolves with its
+    // error page instead of throwing (found in the #46 browser check).
+    signIn.mockResolvedValue("http://localhost:3000/sign-in?error=EmailSignin");
+    expect(await sendSignInLink(idle, form("you@example.com"))).toEqual({
+      status: "error",
+      message: "We couldn't send the link. Try again.",
+    });
+  });
+});
+
+describe("emailSignIn (/sign-in page)", () => {
+  it("US-8 AC4: a failed send shows the sign-in error instead of 'Check your email'", async () => {
+    signIn.mockResolvedValue("http://localhost:3000/sign-in?error=EmailSignin");
+    await expect(
+      emailSignIn(form("you@example.com", "/wishlist")),
+    ).rejects.toThrow(
+      "REDIRECT /sign-in?error=EmailSignin&callbackUrl=%2Fwishlist",
+    );
+  });
+
+  it("US-8 AC4: a sent link goes to 'Check your email'", async () => {
+    signIn.mockResolvedValue(
+      "http://localhost:3000/sign-in?provider=resend&type=email",
+    );
+    await expect(
+      emailSignIn(form("you@example.com", "/wishlist")),
+    ).rejects.toThrow("REDIRECT /sign-in?sent=1&callbackUrl=%2Fwishlist");
   });
 });
