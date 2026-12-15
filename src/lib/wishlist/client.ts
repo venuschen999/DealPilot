@@ -6,9 +6,7 @@ import type { Listing } from "../sources/types";
 type Opts = { fetchImpl?: typeof fetch };
 
 export type SaveResult =
-  // created is false when the listing was already saved (200, not 201).
-  | { ok: true; id: string; created: boolean }
-  | { ok: false; reason: "signed-out" | "failed" };
+  { ok: true; id: string } | { ok: false; reason: "signed-out" | "failed" };
 
 const savedSchema = z.object({ id: z.string().min(1) });
 
@@ -27,7 +25,7 @@ export async function saveToWishlist(
     if (!res.ok) return { ok: false, reason: "failed" };
     const parsed = savedSchema.safeParse(await res.json());
     return parsed.success
-      ? { ok: true, id: parsed.data.id, created: res.status === 201 }
+      ? { ok: true, id: parsed.data.id }
       : { ok: false, reason: "failed" };
   } catch {
     return { ok: false, reason: "failed" };
