@@ -97,11 +97,14 @@ function SearchResults({ query, ...start }: Start & { query: string }) {
     />
   );
   if (state.data.listings.length === 0) {
+    // Every source failing says nothing about the listing: keep save= and
+    // report= so a reload can still finish them (#51 review).
+    const outage = state.data.failedSources.length > 0;
     return (
       <NoListings
         query={query}
         failedSources={state.data.failedSources}
-        notice={notice}
+        notice={outage ? null : notice}
       />
     );
   }

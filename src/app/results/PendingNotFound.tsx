@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import { dropPending } from "./pending-action";
 import { SavedBanner } from "./SavedBanner";
 
@@ -20,10 +20,8 @@ export function PendingNotFound({
 }: Props) {
   const [save, setSave] = useState(signedIn && pendingSave !== null);
   const [report, setReport] = useState(signedIn && pendingReport !== null);
-  const ran = useRef(false);
+  // dropPending is a no-op once the parameter is gone, so no run-once guard.
   useEffect(() => {
-    if (ran.current) return;
-    ran.current = true;
     if (pendingSave) dropPending("save");
     if (pendingReport) dropPending("report");
   }, [pendingSave, pendingReport]);
