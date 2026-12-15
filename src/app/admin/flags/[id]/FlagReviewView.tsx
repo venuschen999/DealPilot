@@ -123,7 +123,7 @@ function ListingCard({ listing }: { listing: Listing | null }) {
   );
 }
 
-const COLUMNS = "grid-cols-[1fr_1.5fr_1.5fr_1fr]";
+const COLUMNS = "grid-cols-[1fr_1.5fr_1.5fr_1fr] min-w-[560px]";
 
 function AttributeTable({ rows }: { rows: AttributeRow[] }) {
   if (rows.length === 0) return null;
