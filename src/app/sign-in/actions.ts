@@ -1,10 +1,11 @@
 "use server";
 
 import { AuthError } from "next-auth";
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { signIn } from "@/auth";
 import { safeCallbackUrl } from "@/lib/auth/callback-url";
+import { mayEmailLink } from "@/lib/auth/link-throttle";
 import { emailSignInSchema, SIGN_IN_EMAIL_COOKIE } from "./sign-in-view";
 
 const signInUrl = (query: string, callbackUrl: string) =>
@@ -63,6 +64,12 @@ async function requestLink(formData: FormData): Promise<LinkRequest> {
     path: "/sign-in",
     maxAge: 24 * 60 * 60,
   });
+  // #56: over the limit, nothing is sent but the answer is the same as a
+  // send, so it doesn't reveal which addresses are being targeted.
+  if (!(await mayEmailLink(email, await headers()))) {
+    console.warn("magic link throttled");
+    return { ok: true, email, callbackUrl };
+  }
   const type = await sendLink(email, callbackUrl);
   if (type) return { ok: false, reason: "auth", type, callbackUrl };
   return { ok: true, email, callbackUrl };

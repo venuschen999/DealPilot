@@ -1,5 +1,10 @@
 import type { Prisma, PrismaClient } from "@prisma/client";
-import { type RateLimiter, decide, windowStart } from "./rate-limit";
+import {
+  RATE_LIMIT_MAX,
+  type RateLimiter,
+  decide,
+  windowStart,
+} from "./rate-limit";
 import type { SearchCacheStore } from "./search-listings";
 
 export function createPrismaSearchCache(db: PrismaClient): SearchCacheStore {
@@ -20,7 +25,10 @@ export function createPrismaSearchCache(db: PrismaClient): SearchCacheStore {
   };
 }
 
-export function createPrismaRateLimiter(db: PrismaClient): RateLimiter {
+export function createPrismaRateLimiter(
+  db: PrismaClient,
+  max = RATE_LIMIT_MAX,
+): RateLimiter {
   return {
     async hit(key, now) {
       const start = windowStart(now);
@@ -34,7 +42,7 @@ export function createPrismaRateLimiter(db: PrismaClient): RateLimiter {
       await db.rateLimit.deleteMany({
         where: { key, windowStart: { lt: start } },
       });
-      return decide(count, now);
+      return decide(count, now, max);
     },
   };
 }
