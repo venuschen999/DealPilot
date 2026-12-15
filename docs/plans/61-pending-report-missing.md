@@ -25,3 +25,19 @@ The save path, in the same situation, says "That product isn't in these results 
 
 - Gate, coverage, audit.
 - Browser check if the local browser can load localhost again; otherwise the tests cover it.
+
+## Results
+
+- Red 4fdc118 → green ca63903; review test f152fba.
+- `missing` is lazy state, judged once from the first results. Calling `setState` in an effect is flagged by `react-hooks/set-state-in-effect`, and a one-time judgement also means a slider move can't bring the notice back after Dismiss. The first render always has the final listings: the results component mounts only once the search is ready, and a new search remounts it (keyed in `page.tsx`).
+- **Plan change:** the "a present id opens the report dialog" check holds only for in-budget cards. Over-budget rows (`OverBudgetList`) have no report action. A `report=` for an over-budget card is therefore quiet: it counts as present (as the issue's acceptance criteria say), and there is nothing to reopen. It is reachable only through a stale or edited link, because the sign-in return URL carries the budget on screen, which puts the card back in budget (#22).
+- Gate green: lint, format, typecheck and 1166 tests. Coverage with the test DB is 98%.
+- Not browser-checked: the local browser still refuses localhost (`ERR_BLOCKED_BY_CLIENT`).
+
+## Review (feature-reviewer, approve with nits → addressed)
+
+| #   | Finding                                                                                      | Outcome                                          |
+| --- | -------------------------------------------------------------------------------------------- | ------------------------------------------------ |
+| 1   | Low: no test for a listing hidden by the platform filter                                     | Test added (f152fba)                             |
+| 2   | Low: banner precedence when both `save=` and `report=` are pending is untested               | Accepted: one sign-in carries one pending action |
+| 3   | Nit: `role="status"` banner mounts with its text (pre-existing, shared with the save banner) | Accepted; unchanged from the existing banners    |
