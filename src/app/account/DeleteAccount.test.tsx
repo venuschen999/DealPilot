@@ -84,4 +84,25 @@ describe("DeleteAccount (#27 AC3)", () => {
     );
     expect(leave).not.toHaveBeenCalled();
   });
+
+  it("#27: while deleting, Cancel and Escape can't close the dialog", async () => {
+    const action = vi.fn(() => new Promise<void>(() => {})); // never settles
+    render(
+      <DeleteAccount email="you@example.com" action={action} leave={vi.fn()} />,
+    );
+    const { user, dialog } = await openDialog();
+    await user.click(
+      within(dialog).getByRole("button", { name: "Delete account" }),
+    );
+    const cancel = await within(dialog).findByRole("button", {
+      name: "Cancel",
+    });
+    await waitFor(() =>
+      expect((cancel as HTMLButtonElement).disabled).toBe(true),
+    );
+    dialog.dispatchEvent(new Event("cancel", { cancelable: true }));
+    expect(
+      screen.getByRole("dialog", { name: "Delete your account?" }),
+    ).toBeTruthy();
+  });
 });

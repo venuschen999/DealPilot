@@ -1,25 +1,33 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { calls, requireUser, deleteAccount, signOut } = vi.hoisted(() => {
-  const calls: string[] = [];
-  return {
-    calls,
-    requireUser: vi.fn(async (path: string) => {
-      calls.push(`requireUser ${path}`);
-      return { id: "u1", email: "you@example.com" };
-    }),
-    deleteAccount: vi.fn(async (_db: unknown, id: string) => {
-      calls.push(`deleteAccount ${id}`);
-    }),
-    signOut: vi.fn(async (opts: { redirect: boolean }) => {
-      calls.push(`signOut redirect=${opts.redirect}`);
-    }),
-  };
-});
+const { calls, requireUser, deleteAccount, signOut, cookieDelete } = vi.hoisted(
+  () => {
+    const calls: string[] = [];
+    return {
+      calls,
+      cookieDelete: vi.fn((opts: { name: string; path: string }) => {
+        calls.push(`delete cookie ${opts.name} ${opts.path}`);
+      }),
+      requireUser: vi.fn(async (path: string) => {
+        calls.push(`requireUser ${path}`);
+        return { id: "u1", email: "you@example.com" };
+      }),
+      deleteAccount: vi.fn(async (_db: unknown, id: string) => {
+        calls.push(`deleteAccount ${id}`);
+      }),
+      signOut: vi.fn(async (opts: { redirect: boolean }) => {
+        calls.push(`signOut redirect=${opts.redirect}`);
+      }),
+    };
+  },
+);
 vi.mock("@/lib/auth/guards", () => ({ requireUser }));
 vi.mock("@/lib/db/account", () => ({ deleteAccount }));
 vi.mock("@/lib/db/prisma", () => ({ prisma: {} }));
 vi.mock("@/auth", () => ({ signOut }));
+vi.mock("next/headers", () => ({
+  cookies: async () => ({ delete: cookieDelete }),
+}));
 
 import { deleteAccountAction } from "./actions";
 
@@ -36,6 +44,8 @@ describe("deleteAccountAction (#27 AC3)", () => {
     expect(calls).toEqual([
       "requireUser /account",
       "deleteAccount u1",
+      // The remembered sign-in address (sign-in/actions.ts) goes too.
+      "delete cookie dp-signin-email /sign-in",
       "signOut redirect=false",
     ]);
   });
@@ -46,5 +56,13 @@ describe("deleteAccountAction (#27 AC3)", () => {
     await expect(deleteAccountAction()).rejects.toBe(redirect);
     expect(deleteAccount).not.toHaveBeenCalled();
     expect(signOut).not.toHaveBeenCalled();
+  });
+
+  it("#27 AC3: once the data is deleted, a sign-out failure still counts as deleted", async () => {
+    signOut.mockRejectedValueOnce(new Error("cookie store unavailable"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    await expect(deleteAccountAction()).resolves.toBeUndefined();
+    expect(deleteAccount).toHaveBeenCalledTimes(1);
+    warn.mockRestore();
   });
 });
