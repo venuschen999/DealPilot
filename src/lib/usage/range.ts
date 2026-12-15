@@ -16,6 +16,7 @@ export type RangeWindow = {
   days: number;
   previousSince: Date; // the same number of days just before
   label: string;
+  range: Range;
 };
 
 const DAY_MS = 24 * 60 * 60 * 1000;
@@ -38,5 +39,6 @@ export function rangeWindow(now: Date, range: Range): RangeWindow {
     days,
     previousSince: new Date(since.getTime() - days * DAY_MS),
     label: RANGE_LABELS[range],
+    range,
   };
 }

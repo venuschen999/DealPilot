@@ -12,5 +12,5 @@ export function parseMonthlyBudget(raw: string | undefined): number | null {
 export function budgetNote(budget: number | null, monthCost: number): string {
   if (budget === null) return "No monthly budget set";
   const used = Math.round((monthCost / budget) * 100);
-  return `Budget ${formatPrice(budget)} / month · ${used}% used`;
+  return `Budget ${formatPrice(budget)} / month · ${used}% used this month`;
 }

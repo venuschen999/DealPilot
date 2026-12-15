@@ -32,7 +32,7 @@ const count = (n: number) => n.toLocaleString("en-US");
 
 // "in the last 7 days" / "this month"
 const during = (w: RangeWindow) =>
-  w.label === "This month" ? "this month" : `in the ${w.label.toLowerCase()}`;
+  w.range === "month" ? "this month" : `in the ${w.label.toLowerCase()}`;
 
 // DESIGN §4.7: four metric cards, searches per day, then usage per source.
 export function UsageSection(props: Props) {
@@ -125,7 +125,7 @@ function UsageTable({
           API calls
         </span>
         <span role="columnheader" className="text-right">
-          Timeouts
+          Timeout rate
         </span>
         <span role="columnheader" className="text-right">
           Est. cost

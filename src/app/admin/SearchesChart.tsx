@@ -5,70 +5,95 @@ type Day = { date: string; searches: number };
 
 const BAR_AREA = 150; // px: the tallest bar
 const count = (n: number) => n.toLocaleString("en-US");
+// A month of bars needs room for its date labels; a week fits any card.
+const minWidth = (days: number) =>
+  days > 14 ? "min-w-[900px]" : "min-w-[420px]";
 
-// DESIGN §4.7: one primary bar per day, value above and date below. Bar
-// heights are SVG attributes (no inline styles); the sr-only table carries
-// the same numbers for screen readers.
+// DESIGN §4.7: one primary bar per day, value above and date below.
 export function SearchesChart({ days }: { days: Day[] }) {
-  const max = Math.max(1, ...days.map((d) => d.searches));
   return (
     <section aria-labelledby="searches-title" className={`${CARD} mt-6 p-6`}>
       <h2 id="searches-title" className={SECTION_TITLE}>
         Searches per day
       </h2>
-      <div className="relative mt-4 overflow-x-auto">
-        <ol
-          aria-hidden="true"
-          className={`flex items-end gap-2 border-b border-row-divider ${
-            days.length > 14 ? "min-w-[1320px]" : "min-w-[420px]"
-          }`}
-        >
-          {days.map((d) => (
-            <li key={d.date} className="flex flex-1 flex-col items-center">
-              <span className="text-[13px] text-ink-3 tabular-nums">
-                {count(d.searches)}
-              </span>
-              <svg
-                width="100%"
-                height={Math.round((d.searches / max) * BAR_AREA)}
-                className="mt-1 max-w-16"
-              >
-                <rect width="100%" height="100%" className="fill-primary" />
-              </svg>
-            </li>
-          ))}
-        </ol>
-        <ol
-          aria-hidden="true"
-          className={`mt-2 flex gap-2 ${days.length > 14 ? "min-w-[1320px]" : "min-w-[420px]"}`}
-        >
-          {days.map((d) => (
-            <li
-              key={d.date}
-              className="flex-1 text-center text-[13px] whitespace-nowrap text-muted"
-            >
-              {formatUsageDate(d.date)}
-            </li>
-          ))}
-        </ol>
-        <table className="sr-only">
-          <caption>Searches per day</caption>
-          <thead>
-            <tr>
-              <th scope="col">Date</th>
-              <th scope="col">Searches</th>
-            </tr>
-          </thead>
-          <tbody>
-            {days.map((d) => (
-              <tr key={d.date}>
-                <td>{formatUsageDate(d.date)}</td>
-                <td>{count(d.searches)}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
+      {/* Focusable, so keyboard users can scroll a month of bars. */}
+      <div
+        role="region"
+        aria-label="Searches per day chart"
+        tabIndex={0}
+        className="relative mt-4 overflow-x-auto focus-visible:outline-2 focus-visible:outline-primary"
+      >
+        <Bars days={days} />
+        <DateLabels days={days} />
+        <DataTable days={days} />
       </div>
     </section>
+  );
+}
+
+// Heights are SVG attributes (no inline styles).
+function Bars({ days }: { days: Day[] }) {
+  const max = Math.max(1, ...days.map((d) => d.searches));
+  return (
+    <ol
+      aria-hidden="true"
+      className={`flex items-end gap-1 border-b border-row-divider sm:gap-2 ${minWidth(days.length)}`}
+    >
+      {days.map((d) => (
+        <li key={d.date} className="flex flex-1 flex-col items-center">
+          <span className="text-[12px] text-ink-3 tabular-nums sm:text-[13px]">
+            {count(d.searches)}
+          </span>
+          <svg
+            width="100%"
+            height={Math.round((d.searches / max) * BAR_AREA)}
+            className="mt-1 max-w-16"
+          >
+            <rect width="100%" height="100%" className="fill-primary" />
+          </svg>
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+function DateLabels({ days }: { days: Day[] }) {
+  return (
+    <ol
+      aria-hidden="true"
+      className={`mt-2 flex gap-1 sm:gap-2 ${minWidth(days.length)}`}
+    >
+      {days.map((d) => (
+        <li
+          key={d.date}
+          className="flex-1 text-center text-[12px] whitespace-nowrap text-muted sm:text-[13px]"
+        >
+          {formatUsageDate(d.date)}
+        </li>
+      ))}
+    </ol>
+  );
+}
+
+// The same numbers for screen readers.
+function DataTable({ days }: { days: Day[] }) {
+  return (
+    <table className="sr-only">
+      <caption>Searches per day</caption>
+      <thead>
+        <tr>
+          <th scope="col">Date</th>
+          <th scope="col">Searches</th>
+        </tr>
+      </thead>
+      <tbody>
+        {days.map((d) => (
+          <tr key={d.date}>
+            <td>{formatUsageDate(d.date)}</td>
+            <td>{count(d.searches)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
   );
 }
